@@ -395,7 +395,8 @@ impl Database {
         Ok(Some(Work { id, data, editions }))
     }
 
-    /// The renditions of a work that a profile may open (ADR-0033).
+    /// The renditions of a work that a profile may open (ADR-0033). One whose
+    /// files are all missing is left out (ADR-0007).
     ///
     /// # Errors
     ///
@@ -415,7 +416,7 @@ impl Database {
                JOIN profile ON profile.id = profile_library.profile_id
                JOIN user_library ON user_library.user_id = profile.user_id
                                 AND user_library.library_id = file.library_id
-               WHERE profile.id = ? AND edition.work_id = ?
+               WHERE profile.id = ? AND edition.work_id = ? AND file.missing_since IS NULL
                ORDER BY rendition.id"#,
             profile,
             work,

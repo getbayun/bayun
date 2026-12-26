@@ -51,14 +51,21 @@ pub(crate) struct Walk {
 /// Lists the comics in a folder of a library and below it. An empty `folder` is
 /// the whole library.
 pub(crate) fn walk(root: &Path, folder: &str) -> Walk {
+    let is_gone =
+        fs::metadata(root.join(folder)).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
+    if is_gone {
+        return Walk::default();
+    }
+    walk_existing(root, vec![folder.to_owned()])
+}
+
+/// Lists folders that were there a moment ago. If one is gone now, its disk may
+/// have been disconnected, so that is a problem and not an empty folder.
+fn walk_existing(root: &Path, mut folders: Vec<String>) -> Walk {
     let mut walk = Walk::default();
-    let mut folders = vec![folder.to_owned()];
     while let Some(folder) = folders.pop() {
         if let Err(error) = list(root, &folder, &mut folders, &mut walk) {
-            // A folder that is gone has no files.
-            if error.kind() != io::ErrorKind::NotFound {
-                walk.problems.push((folder, Problem::Unreadable(error)));
-            }
+            walk.problems.push((folder, Problem::Unreadable(error)));
         }
     }
     walk
@@ -85,8 +92,6 @@ fn list(root: &Path, folder: &str, folders: &mut Vec<String>, walk: &mut Walk) -
                 stamp,
             }),
             Ok(Entry::Other) => {}
-            // The file was deleted a moment ago, or it is a link that leads nowhere.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => walk.problems.push((path, Problem::Unreadable(error))),
         }
     }
@@ -161,6 +166,22 @@ mod tests {
         assert!(is_inside("Saga/1.cbz", ""));
         assert!(!is_inside("Saga Deluxe/1.cbz", "Saga"));
         assert!(!is_inside("Sag", "Saga"));
+    }
+
+    #[test]
+    fn a_folder_that_disappears_during_the_walk_is_a_problem() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        fs::create_dir(root.path().join("Here"))?;
+        fs::write(root.path().join("Here/1.cbz"), "")?;
+
+        let walk = walk_existing(root.path(), vec!["Here".into(), "Gone".into()]);
+
+        assert_eq!(walk.files.len(), 1);
+        assert!(matches!(
+            walk.problems.as_slice(),
+            [(path, Problem::Unreadable(_))] if path == "Gone"
+        ));
+        Ok(())
     }
 
     #[test]

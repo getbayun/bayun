@@ -396,10 +396,24 @@ async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
     library.write("Other/2.cbz", &comic(&["b", "c"], "")?)?;
     library.scan().await?;
     let modified = fs::metadata(library.path("Saga/1.cbz"))?.modified()?;
+    let works = library.works().await?;
+    let work = works
+        .iter()
+        .find(|work| work.data.title == "1")
+        .ok_or("no work")?;
+    let database = &library.database;
+    let (user, profile) = database.add_user("anna", "no hash", "Anna").await?;
+    database.grant_library_to_user(user, library.id).await?;
+    database
+        .grant_library_to_profile(profile, library.id)
+        .await?;
+    let visible = || database.renditions_visible_to(profile, work.id);
+    assert_eq!(visible().await?, [rendition(work)]);
 
     fs::remove_dir_all(library.path("Saga"))?;
     let report = library.scanner.scan_folder(library.id, "Saga", NOW).await?;
     assert_eq!((report.gone, library.missing().await?), (1, 1));
+    assert_eq!(visible().await?, []);
 
     library.write("Saga/1.cbz", &bytes)?;
     File::options()
@@ -409,6 +423,7 @@ async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
     let report = library.scan().await?;
     assert_eq!((report.returned, report.added), (1, 0));
     assert_eq!(library.missing().await?, 0);
+    assert_eq!(visible().await?, [rendition(work)]);
     Ok(())
 }
 

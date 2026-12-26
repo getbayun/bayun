@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT rendition.id AS \"id: RenditionId\"\n               FROM rendition\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN file ON file.rendition_id = rendition.id\n               JOIN profile_library ON profile_library.library_id = file.library_id\n               JOIN profile ON profile.id = profile_library.profile_id\n               JOIN user_library ON user_library.user_id = profile.user_id\n                                AND user_library.library_id = file.library_id\n               WHERE profile.id = ? AND edition.work_id = ? AND file.missing_since IS NULL\n               ORDER BY rendition.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RenditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7740cd6f156d64527d25bf683b0c7c1915b1895720062b50b86938c9c021bdf6"
+}
