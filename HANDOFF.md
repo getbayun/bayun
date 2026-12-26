@@ -115,6 +115,7 @@ bayun/
 | 0061 | Everything public is in English | Accepted |
 | 0062 | Clear, readable and testable code | Accepted |
 | 0063 | Accessibility is a requirement | Proposed |
+| 0064 | Strict tables and time in milliseconds | Proposed |
 
 ## 5. MVP scope
 
@@ -128,7 +129,7 @@ bayun/
 
 The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The migrations are the only source of truth for tables that exist.
 
-- Tables are `STRICT`, so SQLite checks column types.
+- Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
 - The reading history tables came with stage 0, because the model test covers a reread. The API uses them from stage 2 (ADR-0041).
 

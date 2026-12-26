@@ -1,38 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use sqlx::SqliteConnection;
+
 use crate::{Database, LibraryId, ProfileId, Result, UserId};
 
 impl Database {
-    /// Adds an account. The caller hashes the password (ADR-0012).
+    /// Adds an account with its first profile (ADR-0032).
+    ///
+    /// The caller hashes the password (ADR-0012).
     ///
     /// # Errors
     ///
-    /// When the login is taken or the database fails.
-    pub async fn add_user(&self, login: &str, password_hash: &str) -> Result<UserId> {
-        let id = sqlx::query_scalar!(
+    /// When the login is taken or the database fails. Nothing is saved then.
+    pub async fn add_user(
+        &self,
+        login: &str,
+        password_hash: &str,
+        profile_name: &str,
+    ) -> Result<(UserId, ProfileId)> {
+        let mut transaction = self.pool.begin().await?;
+        let user = sqlx::query_scalar!(
             r#"INSERT INTO user (login, password_hash) VALUES (?, ?) RETURNING id AS "id!: UserId""#,
             login,
             password_hash,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *transaction)
         .await?;
-        Ok(id)
+        let profile = insert_profile(&mut transaction, user, profile_name).await?;
+        transaction.commit().await?;
+        Ok((user, profile))
     }
 
-    /// Adds a person who reads on an account.
+    /// Adds another person who reads to an account.
     ///
     /// # Errors
     ///
     /// When the account already has a profile with this name or the database fails.
     pub async fn add_profile(&self, user: UserId, name: &str) -> Result<ProfileId> {
-        let id = sqlx::query_scalar!(
-            r#"INSERT INTO profile (user_id, name) VALUES (?, ?) RETURNING id AS "id!: ProfileId""#,
-            user,
-            name,
-        )
-        .fetch_one(&self.pool)
-        .await?;
-        Ok(id)
+        insert_profile(&mut *self.pool.acquire().await?, user, name).await
     }
 
     /// Lets an account use a library. Its profiles still need their own grant.
@@ -87,4 +92,19 @@ impl Database {
         .await?;
         Ok(())
     }
+}
+
+async fn insert_profile(
+    connection: &mut SqliteConnection,
+    user: UserId,
+    name: &str,
+) -> Result<ProfileId> {
+    let id = sqlx::query_scalar!(
+        r#"INSERT INTO profile (user_id, name) VALUES (?, ?) RETURNING id AS "id!: ProfileId""#,
+        user,
+        name,
+    )
+    .fetch_one(connection)
+    .await?;
+    Ok(id)
 }

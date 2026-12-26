@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- Main schema and reading history (ADR-0007, 0026, 0032, 0033, 0038, 0041).
+-- Main schema and reading history (ADR-0007, 0026, 0032, 0033, 0038, 0041, 0064).
 --
 -- Columns ending in _at and missing_since hold Unix time in milliseconds, UTC.
 -- mtime_ns holds nanoseconds. Dates of publication are text, because a book

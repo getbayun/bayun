@@ -85,9 +85,10 @@ impl TestDatabase {
     }
 
     async fn user_with_profile(&self) -> TestResult<(UserId, ProfileId)> {
-        let user = self.database.add_user("anna", "not a real hash").await?;
-        let profile = self.database.add_profile(user, "Anna").await?;
-        Ok((user, profile))
+        Ok(self
+            .database
+            .add_user("anna", "not a real hash", "Anna")
+            .await?)
     }
 }
 
@@ -473,12 +474,22 @@ async fn profiles_of_one_account_are_separate() -> TestResult {
     assert_eq!(visible(parent).await?, [epub, audio]);
     assert_eq!(visible(child).await?, [audio]);
 
-    let parents = progress(Position::Time { ms: 60_000 }, 0.6, 1_000)?;
-    let childs = progress(Position::Time { ms: 10_000 }, 0.1, 1_000)?;
-    test.database.save_progress(parent, audio, &parents).await?;
-    test.database.save_progress(child, audio, &childs).await?;
-    assert_eq!(test.database.progress(parent, audio).await?, Some(parents));
-    assert_eq!(test.database.progress(child, audio).await?, Some(childs));
+    let from_parent = progress(Position::Time { ms: 60_000 }, 0.6, 1_000)?;
+    let from_child = progress(Position::Time { ms: 10_000 }, 0.1, 1_000)?;
+    test.database
+        .save_progress(parent, audio, &from_parent)
+        .await?;
+    test.database
+        .save_progress(child, audio, &from_child)
+        .await?;
+    assert_eq!(
+        test.database.progress(parent, audio).await?,
+        Some(from_parent)
+    );
+    assert_eq!(
+        test.database.progress(child, audio).await?,
+        Some(from_child)
+    );
 
     test.database
         .revoke_library_from_user(user, recordings)
