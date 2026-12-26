@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 comes next.
+Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 is in progress: the CBZ reader is ready.
 
 ## 1. Goal
 
@@ -42,7 +42,7 @@ bayun/
     formats/    # CBZ, ComicInfo; later EPUB, PDF, audio
     api/        # Axum, auth, OpenAPI
     server/     # executable, configuration
-                # a crate is created with its first code; so far: domain, storage
+                # a crate is created with its first code; so far: domain, formats, storage
   apps/client/  # Flutter: mobile and web
   packages/design/      # M3 Expressive and bookshelf widgets
   packages/api_client/  # Dart client generated from OpenAPI
@@ -93,7 +93,7 @@ bayun/
 | 0039 | Collections, reading lists and relations | Proposed |
 | 0040 | Saved filters | Open |
 | 0041 | Reading history | Accepted |
-| 0042 | Detecting file changes | Proposed |
+| 0042 | Detecting file changes | Accepted |
 | 0043 | Backups | Proposed |
 | 0044 | Reader settings | Proposed |
 | 0045 | Online metadata | Proposed |
