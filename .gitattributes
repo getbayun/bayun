@@ -1,0 +1,4 @@
+# LF everywhere: SQLx checksums the bytes of migrations, so CRLF would break them.
+* text=auto eol=lf
+*.png binary
+*.ico binary

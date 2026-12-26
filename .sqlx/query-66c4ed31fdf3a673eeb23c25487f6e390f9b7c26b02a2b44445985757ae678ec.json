@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT unit, from_sort, to_sort FROM edition_coverage\n             WHERE edition_id = ? ORDER BY unit, from_sort",
+  "describe": {
+    "columns": [
+      {
+        "name": "unit",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition_coverage",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "name": "from_sort",
+        "ordinal": 1,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "edition_coverage",
+            "name": "from_sort"
+          }
+        }
+      },
+      {
+        "name": "to_sort",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "edition_coverage",
+            "name": "to_sort"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "66c4ed31fdf3a673eeb23c25487f6e390f9b7c26b02a2b44445985757ae678ec"
+}

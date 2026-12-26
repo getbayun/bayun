@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_work (series_id, work_id, number_text, number_sort)\n             VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "21a2ef293db1b22c9aaaf3e007694e8a314de8be39e4b6fda203725020efa817"
+}

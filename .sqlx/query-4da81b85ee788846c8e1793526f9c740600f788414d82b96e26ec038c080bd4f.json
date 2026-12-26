@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO file (rendition_id, library_id, relative_path, part_index, size, mtime_ns)\n               VALUES (?, ?, ?, ?, ?, ?)\n               RETURNING id AS \"id!: FileId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: FileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4da81b85ee788846c8e1793526f9c740600f788414d82b96e26ec038c080bd4f"
+}

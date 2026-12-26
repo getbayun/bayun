@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: RunId\", started_at AS \"started_at: UnixMillis\",\n                      finished_at AS \"finished_at: UnixMillis\"\n               FROM reading_run WHERE profile_id = ? AND rendition_id = ?\n               ORDER BY started_at, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RunId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_run",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "started_at: UnixMillis",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_run",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "finished_at: UnixMillis",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_run",
+            "name": "finished_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "3b99bcd2bf8b63c86ac77737508c515ea47fe39cf1981f40e0a258add163339d"
+}
