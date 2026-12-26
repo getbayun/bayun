@@ -4,7 +4,7 @@ Rules: ADR-0002. We record a need in our own words, the address and the date. We
 
 ## The author's experience
 
-The project owner helped with the Kavita extension for Mihon in the past. He used the API documentation, not the server code. He didn't take part in creating Komga, Kavita or Audiobookshelf. Date of that work: [to be filled in].
+The project owner maintains a fork of the Kavita extension for Mihon and fixes it when a change in Mihon breaks it: https://github.com/0x1e-dev/tach-extension-reignited. He used the API documentation, not the server code. He didn't take part in creating Komga, Kavita or Audiobookshelf. Period of that work: since September 2026 (first release of the fork: v1.4.24, 2026-09-15), still ongoing as of 2026-12-26 (latest release: v1.6.35, 2026-12-20).
 
 ## Feature review, 2026-12-26
 
