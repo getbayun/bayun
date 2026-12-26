@@ -111,8 +111,9 @@ struct Fields {
 
 impl Fields {
     fn set(&mut self, field: &str, value: &str) {
-        // The schema uses empty text and -1 for unknown values.
-        if value.is_empty() || value == "-1" {
+        // The schema uses empty text for unknown values, and -1 only where the
+        // field is a whole number. `Number` is text, and -1 is a real issue.
+        if value.is_empty() {
             return;
         }
         let text = || Some(value.to_owned());
@@ -187,6 +188,14 @@ mod tests {
              <Year>-1</Year><Month>4</Month><Manga>Unknown</Manga>",
         );
         assert_eq!(info, ComicInfo::default());
+    }
+
+    #[test]
+    fn a_number_is_kept_as_written() {
+        for number in ["-1", "0", "13½", "1,000,000", "A", "π", "?", "NaN", "∞"] {
+            let info = parse(&format!("<Number>{number}</Number>"));
+            assert_eq!(info.number.as_deref(), Some(number));
+        }
     }
 
     #[test]
