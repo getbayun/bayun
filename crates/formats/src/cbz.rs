@@ -132,9 +132,11 @@ fn read_comic_info(
     archive: &mut ZipArchive<impl Read + Seek>,
     entry: usize,
 ) -> Result<ComicInfo, ComicInfoError> {
-    let file = archive
-        .by_index(entry)
-        .map_err(|error| ComicInfoError::Unpack(error.into()))?;
+    let file = archive.by_index(entry).map_err(|error| match error {
+        // Unpacked by hand, because a conversion would hide the system's error code.
+        ZipError::Io(error) => ComicInfoError::Unpack(error),
+        error => ComicInfoError::Unpack(error.into()),
+    })?;
     // The size declared in the archive can lie, so the limit is on the bytes read.
     let mut bytes = Vec::new();
     file.take(MAX_COMIC_INFO_BYTES + 1)
@@ -292,6 +294,33 @@ mod tests {
             }
         }
         assert!(matches!(read_cbz(BadDisk), Err(CbzError::Io(_))));
+    }
+
+    #[test]
+    fn a_disk_that_fails_at_the_metadata_is_not_broken_metadata() {
+        /// Fails when the start of the file is read, where the metadata is.
+        struct BadStart(Cursor<Vec<u8>>);
+        impl Read for BadStart {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                if self.0.position() < 40 {
+                    return Err(io::Error::from_raw_os_error(5));
+                }
+                self.0.read(buffer)
+            }
+        }
+        impl Seek for BadStart {
+            fn seek(&mut self, position: io::SeekFrom) -> io::Result<u64> {
+                self.0.seek(position)
+            }
+        }
+        let pages: Vec<_> = (0..2_000).map(|page| format!("{page}.jpg")).collect();
+        let mut files: Vec<(&str, &[u8])> = vec![("ComicInfo.xml", b"<ComicInfo/>")];
+        files.extend(pages.iter().map(|name| (name.as_str(), &b""[..])));
+        let bytes = archive(&files);
+
+        assert!(read(&bytes).unwrap().info.is_ok());
+        let result = read_cbz(BadStart(Cursor::new(bytes)));
+        assert!(matches!(result, Err(CbzError::Io(_))), "{result:?}");
     }
 
     #[test]
