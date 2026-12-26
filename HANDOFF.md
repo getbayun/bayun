@@ -115,7 +115,7 @@ bayun/
 | 0061 | Everything public is in English | Accepted |
 | 0062 | Clear, readable and testable code | Accepted |
 | 0063 | Accessibility is a requirement | Proposed |
-| 0064 | Strict tables and time in milliseconds | Proposed |
+| 0064 | Strict tables and time in milliseconds | Accepted |
 
 ## 5. MVP scope
 
