@@ -45,3 +45,9 @@ https://docs.flutter.dev/ui/accessibility/web-accessibility in search results. R
 ## Name and logo, 2026-12-26
 
 The name comes from East Slavic folklore (Kot Bayun). Its meaning was checked at https://manticore.press/all-cats-are-grey-in-russian-folklore/ and https://www.gw2ru.com/arts/921-fantastic-beasts-of-slavic-mythology. Claude drew the mark from scratch with a script. The inspiration was the engraving style itself, which the owner pointed to using the ArtCraft icons as an example. None of those icons or their parts were used.
+
+## ComicInfo.xml, 2026-12-26
+
+Format description: https://anansi-project.github.io/docs/comicinfo/documentation and the schema at https://github.com/anansi-project/comicinfo (`schema/v2.0/ComicInfo.xsd`). Result: the `bayun-formats` crate and ADR-0065.
+
+**Event worth noting:** without opening the pages, search results listed the titles and addresses of a Komga issue and a Kavita discussion, and a sentence from the Kavita guide about the `Format` field. They weren't used.

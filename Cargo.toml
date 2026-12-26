@@ -13,12 +13,14 @@ publish = false
 [workspace.dependencies]
 bayun-domain = { path = "crates/domain" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+quick-xml = "0.43"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
 tempfile = "3.27"
 thiserror = "2.0"
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread"] }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 missing_docs = "warn"
