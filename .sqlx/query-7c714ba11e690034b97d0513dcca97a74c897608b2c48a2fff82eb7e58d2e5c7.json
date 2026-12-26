@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO library (name, root_path, default_kind) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: LibraryId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: LibraryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7c714ba11e690034b97d0513dcca97a74c897608b2c48a2fff82eb7e58d2e5c7"
+}

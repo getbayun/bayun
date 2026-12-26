@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO profile (user_id, name) VALUES (?, ?) RETURNING id AS \"id!: ProfileId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: ProfileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ec0434d3bc423e18b69f71b8f8ff95adf85a61244354e7b8c2b61bfc50e7a38a"
+}

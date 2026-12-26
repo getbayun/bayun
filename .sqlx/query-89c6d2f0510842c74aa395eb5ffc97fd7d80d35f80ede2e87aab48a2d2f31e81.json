@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO reading_session (run_id, client_id, started_at, ended_at, start_fraction,\n                                          end_fraction)\n             VALUES (?, ?, ?, ?, ?, ?)\n             ON CONFLICT (client_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "89c6d2f0510842c74aa395eb5ffc97fd7d80d35f80ede2e87aab48a2d2f31e81"
+}

@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT position_json, fraction, completed AS \"completed: bool\", device_name,\n                      updated_at AS \"updated_at: UnixMillis\"\n               FROM progress WHERE profile_id = ? AND rendition_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "position_json",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "position_json"
+          }
+        }
+      },
+      {
+        "name": "fraction",
+        "ordinal": 1,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "fraction"
+          }
+        }
+      },
+      {
+        "name": "completed: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "completed"
+          }
+        }
+      },
+      {
+        "name": "device_name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "device_name"
+          }
+        }
+      },
+      {
+        "name": "updated_at: UnixMillis",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "cac80daa45feda06f927ae58af3c7e8d5ef7c45764e795dccaca959541db9339"
+}

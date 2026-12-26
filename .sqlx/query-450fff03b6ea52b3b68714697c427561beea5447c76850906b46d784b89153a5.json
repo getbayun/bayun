@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT format FROM rendition WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "format",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "format"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "450fff03b6ea52b3b68714697c427561beea5447c76850906b46d784b89153a5"
+}

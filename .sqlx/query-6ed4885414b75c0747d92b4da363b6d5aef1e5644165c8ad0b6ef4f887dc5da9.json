@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: RenditionId\", format\n               FROM rendition WHERE edition_id = ? ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RenditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "format",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "format"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6ed4885414b75c0747d92b4da363b6d5aef1e5644165c8ad0b6ef4f887dc5da9"
+}

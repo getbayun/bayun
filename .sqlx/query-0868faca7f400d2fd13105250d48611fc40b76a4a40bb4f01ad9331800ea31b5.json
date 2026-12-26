@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO rendition (edition_id, format) VALUES (?, ?)\n               RETURNING id AS \"id!: RenditionId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: RenditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0868faca7f400d2fd13105250d48611fc40b76a4a40bb4f01ad9331800ea31b5"
+}
