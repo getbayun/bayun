@@ -1,6 +1,6 @@
 # Contributing to Bayun
 
-Bayun is in the planning phase. Feedback on the plan is welcome. Code contributions make sense once stage 0 is done.
+Bayun is in early development. Feedback on the plan and code contributions are welcome.
 
 ## Clean room rules
 
@@ -40,6 +40,30 @@ The same rules apply. Give the tool our own specification, never a request to do
 - Keep rules separate from I/O so that they can be tested.
 - Every bug fix comes with a test that fails without it.
 - Don't commit books, comics or recordings as test files. Generate them or use public domain works.
+
+## Build and test
+
+[rustup](https://rustup.rs) installs the right Rust version from `rust-toolchain.toml` by itself.
+
+```sh
+cargo test
+cargo fmt
+cargo clippy --all-targets
+```
+
+CI treats warnings as errors. It also runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (licenses and advisories), [cargo-shear](https://github.com/Boshen/cargo-shear) (unused dependencies), [typos](https://github.com/crate-ci/typos) (spelling) and [zizmor](https://github.com/zizmorcore/zizmor) (workflow security).
+
+SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:
+
+```sh
+export DATABASE_URL="sqlite://$PWD/dev.db"    # PowerShell: $env:DATABASE_URL = "sqlite:///$PWD/dev.db"
+cargo sqlx database reset -y --source crates/storage/migrations
+cargo sqlx prepare --workspace
+```
+
+Never edit a migration that is on `main`. Add a new one.
+
+The repository uses the SHA-256 object format, so you need Git 2.29 or later.
 
 ## Accessibility
 

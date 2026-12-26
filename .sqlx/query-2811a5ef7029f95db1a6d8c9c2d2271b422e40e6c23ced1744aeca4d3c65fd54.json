@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT series_id AS \"series_id: SeriesId\", number_text, number_sort\n               FROM series_work WHERE work_id = ? ORDER BY series_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "series_id: SeriesId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "number_text",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_text"
+          }
+        }
+      },
+      {
+        "name": "number_sort",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_sort"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "2811a5ef7029f95db1a6d8c9c2d2271b422e40e6c23ced1744aeca4d3c65fd54"
+}

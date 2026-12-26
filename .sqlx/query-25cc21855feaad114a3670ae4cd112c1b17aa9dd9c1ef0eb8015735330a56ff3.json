@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO reading_run (profile_id, rendition_id, started_at) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: RunId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: RunId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_run",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "25cc21855feaad114a3670ae4cd112c1b17aa9dd9c1ef0eb8015735330a56ff3"
+}

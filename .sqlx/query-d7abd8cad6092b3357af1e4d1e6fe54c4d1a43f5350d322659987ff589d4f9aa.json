@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT client_id, started_at AS \"started_at: UnixMillis\",\n                      ended_at AS \"ended_at: UnixMillis\", start_fraction, end_fraction\n               FROM reading_session WHERE run_id = ? ORDER BY started_at, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "client_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reading_session",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "name": "started_at: UnixMillis",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_session",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "ended_at: UnixMillis",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_session",
+            "name": "ended_at"
+          }
+        }
+      },
+      {
+        "name": "start_fraction",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "reading_session",
+            "name": "start_fraction"
+          }
+        }
+      },
+      {
+        "name": "end_fraction",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "reading_session",
+            "name": "end_fraction"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d7abd8cad6092b3357af1e4d1e6fe54c4d1a43f5350d322659987ff589d4f9aa"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_line (series_id, name) VALUES (?, ?)\n               RETURNING id AS \"id!: SeriesLineId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: SeriesLineId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_line",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "75eac9f086de3cdaf2129def8fbea85f9d06dd5ccba829f6b010bc5fc62d53b2"
+}
