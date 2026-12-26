@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO file_match (file_id, reason, old_path, new_path, matched_at)\n             SELECT id, 'moved', relative_path, ?, ? FROM file WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "6fc388e86aea7a2df97371506807938718571ba4020ef2315696a5900c79d955"
+}

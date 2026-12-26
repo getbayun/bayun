@@ -1,15 +1,15 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS \"id!: i64\"",
+  "query": "INSERT INTO rendition (edition_id, format) VALUES (?, ?)\n           RETURNING id AS \"id!: RenditionId\"",
   "describe": {
     "columns": [
       {
-        "name": "id!: i64",
+        "name": "id!: RenditionId",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "work",
+            "table": "rendition",
             "name": "id"
           }
         }
@@ -19,8 +19,8 @@
       "Right": 2
     },
     "nullable": [
-      false
+      null
     ]
   },
-  "hash": "896b3a42ef0ddd21f291cd2e9c38c5d94206c1bbefcaeec0c76fe13f044bd340"
+  "hash": "0d4aa6614edf341dd60c3bf1b23535f23e04cede45c875191eaf42605f8338b9"
 }

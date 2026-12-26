@@ -6,10 +6,14 @@ mod coverage;
 mod fraction;
 mod kind;
 mod manifest;
+mod metadata;
+mod names;
 mod position;
 
 pub use coverage::{Coverage, CoverageUnit, InvalidCoverage};
 pub use fraction::{Fraction, FractionOutOfRange};
 pub use kind::{FileState, Format, Kind, UnknownName};
 pub use manifest::{CbzManifest, ManifestPage};
+pub use metadata::FileMetadata;
+pub use names::{ComicFile, ComicInFolder, FolderSeries, SequenceNumber, read_folder, sort_key};
 pub use position::{Position, TextContext};

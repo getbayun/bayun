@@ -1,0 +1,225 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT file.id AS \"id: FileId\", file.relative_path,\n                      file.missing_since IS NOT NULL AS \"is_missing!: bool\",\n                      file.replaced_by AS \"replaced_by: FileId\", file.metadata_json,\n                      rendition.id AS \"rendition: RenditionId\",\n                      edition.id AS \"edition: EditionId\", work.id AS \"work: WorkId\",\n                      work.title, work.sort_title,\n                      edition.language, edition.publisher, edition.published,\n                      edition.locked_fields,\n                      series_work.series_id AS \"series?: SeriesId\",\n                      series_work.number_text, series_work.number_sort,\n                      series_work.sort_name AS \"sort_name?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN work ON work.id = edition.work_id\n               LEFT JOIN series_work ON series_work.work_id = work.id\n                                    AND series_work.from_folder = 1\n               WHERE file.library_id = ? AND rendition.format = 'cbz'\n               ORDER BY file.relative_path",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: FileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "relative_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "is_missing!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "replaced_by: FileId",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "replaced_by"
+          }
+        }
+      },
+      {
+        "name": "metadata_json",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "metadata_json"
+          }
+        }
+      },
+      {
+        "name": "rendition: RenditionId",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "edition: EditionId",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "work: WorkId",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "sort_title",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "sort_title"
+          }
+        }
+      },
+      {
+        "name": "language",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "name": "publisher",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "publisher"
+          }
+        }
+      },
+      {
+        "name": "published",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "name": "locked_fields",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "locked_fields"
+          }
+        }
+      },
+      {
+        "name": "series?: SeriesId",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "number_text",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_text"
+          }
+        }
+      },
+      {
+        "name": "number_sort",
+        "ordinal": 16,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_sort"
+          }
+        }
+      },
+      {
+        "name": "sort_name?",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "sort_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f41202aeaf19db94518a390519ab1884a9b6addfebb49cba61c86dd3a439aca3"
+}

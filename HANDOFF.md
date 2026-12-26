@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 is in progress: the CBZ reader and the incremental scan are ready. Folder watching and the series from ADR-0065 are next.
+Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 is in progress: the CBZ reader, the incremental scan and the series from ADR-0065 are ready. The periodic scan and folder watching are next.
 
 ## 1. Goal
 
@@ -117,7 +117,7 @@ bayun/
 | 0063 | Accessibility is a requirement | Proposed |
 | 0064 | Strict tables and time in milliseconds | Accepted |
 | 0065 | How a CBZ file gets into the catalogue | Accepted |
-| 0066 | CC0-1.0 and BSL-1.0 for folder watching | Proposed |
+| 0066 | CC0-1.0 and BSL-1.0 for folder watching | Accepted |
 
 ## 5. MVP scope
 
@@ -129,7 +129,7 @@ bayun/
 
 ## 6. Database schema
 
-The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The migrations are the only source of truth for tables that exist.
+The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised. The migrations are the only source of truth for tables that exist.
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
@@ -148,6 +148,7 @@ The main schema and the reading history are in the first migration: [`crates/sto
 - `kind` says what the content is, and `format` how to open it (ADR-0021).
 - Only files belong to a library. A work can have files in several libraries.
 - The scanner never deletes a rendition with progress, history or annotations. When merging renditions, move these to the target (ADR-0008).
+- A folder is a series, and `series_folder` remembers which one. In `series_work`, `from_folder = 1` marks the place that the scanner chose and may change (ADR-0065).
 - A position in an EPUB points to a character in the text and the fragment around it, never to a place on the screen (ADR-0009).
 - A universe connects series of different kinds. It has no progress of its own (ADR-0059).
 
@@ -368,6 +369,8 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 ### Stage 2: comics API
 - Endpoints from section 7, `openapi.json` checked in CI.
 - Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by hash.
+- JPEG XL pages: thumbnails need a decoder, and older devices may need the page in another format. The second one changes the rule of sending the original, so it needs an ADR first.
+- Works in a series are sorted by `number_sort` with empty values last, then by `sort_name`.
 - **Done when** integration tests pass the full path: token, series, page, saving and reading progress. Two profiles don't see each other's progress, someone else's profile is rejected, and content outside a profile's scope returns 404, also for thumbnails and files.
 
 ### Stage 3: Mihon

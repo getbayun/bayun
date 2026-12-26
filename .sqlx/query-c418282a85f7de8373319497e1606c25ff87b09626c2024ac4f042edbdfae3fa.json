@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET rendition_id = ? WHERE rendition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c418282a85f7de8373319497e1606c25ff87b09626c2024ac4f042edbdfae3fa"
+}

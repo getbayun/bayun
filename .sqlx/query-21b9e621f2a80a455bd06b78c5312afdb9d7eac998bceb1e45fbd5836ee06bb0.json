@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT rendition_id AS \"id: RenditionId\" FROM file WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RenditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "rendition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "21b9e621f2a80a455bd06b78c5312afdb9d7eac998bceb1e45fbd5836ee06bb0"
+}

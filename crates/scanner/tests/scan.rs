@@ -14,8 +14,8 @@ use std::{
 use bayun_domain::{CbzManifest, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
-    Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, UnixMillis,
-    Work, WorkId,
+    Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, SeriesFolder,
+    UnixMillis, Work, WorkId,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -103,6 +103,30 @@ impl TestLibrary {
         Ok(contents.ok_or("no file")?)
     }
 
+    /// Path, series and number of every comic that is shown, by path.
+    async fn places(&self) -> TestResult<Vec<(String, String, String)>> {
+        let folders = self.database.series_folders(self.id).await?;
+        let files = self.database.catalogued_files(self.id).await?;
+        let shown = files
+            .into_iter()
+            .filter(|file| !file.is_missing && file.replaced_by.is_none());
+        Ok(shown
+            .map(|file| {
+                let series = file.place.series;
+                let title = series.as_ref().and_then(|place| {
+                    let folder = folders.iter().find(|folder| folder.series == place.series);
+                    folder.map(|folder| folder.title.clone())
+                });
+                let number = series.and_then(|place| place.number);
+                (
+                    file.relative_path,
+                    title.unwrap_or_default(),
+                    number.map_or_default(|number| number.text),
+                )
+            })
+            .collect())
+    }
+
     async fn missing(&self) -> TestResult<usize> {
         let files = self.database.known_files(self.id).await?;
         Ok(files.iter().filter(|file| file.is_missing).count())
@@ -169,7 +193,7 @@ async fn a_new_comic_is_added_with_its_pages_and_metadata() -> TestResult {
     assert_eq!(edition.publisher.as_deref(), Some("Example"));
     assert_eq!(edition.published.as_deref(), Some("2012"));
     let (state, manifest) = library.contents(&work).await?;
-    let Some(CbzManifest::V1 { pages }) = manifest else {
+    let Some(CbzManifest::V1 { pages, .. }) = manifest else {
         return Err("no manifest".into());
     };
     assert_eq!((state, pages.len()), (FileState::Ok, 2));
@@ -273,7 +297,7 @@ async fn the_catalogue_is_read_without_the_library_folder() -> TestResult {
     let work = library.only_work().await?;
     let (_, manifest) = library.contents(&work).await?;
     assert_eq!(work.data.title, "1");
-    assert!(matches!(manifest, Some(CbzManifest::V1 { pages }) if pages.len() == 2));
+    assert!(matches!(manifest, Some(CbzManifest::V1 { pages, .. }) if pages.len() == 2));
     Ok(())
 }
 
@@ -452,5 +476,231 @@ async fn a_file_that_is_still_being_copied_waits_for_the_next_scan() -> TestResu
     assert_eq!(library.scan().await?.added, 1);
     let work = library.only_work().await?;
     assert_eq!(library.contents(&work).await?.0, FileState::Ok);
+    Ok(())
+}
+
+fn place(path: &str, series: &str, number: &str) -> (String, String, String) {
+    (path.into(), series.into(), number.into())
+}
+
+#[tokio::test]
+async fn a_folder_is_a_series_and_metadata_only_describes_it() -> TestResult {
+    let library = TestLibrary::new().await?;
+    let info = "<Title>The Will</Title><Series>Saga: Deluxe</Series><Number>-1</Number>";
+    library.write("Saga (2012)/Saga 002 (c2c).cbz", &comic(&["a"], "")?)?;
+    library.write("Saga (2012)/x.cbz", &comic(&["b"], info)?)?;
+    let long = "Backstabbed in a Backwater Dungeon - My Party";
+    let folder = "Backstabbed in a Backwater Dungeon (Digital) (1r0n, Ushi)";
+    let chapter = format!("{folder}/{long} c098 (2024) (Digital).cbz");
+    library.write(&chapter, &comic(&["c"], "")?)?;
+    // Loose files in the root folder have only their metadata.
+    library.write("one.cbz", &comic(&["d"], "<Series>Loose</Series>")?)?;
+    library.write("two 2.cbz", &comic(&["e"], "")?)?;
+
+    let report = library.scan().await?;
+
+    assert_eq!((report.added, report.problems.len()), (5, 0));
+    let expected = [
+        place(&chapter, long, "98"),
+        place("Saga (2012)/Saga 002 (c2c).cbz", "Saga: Deluxe", "2"),
+        place("Saga (2012)/x.cbz", "Saga: Deluxe", "-1"),
+        place("one.cbz", "Loose", ""),
+        place("two 2.cbz", "", ""),
+    ];
+    assert_eq!(library.places().await?, expected);
+    assert!(
+        library
+            .works()
+            .await?
+            .iter()
+            .any(|work| work.data.title == "The Will")
+    );
+
+    // A new file can change the title of the whole folder.
+    let info = "<Series>Something else</Series>";
+    library.write("Saga (2012)/Saga 3.cbz", &comic(&["f"], info)?)?;
+    library.scan().await?;
+    assert_eq!(library.places().await?[1].1, "Saga (2012)");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_renamed_folder_keeps_its_series() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Saga/1.cbz", &comic(&["a"], "")?)?;
+    library.write("Saga/2.cbz", &comic(&["b"], "")?)?;
+    library.write("Saga/Extra/1.cbz", &comic(&["c"], "")?)?;
+    library.scan_and_hash().await?;
+    let series = library.database.series_folders(library.id).await?;
+
+    library.rename("Saga/1.cbz", "Saga (2012)/1.cbz")?;
+    library.rename("Saga/2.cbz", "Saga (2012)/2.cbz")?;
+    library.scan().await?;
+
+    let after = library.database.series_folders(library.id).await?;
+    let ids = |folders: &[SeriesFolder]| -> Vec<_> {
+        folders
+            .iter()
+            .map(|folder| (folder.folder.clone(), folder.series))
+            .collect()
+    };
+    assert_eq!(
+        ids(&after),
+        [
+            ("Saga (2012)".into(), series[0].series),
+            ("Saga/Extra".into(), series[1].series)
+        ]
+    );
+    assert_eq!(after[0].title, "Saga (2012)");
+
+    // One file moved out of a folder that still has others starts a new series.
+    library.rename("Saga (2012)/2.cbz", "Other/2.cbz")?;
+    library.scan().await?;
+    let expected = [
+        place("Other/2.cbz", "Other", "2"),
+        place("Saga (2012)/1.cbz", "Saga (2012)", "1"),
+        place("Saga/Extra/1.cbz", "Extra", "1"),
+    ];
+    assert_eq!(library.places().await?, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Saga/Saga 003.cbz", &comic(&["a", "b"], "")?)?;
+    library.scan_and_hash().await?;
+    let first = library.only_work().await?;
+    let (profile, progress) = library.read(&first).await?;
+
+    library.write("Saga/Saga 003 r2.cbz", &comic(&["a", "c"], "")?)?;
+    let report = library.scan_and_hash().await?;
+    assert!(matches!(
+        report.problems.as_slice(),
+        [(path, Problem::Replaced { by })]
+            if path == "Saga/Saga 003.cbz" && by == "Saga/Saga 003 r2.cbz"
+    ));
+    let work = library.only_work().await?;
+    assert_eq!(rendition(&work), rendition(&first));
+    assert_eq!(file_path(&work), "Saga/Saga 003 r2.cbz");
+    let kept = library.database.progress(profile, rendition(&work)).await?;
+    assert_eq!(kept, Some(progress.clone()));
+    assert_eq!(library.scan().await?.problems.len(), 0, "only one warning");
+
+    // The newest one is gone, so the older one is shown again.
+    fs::remove_file(library.path("Saga/Saga 003 r2.cbz"))?;
+    library.scan().await?;
+    let work = library.only_work().await?;
+    assert_eq!(file_path(&work), "Saga/Saga 003.cbz");
+
+    // The older one is replaced when it is already gone too.
+    fs::remove_file(library.path("Saga/Saga 003.cbz"))?;
+    library.write("Saga/Saga 003 r3.cbz", &comic(&["a", "d"], "")?)?;
+    let report = library.scan().await?;
+    let replaced = |(_, problem): &(_, _)| matches!(problem, Problem::Replaced { .. });
+    assert!(report.problems.iter().any(replaced));
+    let work = library.only_work().await?;
+    assert_eq!(rendition(&work), rendition(&first));
+    assert_eq!(file_path(&work), "Saga/Saga 003 r3.cbz");
+    let kept = library.database.progress(profile, rendition(&work)).await?;
+    assert_eq!(kept, Some(progress));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_revision_moved_elsewhere_becomes_a_comic_of_its_own() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Saga/Saga 3.cbz", &comic(&["a"], "")?)?;
+    library.write("Saga/Saga 3 r2.cbz", &comic(&["b"], "")?)?;
+    library.scan_and_hash().await?;
+    assert_eq!(library.places().await?.len(), 1);
+
+    library.rename("Saga/Saga 3.cbz", "Old/Saga 3.cbz")?;
+    library.scan().await?;
+    let expected = [
+        place("Old/Saga 3.cbz", "Old", "3"),
+        place("Saga/Saga 3 r2.cbz", "Saga", "3"),
+    ];
+    assert_eq!(library.places().await?, expected);
+
+    // And back again.
+    library.rename("Old/Saga 3.cbz", "Saga/Saga 3.cbz")?;
+    library.scan().await?;
+    assert_eq!(library.places().await?, expected[1..]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn revisions_split_between_folders_do_not_share_progress() -> TestResult {
+    for moved in [&["Saga 3", "Saga 3 r2"][..], &["Saga 3 r3"], &["Saga 3 r2"]] {
+        let library = TestLibrary::new().await?;
+        for (name, page) in [("Saga 3", "a"), ("Saga 3 r2", "b"), ("Saga 3 r3", "c")] {
+            library.write(&format!("Saga/{name}.cbz"), &comic(&[page], "")?)?;
+        }
+        library.scan_and_hash().await?;
+        assert_eq!(library.places().await?.len(), 1);
+
+        for name in moved {
+            library.rename(&format!("Saga/{name}.cbz"), &format!("Old/{name}.cbz"))?;
+        }
+        library.scan().await?;
+
+        let files = library.database.catalogued_files(library.id).await?;
+        let shown: Vec<_> = files
+            .iter()
+            .filter(|file| file.replaced_by.is_none())
+            .collect();
+        assert_eq!(shown.len(), 2, "{moved:?}");
+        assert_ne!(shown[0].rendition, shown[1].rendition, "{moved:?}");
+        for file in &files {
+            if let Some(newer) = file.replaced_by {
+                let newer = files.iter().find(|other| other.id == newer);
+                assert_eq!(newer.map(|newer| newer.rendition), Some(file.rendition));
+            }
+        }
+        assert_eq!(library.scan().await?.problems.len(), 0);
+        let after = library.database.catalogued_files(library.id).await?;
+        assert_eq!(files, after, "{moved:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_missing_older_revision_joins_a_new_one() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Saga/Saga 3.cbz", &comic(&["a"], "")?)?;
+    library.write("Saga/Saga 3 r3.cbz", &comic(&["b"], "")?)?;
+    library.scan_and_hash().await?;
+
+    fs::remove_file(library.path("Saga/Saga 3.cbz"))?;
+    library.rename("Saga/Saga 3 r3.cbz", "Other/Saga 3 r3.cbz")?;
+    library.write("Saga/Saga 3 r2.cbz", &comic(&["c"], "")?)?;
+    library.scan().await?;
+
+    let expected = [
+        place("Other/Saga 3 r3.cbz", "Other", "3"),
+        place("Saga/Saga 3 r2.cbz", "Saga", "3"),
+    ];
+    assert_eq!(library.places().await?, expected);
+    let files = library.database.catalogued_files(library.id).await?;
+    assert_ne!(files[0].rendition, files[1].rendition);
+    Ok(())
+}
+
+#[tokio::test]
+async fn different_comics_with_one_number_stay_separate() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Saga/Saga 3 r2.cbz", &comic(&["a"], "")?)?;
+    library.write("Saga/Saga 3 f1.cbz", &comic(&["b"], "")?)?;
+
+    let report = library.scan().await?;
+
+    assert!(matches!(
+        report.problems.as_slice(),
+        [(path, Problem::SameNumber { other })]
+            if path == "Saga/Saga 3 r2.cbz" && other == "Saga/Saga 3 f1.cbz"
+    ));
+    assert_eq!(library.places().await?.len(), 2);
+    assert_eq!(library.scan().await?.problems.len(), 0);
     Ok(())
 }

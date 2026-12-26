@@ -1,0 +1,883 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! What a folder and the names of its files say about a series (ADR-0065).
+//!
+//! The folder already decided which files belong together. Names are messy, so
+//! anything ambiguous is left empty instead of guessed.
+
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+    ops::RangeInclusive,
+};
+
+/// Numbers in this range are taken for years.
+const YEARS: RangeInclusive<u32> = 1900..=2100;
+const NUMBER_MARKERS: [&str; 9] = ["chapter", "ch.", "ch", "c", "no.", "no", "nr.", "nr", "#"];
+const VOLUME_MARKERS: [&str; 5] = ["volume", "vol.", "vol", "v.", "v"];
+
+/// A number in a series or a publication line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SequenceNumber {
+    /// The number as printed, for example "10.5" or "Special".
+    pub text: String,
+    /// The number to sort by, if it has one.
+    pub sort: Option<f64>,
+}
+
+/// A comic in a folder: its name and what its metadata says.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ComicFile {
+    /// The file name without the extension.
+    pub name: String,
+    /// The title of the series from the metadata.
+    pub series: Option<String>,
+    /// The number from the metadata.
+    pub number: Option<String>,
+    /// The volume from the metadata, which can also be a year.
+    pub volume: Option<i32>,
+    /// Whether the file is gone. It can still be an older revision of another
+    /// one, but it says nothing about the series.
+    pub is_missing: bool,
+}
+
+/// What the files of one folder say together.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FolderSeries {
+    /// The title of the series.
+    pub title: String,
+    /// One entry for each file, in the order they were given.
+    pub comics: Vec<ComicInFolder>,
+}
+
+/// The place of a comic among the others in its folder.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComicInFolder {
+    /// The number, unless it is unknown or ambiguous.
+    pub number: Option<SequenceNumber>,
+    /// The index of a newer revision of the same scan, which is shown instead.
+    pub replaced_by: Option<usize>,
+}
+
+/// Reads the title and the numbers of a series from its folder and files.
+#[must_use]
+pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
+    let folder_words = lowercase_words(&split_brackets(folder).0);
+    let names: Vec<Name> = files
+        .iter()
+        .map(|file| Name::parse(&file.name, &folder_words))
+        .collect();
+    let replaced_by = newer_revisions(files, &names);
+
+    let mut numbers: Vec<_> = files
+        .iter()
+        .zip(&names)
+        .map(|(file, name)| metadata_number(file).or_else(|| name.number.clone()))
+        .collect();
+    let present: Vec<usize> = (0..files.len())
+        .filter(|&index| !files[index].is_missing)
+        .collect();
+    if present.iter().all(|&index| numbers[index].is_none())
+        && are_distinct_volumes(&names, &present, &replaced_by)
+    {
+        numbers = names.iter().map(|name| name.lone_volume.clone()).collect();
+    }
+
+    let title = metadata_title(present.iter().map(|&index| &files[index]))
+        .or_else(|| longer_title(present.iter().map(|&index| &names[index]), &folder_words))
+        .unwrap_or_else(|| folder_title(folder));
+    let comics = numbers
+        .into_iter()
+        .zip(replaced_by)
+        .map(|(number, replaced_by)| ComicInFolder {
+            number,
+            replaced_by,
+        })
+        .collect();
+    FolderSeries { title, comics }
+}
+
+/// Text that sorts titles in natural order when it is compared as plain text:
+/// "Saga 2" before "Saga 10".
+#[must_use]
+pub fn sort_key(title: &str) -> String {
+    let lowercase = title.to_lowercase();
+    let mut key = String::with_capacity(lowercase.len() + 10);
+    let mut rest = lowercase.as_str();
+    while let Some(start) = rest.find(|character: char| character.is_ascii_digit()) {
+        let (text, from_digits) = rest.split_at(start);
+        let end = from_digits
+            .find(|character: char| !character.is_ascii_digit())
+            .unwrap_or(from_digits.len());
+        let (digits, after) = from_digits.split_at(end);
+        key.push_str(text);
+        // shortcut: numbers above ten digits sort by their first digits, pad more
+        // if a real title ever needs it
+        // Writing to a string can't fail.
+        let _ = write!(key, "{:0>10}", digits.trim_start_matches('0'));
+        rest = after;
+    }
+    key.push_str(rest);
+    key
+}
+
+/// A file name taken apart.
+#[derive(Debug)]
+struct Name {
+    /// The only number that can be the number in the series.
+    number: Option<SequenceNumber>,
+    /// The volume, when the name has one volume and no other number.
+    lone_volume: Option<SequenceNumber>,
+    /// The text before the number or volume.
+    title: Option<String>,
+    revision: Option<Revision>,
+    /// The name without the revision. Files that share it are the same comic.
+    without_revision: String,
+}
+
+/// A version of a scan, such as `r2`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Revision {
+    marker: char,
+    number: u32,
+}
+
+/// A number found in a name, with the words it takes.
+struct Found {
+    meaning: Meaning,
+    first_word: usize,
+    last_word: usize,
+}
+
+enum Meaning {
+    Plain(SequenceNumber),
+    Marked(SequenceNumber),
+    Volume(SequenceNumber),
+    Revision(Revision),
+}
+
+impl Name {
+    fn parse(name: &str, folder_words: &[String]) -> Self {
+        let (plain, tags) = split_brackets(name);
+        let words: Vec<&str> = words(&plain).collect();
+        let lowercase = lowercase_words(&plain);
+        let in_title = if lowercase.starts_with(folder_words) {
+            folder_words.len()
+        } else {
+            0
+        };
+        let mut found = find_numbers(&words, &lowercase);
+        found.retain(|found| found.first_word >= in_title);
+
+        let with_meaning = |matches: fn(&Meaning) -> bool| -> Vec<&Found> {
+            found
+                .iter()
+                .filter(|found| matches(&found.meaning))
+                .collect()
+        };
+        let marked = with_meaning(|meaning| matches!(meaning, Meaning::Marked(_)));
+        let plain = with_meaning(|meaning| matches!(meaning, Meaning::Plain(_)));
+        let volumes = with_meaning(|meaning| matches!(meaning, Meaning::Volume(_)));
+        let chosen = only(if marked.is_empty() { &plain } else { &marked });
+        let lone_volume = only(&volumes).filter(|_| marked.is_empty() && plain.is_empty());
+
+        let anchor = chosen.or(lone_volume);
+        let title = anchor.map(|anchor| {
+            let end = volumes
+                .iter()
+                .map(|volume| volume.first_word)
+                .fold(anchor.first_word, usize::min);
+            words[..end]
+                .join(" ")
+                .trim_end_matches([' ', '-', '–', ',', ':'])
+                .to_owned()
+        });
+        let (revision, revision_word) =
+            anchor.map_or((None, None), |anchor| find_revision(&found, anchor, &tags));
+
+        let mut parts: Vec<&str> = lowercase
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| Some(*index) != revision_word)
+            .map(|(_, word)| word.as_str())
+            .collect();
+        parts.extend(
+            tags.iter()
+                .filter(|tag| revision_word.is_some() || parse_revision(tag, true).is_none())
+                .map(String::as_str),
+        );
+        Self {
+            number: chosen.and_then(Found::number),
+            lone_volume: lone_volume.and_then(Found::number),
+            title,
+            revision,
+            without_revision: parts.join(" "),
+        }
+    }
+}
+
+impl Found {
+    fn number(&self) -> Option<SequenceNumber> {
+        match &self.meaning {
+            Meaning::Plain(number) | Meaning::Marked(number) | Meaning::Volume(number) => {
+                Some(number.clone())
+            }
+            Meaning::Revision(_) => None,
+        }
+    }
+}
+
+fn only<'a>(matching: &[&'a Found]) -> Option<&'a Found> {
+    match matching {
+        [found] => Some(found),
+        _ => None,
+    }
+}
+
+/// The last revision marker after the number, and its word if it isn't in brackets.
+fn find_revision(
+    found: &[Found],
+    anchor: &Found,
+    tags: &[String],
+) -> (Option<Revision>, Option<usize>) {
+    let after_a_number = matches!(anchor.meaning, Meaning::Plain(_) | Meaning::Marked(_));
+    let in_words = found
+        .iter()
+        .rev()
+        .filter(|found| found.first_word > anchor.last_word)
+        .find_map(|found| {
+            let revision = match &found.meaning {
+                Meaning::Revision(revision) => *revision,
+                Meaning::Volume(number) if after_a_number => Revision {
+                    marker: 'v',
+                    number: number.text.parse().ok()?,
+                },
+                _ => return None,
+            };
+            // Only a marker in one word, such as `v2`, can be left out of the name.
+            (found.first_word == found.last_word).then_some((revision, found.first_word))
+        });
+    if let Some((revision, word)) = in_words {
+        return (Some(revision), Some(word));
+    }
+    let in_tags = tags
+        .iter()
+        .rev()
+        .find_map(|tag| parse_revision(tag, after_a_number));
+    (in_tags, None)
+}
+
+fn parse_revision(word: &str, allow_volume: bool) -> Option<Revision> {
+    let marker = word.chars().next()?;
+    let is_marker = matches!(marker, 'r' | 'f') || (allow_volume && marker == 'v');
+    let digits = word.get(1..).filter(|_| is_marker)?;
+    let only_digits = digits.bytes().all(|byte| byte.is_ascii_digit());
+    let number = digits.parse().ok().filter(|_| only_digits)?;
+    Some(Revision { marker, number })
+}
+
+fn find_numbers(original: &[&str], words: &[String]) -> Vec<Found> {
+    let mut found = Vec::new();
+    let mut index = 0;
+    while index < words.len() {
+        let next = words
+            .get(index + 1)
+            .and_then(|word| parse_signed_number(word));
+        let word =
+            read_word(&words[index]).or_else(|| read_symbol(original[index]).map(Meaning::Marked));
+        let (meaning, length) = match (word, next) {
+            (Some(meaning), _) => (Some(meaning), 1),
+            // The total in "3 of 6".
+            (None, Some(_)) if words[index] == "of" => (None, 2),
+            (None, Some(number)) if NUMBER_MARKERS.contains(&words[index].as_str()) => {
+                (Some(Meaning::Marked(number)), 2)
+            }
+            (None, Some(number)) if VOLUME_MARKERS.contains(&words[index].as_str()) => {
+                (Some(Meaning::Volume(number)), 2)
+            }
+            _ => (None, 1),
+        };
+        if let Some(meaning) = meaning {
+            found.push(Found {
+                meaning,
+                first_word: index,
+                last_word: index + length - 1,
+            });
+        }
+        index += length;
+    }
+    found
+}
+
+/// The meaning of a word that holds a number, such as `12`, `#12`, `c012` or `v2`.
+/// A tag such as `c2c` isn't one.
+fn read_word(word: &str) -> Option<Meaning> {
+    if let Some(number) = parse_signed_number(word) {
+        let is_year = word.parse().is_ok_and(|number| YEARS.contains(&number));
+        return (!is_year).then_some(Meaning::Plain(number));
+    }
+    let after = |markers: &[&str]| {
+        markers
+            .iter()
+            .find_map(|marker| parse_number(word.strip_prefix(marker)?))
+    };
+    after(&NUMBER_MARKERS)
+        .or_else(|| parse_signed_number(word.strip_prefix('#')?))
+        .map(Meaning::Marked)
+        .or_else(|| after(&VOLUME_MARKERS).map(Meaning::Volume))
+        .or_else(|| parse_revision(word, false).map(Meaning::Revision))
+}
+
+/// Reads a number that isn't one, such as `#A`, `#π` or `#NaN`. Longer texts are
+/// more likely ordinary tags.
+fn read_symbol(word: &str) -> Option<SequenceNumber> {
+    let text = word.strip_prefix('#')?.trim_end_matches([',', ';', ':']);
+    (1..=3)
+        .contains(&text.chars().count())
+        .then(|| SequenceNumber {
+            text: text.to_owned(),
+            sort: None,
+        })
+}
+
+/// Reads a number that can have a minus, such as "-1".
+fn parse_signed_number(text: &str) -> Option<SequenceNumber> {
+    let Some(digits) = text.strip_prefix(['-', '\u{2212}']) else {
+        return parse_number(text);
+    };
+    let number = parse_number(digits)?;
+    Some(SequenceNumber {
+        text: format!("-{}", number.text),
+        sort: number.sort.map(|sort| -sort),
+    })
+}
+
+/// Reads "007", "10.5", "13½" or "1,000,000". Longer numbers are identifiers, not
+/// numbers of comics.
+fn parse_number(text: &str) -> Option<SequenceNumber> {
+    let is_number = |text: &str| {
+        (1..=9).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    let vulgar = [('¼', "25"), ('½', "5"), ('¾', "75")]
+        .into_iter()
+        .find_map(|(sign, decimals)| Some((text.strip_suffix(sign)?, sign, decimals)));
+    let (whole, ending, decimals) = if let Some((whole, sign, decimals)) = vulgar {
+        (whole, sign.to_string(), decimals)
+    } else if let Some((whole, decimals)) = text.split_once('.') {
+        (whole, format!(".{decimals}"), decimals)
+    } else {
+        (text, String::new(), "0")
+    };
+    let mut thousands = whole.split(',');
+    let first = thousands.next()?;
+    let has_thousands = first.len() <= 3 && thousands.all(|digits| digits.len() == 3);
+    let digits = if has_thousands {
+        whole.replace(',', "")
+    } else {
+        whole.to_owned()
+    };
+    let is_only_fraction = whole.is_empty() && vulgar.is_some();
+    if !(is_only_fraction || is_number(&digits)) || !is_number(decimals) {
+        return None;
+    }
+    let whole = match whole.trim_start_matches('0') {
+        "" if !is_only_fraction => "0",
+        whole => whole,
+    };
+    Some(SequenceNumber {
+        text: format!("{whole}{ending}"),
+        sort: format!("0{digits}.{decimals}").parse().ok(),
+    })
+}
+
+fn metadata_number(file: &ComicFile) -> Option<SequenceNumber> {
+    if let Some(number) = &file.number {
+        return Some(
+            parse_signed_number(number).unwrap_or_else(|| SequenceNumber {
+                text: number.clone(),
+                sort: None,
+            }),
+        );
+    }
+    let volume = u32::try_from(file.volume?).ok()?;
+    (!YEARS.contains(&volume)).then(|| SequenceNumber {
+        text: volume.to_string(),
+        sort: Some(volume.into()),
+    })
+}
+
+/// The revisions of one comic whose order is known.
+#[derive(Default)]
+struct Revisions {
+    marker: Option<char>,
+    numbers: HashSet<Option<u32>>,
+}
+
+impl Revisions {
+    /// Adds a revision, unless it has another marker or a number that is taken.
+    fn accepts(&mut self, revision: Option<Revision>) -> bool {
+        let marker = revision.map(|revision| revision.marker);
+        let number = revision.map(|revision| revision.number);
+        let same_marker = self.marker.is_none() || marker.is_none() || self.marker == marker;
+        let is_accepted = same_marker && !self.numbers.contains(&number);
+        if is_accepted {
+            self.marker = self.marker.or(marker);
+            self.numbers.insert(number);
+        }
+        is_accepted
+    }
+}
+
+/// For each file, the newest revision of the same comic that is still there, if
+/// it is another file.
+fn newer_revisions(files: &[ComicFile], names: &[Name]) -> Vec<Option<usize>> {
+    let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, name) in names.iter().enumerate() {
+        groups
+            .entry(&name.without_revision)
+            .or_default()
+            .push(index);
+    }
+    let mut replaced_by = vec![None; names.len()];
+    for group in groups.into_values() {
+        let (missing, present): (Vec<_>, Vec<_>) = group
+            .into_iter()
+            .partition(|&index| files[index].is_missing);
+        // The order of `r2` and `f1`, or of two equal revisions, isn't known. Files
+        // that are gone don't cause such a doubt, they only stay out of it.
+        let mut comic = Revisions::default();
+        if !present
+            .iter()
+            .all(|&index| comic.accepts(names[index].revision))
+        {
+            continue;
+        }
+        let number = |index: &&usize| names[**index].revision.map(|revision| revision.number);
+        let Some(&newest) = present.iter().max_by_key(number) else {
+            continue;
+        };
+        let older = missing
+            .into_iter()
+            .filter(|&index| comic.accepts(names[index].revision));
+        for index in older.chain(present.iter().copied()) {
+            if index != newest {
+                replaced_by[index] = Some(newest);
+            }
+        }
+    }
+    replaced_by
+}
+
+/// `v01`, `v02` are volumes only when they are the only number in every file and
+/// all differ. In comics they often mean something else.
+fn are_distinct_volumes(names: &[Name], present: &[usize], replaced_by: &[Option<usize>]) -> bool {
+    let volumes: Option<Vec<f64>> = present
+        .iter()
+        .filter(|&&index| replaced_by[index].is_none())
+        .map(|&index| names[index].lone_volume.as_ref()?.sort)
+        .collect();
+    let Some(mut volumes) = volumes else {
+        return false;
+    };
+    volumes.sort_unstable_by(f64::total_cmp);
+    volumes.len() > 1 && volumes.windows(2).all(|pair| pair[0] < pair[1])
+}
+
+fn metadata_title<'a>(files: impl Iterator<Item = &'a ComicFile>) -> Option<String> {
+    let mut titles = files.filter_map(|file| file.series.as_ref());
+    let first = titles.next()?;
+    titles.all(|title| title == first).then(|| first.clone())
+}
+
+/// The title from the files when it is the folder's name with something added.
+/// People shorten folder names, because Windows limits the length of a path.
+fn longer_title<'a>(
+    mut names: impl Iterator<Item = &'a Name>,
+    folder_words: &[String],
+) -> Option<String> {
+    let first = names.next()?.title.as_ref()?;
+    let title = lowercase_words(first);
+    let is_longer = !folder_words.is_empty()
+        && title.len() > folder_words.len()
+        && title.starts_with(folder_words);
+    let is_shared = names.all(|name| {
+        name.title
+            .as_ref()
+            .is_some_and(|other| lowercase_words(other) == title)
+    });
+    (is_longer && is_shared).then(|| first.clone())
+}
+
+/// The folder's name without tags. A year in brackets stays, because it tells
+/// apart series with the same title.
+fn folder_title(folder: &str) -> String {
+    let (plain, tags) = split_brackets(folder);
+    let mut title = words(&plain).collect::<Vec<_>>().join(" ");
+    let is_year = |tag: &&String| tag.parse().is_ok_and(|year| YEARS.contains(&year));
+    if title.is_empty() {
+        return folder.trim().to_owned();
+    }
+    for year in tags.iter().filter(is_year) {
+        let _ = write!(title, " ({year})");
+    }
+    title
+}
+
+/// Splits a name into the text outside brackets and the lowercase texts inside.
+/// A name with a bracket that is never closed stays whole.
+fn split_brackets(name: &str) -> (String, Vec<String>) {
+    let mut plain = String::with_capacity(name.len());
+    let mut tags = Vec::new();
+    let mut tag = String::new();
+    let mut depth = 0_usize;
+    for character in name.chars() {
+        match character {
+            '(' | '[' | '{' => {
+                depth += 1;
+                plain.push(' ');
+            }
+            ')' | ']' | '}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    tags.push(std::mem::take(&mut tag).trim().to_lowercase());
+                }
+            }
+            character if depth > 0 => tag.push(character),
+            character => plain.push(character),
+        }
+    }
+    if depth > 0 {
+        return (name.to_owned(), Vec::new());
+    }
+    (plain, tags)
+}
+
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|character: char| character.is_whitespace() || character == '_')
+        .filter(|word| !word.is_empty())
+}
+
+/// Words for comparing, without the punctuation that ends them.
+fn lowercase_words(text: &str) -> Vec<String> {
+    words(text)
+        .map(|word| word.trim_end_matches([',', ';', ':']).to_lowercase())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    fn files(names: &[&str]) -> Vec<ComicFile> {
+        names
+            .iter()
+            .map(|name| ComicFile {
+                name: (*name).into(),
+                ..ComicFile::default()
+            })
+            .collect()
+    }
+
+    fn numbers(folder: &str, names: &[&str]) -> Vec<Option<String>> {
+        read_folder(folder, &files(names))
+            .comics
+            .into_iter()
+            .map(|comic| comic.number.map(|number| number.text))
+            .collect()
+    }
+
+    fn replaced_by(names: &[&str]) -> Vec<Option<usize>> {
+        read_folder("Saga", &files(names))
+            .comics
+            .into_iter()
+            .map(|comic| comic.replaced_by)
+            .collect()
+    }
+
+    fn title(folder: &str, names: &[&str]) -> String {
+        read_folder(folder, &files(names)).title
+    }
+
+    #[test]
+    fn a_name_gives_a_number_only_when_it_is_clear() {
+        for (name, number) in [
+            ("Saga 003 (2012) (c2c)", Some("3")),
+            ("Saga #10.5", Some("10.5")),
+            ("Saga v2 003", Some("3")),
+            ("Saga c012 v03", Some("12")),
+            ("Saga 003 r1", Some("3")),
+            ("Saga 003 f2", Some("3")),
+            ("Saga 03 (of 06)", Some("3")),
+            ("Saga 03 of 06", Some("3")),
+            ("Saga c001.2", Some("1.2")),
+            ("Saga_004_[Digital]", Some("4")),
+            ("Saga - Ch. 12 - The End", Some("12")),
+            ("Saga 000", Some("0")),
+            ("003", Some("3")),
+            ("SAGA #2000", Some("2000")),
+            ("Saga c2c", None),
+            ("Saga v03", None),
+            ("Saga r3", None),
+            ("Saga f3", None),
+            ("Saga 2016 Annual", None),
+            ("Saga 1 2", None),
+            ("Saga c1 c2", None),
+            ("Saga 9781234567890", None),
+            ("Saga", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                numbers("Saga", &[name]),
+                [number.map(str::to_owned)],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn numbers_in_the_title_do_not_count() {
+        assert_eq!(
+            numbers("100 Bullets", &["100 Bullets 05"]),
+            [Some("5".into())]
+        );
+        assert_eq!(
+            numbers("100 Bullets (2016)", &["100 bullets"]),
+            [None::<String>]
+        );
+    }
+
+    #[test]
+    fn a_folder_name_cut_short_gets_its_full_title_from_the_files() {
+        let folder = "Backstabbed in a Backwater Dungeon (Digital) (1r0n, Ushi)";
+        let full = "Backstabbed in a Backwater Dungeon - My Party Tried to Kill Me, But Thanks \
+                    to an Infinite Gacha I Got LVL 9999 Friends and Am Out For Revenge";
+        let first = format!("{full} c098 (2024) (Digital) (Rillant)");
+        let second = format!("{full} c099 (2024) (Digital) (Rillant)");
+        let names = [first.as_str(), second.as_str()];
+
+        assert_eq!(title(folder, &names), full);
+        assert_eq!(
+            numbers(folder, &names),
+            [Some("98".into()), Some("99".into())]
+        );
+
+        let mixed = [names[0], "Backstabbed in a Backwater Dungeon c099"];
+        assert_eq!(title(folder, &mixed), "Backstabbed in a Backwater Dungeon");
+    }
+
+    #[test]
+    fn the_title_loses_tags_but_keeps_the_year() {
+        assert_eq!(
+            title("Batman (2016) (Digital)", &["Batman 001"]),
+            "Batman (2016)"
+        );
+        assert_eq!(title("Saga [c2c]", &["Other 001"]), "Saga");
+        assert_eq!(title("(Untitled)", &["1"]), "(Untitled)");
+        assert_eq!(title("Smile :(", &["1"]), "Smile :(");
+    }
+
+    #[test]
+    fn metadata_wins_when_the_files_agree() {
+        let comic = |series: &str, number: Option<&str>, volume| ComicFile {
+            name: "Saga 7".into(),
+            series: Some(series.into()),
+            number: number.map(Into::into),
+            volume,
+            is_missing: false,
+        };
+        let agreed = [
+            comic("Full Title", Some("003"), None),
+            comic("Full Title", Some("Special"), None),
+            comic("Full Title", None, Some(4)),
+            comic("Full Title", None, Some(2016)),
+        ];
+        let series = read_folder("Saga", &agreed);
+        assert_eq!(series.title, "Full Title");
+        let numbers: Vec<_> = series
+            .comics
+            .into_iter()
+            .filter_map(|comic| comic.number)
+            .map(|number| (number.text, number.sort))
+            .collect();
+        assert_eq!(
+            numbers,
+            [
+                ("3".into(), Some(3.0)),
+                ("Special".into(), None),
+                ("4".into(), Some(4.0)),
+                ("7".into(), Some(7.0)),
+            ]
+        );
+
+        let different = [comic("One", None, None), comic("Two", None, None)];
+        assert_eq!(read_folder("Saga", &different).title, "Saga");
+    }
+
+    #[test]
+    fn volumes_count_only_when_every_file_has_a_different_one() {
+        let one_and_two = [Some("1".to_owned()), Some("2".to_owned())];
+        assert_eq!(numbers("Saga", &["Saga v01", "Saga v02"]), one_and_two);
+        assert_eq!(
+            numbers("Saga", &["Saga Vol. 1", "Saga Vol. 2"]),
+            one_and_two
+        );
+        for names in [
+            ["Saga v01", "Saga v01 (Other)"],
+            ["Saga v01", "Saga Special"],
+        ] {
+            assert_eq!(numbers("Saga", &names), [None, None], "{names:?}");
+        }
+        assert_eq!(
+            numbers("Saga", &["Saga v01", "Saga 5"]),
+            [None, Some("5".into())]
+        );
+        assert_eq!(
+            numbers("Saga", &["Saga v01", "Saga v01 r2", "Saga v02"]),
+            [Some("1".into()), Some("1".into()), Some("2".into())]
+        );
+    }
+
+    #[test]
+    fn the_newest_revision_wins() {
+        for names in [
+            ["Saga 003", "Saga 003 r2"],
+            ["Saga 003 r1", "Saga 003 r2"],
+            ["Saga 003 f1", "Saga 003 f2"],
+            ["Saga 003 v1", "Saga 003 v2"],
+            ["Saga 003 (Digital)", "saga 003 (Digital) (r2)"],
+            ["Saga 003 r2", "Saga 003 r10"],
+        ] {
+            assert_eq!(replaced_by(&names), [Some(1), None], "{names:?}");
+        }
+        assert_eq!(
+            replaced_by(&["Saga 003 r3", "Saga 003", "Saga 003 r2"]),
+            [None, Some(0), Some(0)]
+        );
+    }
+
+    #[test]
+    fn unusual_numbers_are_kept_as_written() {
+        let read = |number: Option<SequenceNumber>| number.map(|number| (number.text, number.sort));
+        for (name, text, sort) in [
+            ("#-1", "-1", Some(-1.0)),
+            ("#0", "0", Some(0.0)),
+            ("#13½", "13½", Some(13.5)),
+            ("#½", "½", Some(0.5)),
+            ("#1,000,000", "1,000,000", Some(1_000_000.0)),
+            ("#883", "883", Some(883.0)),
+            ("#A", "A", None),
+            ("#π (Pi)", "π", None),
+            ("#?", "?", None),
+            ("#NaN", "NaN", None),
+            ("#∞", "∞", None),
+            ("-108", "-108", Some(-108.0)),
+            ("- 108", "108", Some(108.0)),
+        ] {
+            let mut files = files(&[&format!("Saga {name}")]);
+            let expected = Some((text.to_owned(), sort));
+            let comics = read_folder("Saga", &files).comics;
+            assert_eq!(read(comics[0].number.clone()), expected, "{name}");
+
+            // The same number from the metadata.
+            files[0].name = "Saga".into();
+            files[0].number = Some(text.into());
+            let comics = read_folder("Saga", &files).comics;
+            assert_eq!(read(comics[0].number.clone()), expected, "{name}");
+        }
+        assert_eq!(
+            numbers("Saga", &["Saga #colors 3", "Saga 1,00", "Saga-108"]),
+            [Some("3".into()), None, None]
+        );
+        for number in ["inf", "infinity", "-NaN", "1e5"] {
+            let file = ComicFile {
+                number: Some(number.into()),
+                ..ComicFile::default()
+            };
+            assert_eq!(
+                read(metadata_number(&file)),
+                Some((number.to_owned(), None))
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_file_only_counts_as_an_older_revision() {
+        let read = |missing: usize| {
+            let mut files = files(&["Saga 003", "Saga 003 r2", "Saga 003 r3"]);
+            files[missing].is_missing = true;
+            let comics = read_folder("Saga", &files).comics;
+            comics
+                .iter()
+                .map(|comic| comic.replaced_by)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(read(0), [Some(2), Some(2), None]);
+        assert_eq!(read(2), [Some(1), None, Some(1)], "the next newest wins");
+
+        let mut doubtful = files(&["Saga 3", "Saga 3 r2", "Saga 3 f1"]);
+        let read = |files: &[ComicFile]| -> Vec<_> {
+            let comics = read_folder("Saga", files).comics;
+            comics.iter().map(|comic| comic.replaced_by).collect()
+        };
+        assert_eq!(read(&doubtful), [None, None, None]);
+        doubtful[2].is_missing = true;
+        assert_eq!(read(&doubtful), [Some(1), None, None], "no longer a doubt");
+
+        let mut files = files(&["Saga v01", "Saga v02", "Saga 7"]);
+        files[2].is_missing = true;
+        files[2].series = Some("Other".into());
+        let series = read_folder("Saga", &files);
+        assert_eq!(series.title, "Saga");
+        assert_eq!(
+            series.comics[1].number.as_ref().map(|number| &*number.text),
+            Some("2")
+        );
+    }
+
+    #[test]
+    fn uncertain_revisions_stay_separate() {
+        for names in [
+            ["Saga v1 003", "Saga v2 003"],
+            ["Saga v1", "Saga v2"],
+            ["Saga 003 r2", "Saga 003 f1"],
+            ["Saga 003 r2", "Saga 003 r02"],
+            ["Saga 003 (Digital)", "Saga 003 (c2c)"],
+            ["Saga 003", "Saga 004 r2"],
+            ["Saga", "Saga r2"],
+        ] {
+            assert_eq!(replaced_by(&names), [None, None], "{names:?}");
+        }
+    }
+
+    #[test]
+    fn sort_keys_are_in_natural_order() {
+        let sorted = ["Saga", "saga 2", "Saga 003", "Saga 10", "Saga 10 b", "Tom"];
+        let keys: Vec<_> = sorted.iter().map(|title| sort_key(title)).collect();
+        assert!(keys.is_sorted(), "{keys:?}");
+    }
+
+    proptest! {
+        #[test]
+        fn any_names_are_read_without_a_panic(
+            folder in ".*",
+            names in prop::collection::vec(".*", 0..5),
+        ) {
+            let names: Vec<_> = names.iter().map(String::as_str).collect();
+            prop_assert_eq!(read_folder(&folder, &files(&names)).comics.len(), names.len());
+            let _ = sort_key(&folder);
+        }
+
+        #[test]
+        fn a_replaced_file_points_to_one_that_is_shown(
+            names in prop::collection::vec("Saga 00[12]( [rfv][0-3])?( \\(r2\\))?", 0..6),
+        ) {
+            let names: Vec<_> = names.iter().map(String::as_str).collect();
+            let replaced_by = replaced_by(&names);
+            for newest in replaced_by.iter().flatten() {
+                prop_assert_eq!(replaced_by[*newest], None);
+            }
+        }
+    }
+}

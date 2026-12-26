@@ -3,10 +3,11 @@
 //! What the scanner reads and saves. Every change is one short transaction, so
 //! an interrupted scan leaves nothing half-saved and can start again (ADR-0015).
 
-use bayun_domain::{CbzManifest, FileState, Format, Kind};
+use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind};
+use serde::Serialize;
 use sqlx::SqliteConnection;
 
-use crate::{Database, EditionId, FileId, LibraryId, RenditionId, Result, UnixMillis};
+use crate::{Database, EditionId, FileId, LibraryId, RenditionId, Result, UnixMillis, WorkId};
 
 /// Where a library is and what it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,17 +72,8 @@ pub struct FileContents {
     pub state: FileState,
     /// The pages, if the file can be opened.
     pub manifest: Option<CbzManifest>,
-}
-
-/// What the file says about itself.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ComicDescription {
-    /// The title of the work.
-    pub title: String,
-    /// The title to sort by.
-    pub sort_title: String,
-    /// Data about the edition.
-    pub publication: Publication,
+    /// What the file says about itself, if that can be read.
+    pub metadata: Option<FileMetadata>,
 }
 
 /// The part of the edition data that files state themselves. An empty field
@@ -199,45 +191,20 @@ impl Database {
         library: LibraryId,
         relative_path: &str,
         kind: Kind,
+        title: &str,
         contents: &FileContents,
-        description: &ComicDescription,
     ) -> Result<FileId> {
-        let (kind, format) = (kind.as_str(), Format::Cbz.as_str());
-        let publication = &description.publication;
         let state = contents.state.as_str();
-        let manifest = manifest_json(contents)?;
-
+        let (manifest, metadata) = (
+            json(contents.manifest.as_ref())?,
+            json(contents.metadata.as_ref())?,
+        );
         let mut transaction = self.pool.begin().await?;
-        let work = sqlx::query_scalar!(
-            r#"INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: i64""#,
-            description.title,
-            description.sort_title,
-        )
-        .fetch_one(&mut *transaction)
-        .await?;
-        let edition = sqlx::query_scalar!(
-            r#"INSERT INTO edition (work_id, kind, language, publisher, published)
-               VALUES (?, ?, ?, ?, ?) RETURNING id AS "id!: EditionId""#,
-            work,
-            kind,
-            publication.language,
-            publication.publisher,
-            publication.published,
-        )
-        .fetch_one(&mut *transaction)
-        .await?;
-        let rendition = sqlx::query_scalar!(
-            r#"INSERT INTO rendition (edition_id, format) VALUES (?, ?)
-               RETURNING id AS "id!: RenditionId""#,
-            edition,
-            format,
-        )
-        .fetch_one(&mut *transaction)
-        .await?;
+        let rendition = insert_cbz_work(&mut transaction, kind.as_str(), title).await?;
         let file = sqlx::query_scalar!(
             r#"INSERT INTO file (rendition_id, library_id, relative_path, size, mtime_ns,
-                                 blake3, state, manifest_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!: FileId""#,
+                                 blake3, state, manifest_json, metadata_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!: FileId""#,
             rendition,
             library,
             relative_path,
@@ -246,6 +213,7 @@ impl Database {
             contents.blake3,
             state,
             manifest,
+            metadata,
         )
         .fetch_one(&mut *transaction)
         .await?;
@@ -253,45 +221,41 @@ impl Database {
         Ok(file)
     }
 
-    /// Saves the new contents of a file that stayed in its place. A description
-    /// is missing when the file doesn't state one that can be read. The old data
-    /// stays then.
+    /// Saves the new contents of a file that stayed in its place. What can't be
+    /// read from a damaged file stays as it was, because progress refers to the
+    /// old list of pages.
     ///
     /// # Errors
     ///
-    /// When the database fails. Nothing is saved then.
-    pub async fn replace_contents(
-        &self,
-        file: FileId,
-        contents: &FileContents,
-        description: Option<&ComicDescription>,
-    ) -> Result<()> {
+    /// When the database fails.
+    pub async fn replace_contents(&self, file: FileId, contents: &FileContents) -> Result<()> {
         let state = contents.state.as_str();
-        let manifest = manifest_json(contents)?;
-        let mut transaction = self.pool.begin().await?;
-        // A damaged file keeps the old list of pages, because progress refers to it.
+        let (manifest, metadata) = (
+            json(contents.manifest.as_ref())?,
+            json(contents.metadata.as_ref())?,
+        );
         sqlx::query!(
             "UPDATE file SET size = ?, mtime_ns = ?, blake3 = ?, state = ?,
-                             manifest_json = COALESCE(?, manifest_json), missing_since = NULL
+                             manifest_json = COALESCE(?, manifest_json),
+                             metadata_json = COALESCE(?, metadata_json),
+                             missing_since = NULL
              WHERE id = ?",
             contents.size,
             contents.mtime_ns,
             contents.blake3,
             state,
             manifest,
+            metadata,
             file,
         )
-        .execute(&mut *transaction)
+        .execute(&self.pool)
         .await?;
-        if let Some(description) = description {
-            describe(&mut transaction, file, description).await?;
-        }
-        transaction.commit().await?;
         Ok(())
     }
 
-    /// Gives a missing file its new place. The contents are the same, so the
-    /// rendition, progress and list of pages stay.
+    /// Gives a missing file its new place and records it, so that a wrong match
+    /// can be undone (ADR-0008). The contents are the same, so the rendition,
+    /// progress and list of pages stay.
     ///
     /// # Errors
     ///
@@ -302,9 +266,18 @@ impl Database {
         library: LibraryId,
         relative_path: &str,
         mtime_ns: i64,
-        description: Option<&ComicDescription>,
+        now: UnixMillis,
     ) -> Result<()> {
         let mut transaction = self.pool.begin().await?;
+        sqlx::query!(
+            "INSERT INTO file_match (file_id, reason, old_path, new_path, matched_at)
+             SELECT id, 'moved', relative_path, ?, ? FROM file WHERE id = ?",
+            relative_path,
+            now,
+            file,
+        )
+        .execute(&mut *transaction)
+        .await?;
         sqlx::query!(
             "UPDATE file SET library_id = ?, relative_path = ?, mtime_ns = ?, missing_since = NULL
              WHERE id = ?",
@@ -315,9 +288,6 @@ impl Database {
         )
         .execute(&mut *transaction)
         .await?;
-        if let Some(description) = description {
-            describe(&mut transaction, file, description).await?;
-        }
         transaction.commit().await?;
         Ok(())
     }
@@ -360,7 +330,7 @@ impl Database {
         Ok(())
     }
 
-    /// The state of the first file of a rendition and its list of pages.
+    /// The state and list of pages of the file that is shown for a rendition.
     ///
     /// # Errors
     ///
@@ -371,7 +341,8 @@ impl Database {
     ) -> Result<Option<(FileState, Option<CbzManifest>)>> {
         let row = sqlx::query!(
             "SELECT state, manifest_json FROM file WHERE rendition_id = ?
-             ORDER BY part_index, id LIMIT 1",
+             ORDER BY replaced_by IS NOT NULL, missing_since IS NOT NULL, part_index, id
+             LIMIT 1",
             rendition,
         )
         .fetch_optional(&self.pool)
@@ -414,51 +385,39 @@ impl Database {
     }
 }
 
-fn manifest_json(contents: &FileContents) -> Result<Option<String>> {
-    let json = contents.manifest.as_ref().map(serde_json::to_string);
+fn json(value: Option<&impl Serialize>) -> Result<Option<String>> {
+    let json = value.map(serde_json::to_string);
     Ok(json.transpose()?)
 }
 
-/// Refreshes the work and edition of a file, except for locked fields.
-async fn describe(
+/// Adds a work with one edition and an empty CBZ rendition.
+pub(crate) async fn insert_cbz_work(
     connection: &mut SqliteConnection,
-    file: FileId,
-    description: &ComicDescription,
-) -> Result<()> {
-    let edition = sqlx::query!(
-        r#"SELECT edition.id AS "id: EditionId", edition.work_id
-           FROM file
-           JOIN rendition ON rendition.id = file.rendition_id
-           JOIN edition ON edition.id = rendition.edition_id
-           WHERE file.id = ?"#,
-        file,
+    kind: &str,
+    title: &str,
+) -> Result<RenditionId> {
+    let work = sqlx::query_scalar!(
+        r#"INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: WorkId""#,
+        title,
+        title,
     )
     .fetch_one(&mut *connection)
     .await?;
-    sqlx::query!(
-        "UPDATE work SET title = ?, sort_title = ? WHERE id = ?",
-        description.title,
-        description.sort_title,
-        edition.work_id,
+    let edition = sqlx::query_scalar!(
+        r#"INSERT INTO edition (work_id, kind) VALUES (?, ?) RETURNING id AS "id!: EditionId""#,
+        work,
+        kind,
     )
-    .execute(&mut *connection)
+    .fetch_one(&mut *connection)
     .await?;
-    let publication = &description.publication;
-    sqlx::query!(
-        "UPDATE edition SET
-             language = CASE WHEN 'language' IN (SELECT value FROM json_each(locked_fields))
-                             THEN language ELSE ? END,
-             publisher = CASE WHEN 'publisher' IN (SELECT value FROM json_each(locked_fields))
-                              THEN publisher ELSE ? END,
-             published = CASE WHEN 'published' IN (SELECT value FROM json_each(locked_fields))
-                              THEN published ELSE ? END
-         WHERE id = ?",
-        publication.language,
-        publication.publisher,
-        publication.published,
-        edition.id,
+    let format = Format::Cbz.as_str();
+    let rendition = sqlx::query_scalar!(
+        r#"INSERT INTO rendition (edition_id, format) VALUES (?, ?)
+           RETURNING id AS "id!: RenditionId""#,
+        edition,
+        format,
     )
-    .execute(&mut *connection)
+    .fetch_one(&mut *connection)
     .await?;
-    Ok(())
+    Ok(rendition)
 }

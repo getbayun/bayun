@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE series_folder SET library_id = ?, folder = ?\n             WHERE rowid = (\n                 SELECT old.rowid FROM series_folder AS old\n                 WHERE old.series_id = ? AND old.folder <> '' AND NOT EXISTS (\n                     SELECT 1 FROM file\n                     WHERE file.library_id = old.library_id AND file.missing_since IS NULL\n                       AND substr(file.relative_path, 1, length(old.folder) + 1) = old.folder || '/'\n                       AND instr(substr(file.relative_path, length(old.folder) + 2), '/') = 0)\n                 LIMIT 1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "64e2c6079e60e43e8da178ed2b2c37ad9d09d2c0f371bdd1d454b59f3edf11ef"
+}

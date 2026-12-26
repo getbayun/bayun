@@ -6,11 +6,10 @@ use std::{
     path::Path,
 };
 
-use bayun_domain::{CbzManifest, FileState, ManifestPage};
+use bayun_domain::{CbzManifest, FileMetadata, FileState, ManifestPage};
 use bayun_formats::{CbzError, ComicInfo, read_cbz};
-use bayun_storage::{ComicDescription, Publication};
 
-use crate::{Problem, walk::file_name};
+use crate::Problem;
 
 /// A comic after opening its file.
 pub(crate) struct OpenedComic {
@@ -18,13 +17,13 @@ pub(crate) struct OpenedComic {
     /// Missing when the comic can't be shown.
     pub(crate) manifest: Option<CbzManifest>,
     /// Missing when the file or its metadata is damaged.
-    pub(crate) description: Option<ComicDescription>,
+    pub(crate) metadata: Option<FileMetadata>,
     pub(crate) problem: Option<Problem>,
 }
 
 /// Opens a file. A damaged one is a result too, so that it is saved and not opened
 /// again in every scan. Only a failing disk is an error.
-pub(crate) fn open(path: &Path, relative_path: &str) -> io::Result<OpenedComic> {
+pub(crate) fn open(path: &Path) -> io::Result<OpenedComic> {
     let content = match read_cbz(BufReader::new(File::open(path)?)) {
         Ok(content) => content,
         Err(CbzError::Io(error)) => return Err(error),
@@ -35,7 +34,7 @@ pub(crate) fn open(path: &Path, relative_path: &str) -> io::Result<OpenedComic> 
                     _ => FileState::Corrupt,
                 },
                 manifest: None,
-                description: None,
+                metadata: None,
                 problem: Some(Problem::Comic(error)),
             });
         }
@@ -44,34 +43,30 @@ pub(crate) fn open(path: &Path, relative_path: &str) -> io::Result<OpenedComic> 
         entry: page.entry,
         name: page.name,
     });
-    let manifest = CbzManifest::V1 {
-        pages: pages.collect(),
-    };
-    let (description, problem) = match content.info {
-        Ok(info) => (Some(describe(relative_path, info)), None),
+    let pages = pages.collect();
+    let (info, problem) = match content.info {
+        Ok(info) => (Some(info.unwrap_or_default()), None),
         Err(error) => (None, Some(Problem::Metadata(error))),
     };
     Ok(OpenedComic {
         state: FileState::Ok,
-        manifest: Some(manifest),
-        description,
+        manifest: Some(CbzManifest::V1 {
+            pages,
+            right_to_left: info.as_ref().is_some_and(|info| info.right_to_left),
+        }),
+        metadata: info.map(metadata),
         problem,
     })
 }
 
-// shortcut: the title is always the file name and there is no series, use the
-// other fields of ComicInfo.xml when ADR-0065 is accepted
-pub(crate) fn describe(relative_path: &str, info: Option<ComicInfo>) -> ComicDescription {
-    let name = file_name(relative_path);
-    let title = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    let info = info.unwrap_or_default();
-    ComicDescription {
-        title: title.to_owned(),
-        sort_title: title.to_lowercase(),
-        publication: Publication {
-            language: info.language,
-            publisher: info.publisher,
-            published: info.published,
-        },
+fn metadata(info: ComicInfo) -> FileMetadata {
+    FileMetadata {
+        title: info.title,
+        series: info.series,
+        number: info.number,
+        volume: info.volume,
+        language: info.language,
+        publisher: info.publisher,
+        published: info.published,
     }
 }

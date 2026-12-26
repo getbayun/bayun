@@ -5,6 +5,7 @@
 mod compare;
 mod hash;
 mod open;
+mod place;
 mod scan;
 mod walk;
 

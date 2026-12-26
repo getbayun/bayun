@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT state, manifest_json FROM file WHERE rendition_id = ?\n             ORDER BY part_index, id LIMIT 1",
+  "query": "SELECT state, manifest_json FROM file WHERE rendition_id = ?\n             ORDER BY replaced_by IS NOT NULL, missing_since IS NOT NULL, part_index, id\n             LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "842d77a93bfae19e4863285fdad6943932eaee76604e6e30d55ce3a58f034751"
+  "hash": "df04ddcb402cdc2fe00d52cd93681b8742a81238e339efe6d2f327b08377d5a2"
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_folder (library_id, folder, label, series_id) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "78640a9fcafffde25d3fa5a8c46ccadb9c0add6cc7013883bcd79ecbac0de914"
+}

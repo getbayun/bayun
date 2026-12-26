@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT series_folder.folder, series_folder.label,\n                      series.id AS \"series: SeriesId\", series.title\n               FROM series_folder JOIN series ON series.id = series_folder.series_id\n               WHERE series_folder.library_id = ?\n               ORDER BY series_folder.folder, series_folder.label",
+  "describe": {
+    "columns": [
+      {
+        "name": "folder",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_folder",
+            "name": "folder"
+          }
+        }
+      },
+      {
+        "name": "label",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_folder",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "name": "series: SeriesId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3f5be0ed2ddc62c9004854e0b84b9352110a3ff336f0ec1c62a8409066063fd5"
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use bayun_domain::{Coverage, Format, Kind};
+use bayun_domain::{Coverage, Format, Kind, SequenceNumber};
 
 use crate::{
     Database, EditionId, FileId, LibraryId, ProfileId, RenditionId, Result, SeriesId, SeriesLineId,
@@ -16,15 +16,6 @@ pub struct NewLibrary {
     pub root_path: String,
     /// The kind of content when the format doesn't settle it.
     pub default_kind: Kind,
-}
-
-/// A number in a series or a publication line.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SequenceNumber {
-    /// The number as printed, for example "10.5" or "Special".
-    pub text: String,
-    /// The number to sort by, if it has one.
-    pub sort: Option<f64>,
 }
 
 /// What is known about a book, volume, issue or episode.
@@ -117,7 +108,7 @@ pub struct Rendition {
     pub id: RenditionId,
     /// How it is opened.
     pub format: Format,
-    /// Its files in playing or reading order.
+    /// Its files in playing or reading order, without older revisions (ADR-0065).
     pub files: Vec<File>,
 }
 
@@ -503,7 +494,7 @@ impl Database {
             File,
             r#"SELECT library_id AS "library: LibraryId", relative_path,
                       part_index AS "part_index: u32", size, mtime_ns
-               FROM file WHERE rendition_id = ? ORDER BY part_index, id"#,
+               FROM file WHERE rendition_id = ? AND replaced_by IS NULL ORDER BY part_index, id"#,
             rendition,
         )
         .fetch_all(&self.pool)
@@ -512,6 +503,6 @@ impl Database {
     }
 }
 
-fn sequence_number(text: Option<String>, sort: Option<f64>) -> Option<SequenceNumber> {
+pub(crate) fn sequence_number(text: Option<String>, sort: Option<f64>) -> Option<SequenceNumber> {
     text.map(|text| SequenceNumber { text, sort })
 }

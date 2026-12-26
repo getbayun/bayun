@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO edition (work_id, kind, language, publisher, published)\n               VALUES (?, ?, ?, ?, ?) RETURNING id AS \"id!: EditionId\"",
+  "query": "INSERT INTO edition (work_id, kind) VALUES (?, ?) RETURNING id AS \"id!: EditionId\"",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 5
+      "Right": 2
     },
     "nullable": [
       null
     ]
   },
-  "hash": "0098df04c5f616c3ed3cc053787e54db099f30d939e1f5c2d746c280387b6072"
+  "hash": "911abd11c71859d011eec919fda688e35be66436a95bca1de538968703fff74d"
 }

@@ -21,7 +21,8 @@ use tokio::{
 use crate::{
     compare::{Difference, compare},
     hash::hash_file,
-    open::{OpenedComic, describe, open},
+    open::{OpenedComic, open},
+    place::place_comics,
     walk::{FoundFile, Stamp, Walk, file_name, is_inside, walk},
 };
 
@@ -55,7 +56,7 @@ pub struct ScanReport {
     pub problems: Vec<(String, Problem)>,
 }
 
-/// Why a file or folder wasn't read or was read only in part.
+/// What needs attention in a file or folder.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Problem {
@@ -75,6 +76,18 @@ pub enum Problem {
     /// The comic can be opened, but its metadata was left out.
     #[error("the metadata can't be read")]
     Metadata(#[source] ComicInfoError),
+    /// A newer revision of the same scan is shown instead.
+    #[error("a newer revision replaced it: {by}")]
+    Replaced {
+        /// The path of the newer file.
+        by: String,
+    },
+    /// Another comic in the series has the same number. Both are shown.
+    #[error("another comic has the same number: {other}")]
+    SameNumber {
+        /// The path of the other file.
+        other: String,
+    },
 }
 
 /// Why a scan stopped.
@@ -180,6 +193,7 @@ impl Scanner {
         let moved_out = moved_out(&target.root, outside, &difference.added).await?;
         difference.gone.extend(moved_out);
         self.save(&target, difference, now, &mut report).await?;
+        place_comics(&self.database, target.id, now, &mut report.problems).await?;
         Ok(report)
     }
 
@@ -274,7 +288,8 @@ impl Scanner {
         if !difference.added.is_empty() {
             let mut missing = self.database.missing_files().await?;
             for file in difference.added {
-                self.save_added(target, &file, &mut missing, report).await?;
+                self.save_added(target, &file, &mut missing, now, report)
+                    .await?;
             }
         }
         Ok(())
@@ -290,9 +305,8 @@ impl Scanner {
         let Some(comic) = open_comic(target, file, report).await? else {
             return Ok(());
         };
-        let description = comic.description.clone();
         self.database
-            .replace_contents(id, &contents(file, comic, None), description.as_ref())
+            .replace_contents(id, &contents(file, comic, None))
             .await?;
         report.changed += 1;
         Ok(())
@@ -303,6 +317,7 @@ impl Scanner {
         target: &Target,
         file: &FoundFile,
         missing: &mut Vec<MissingFile>,
+        now: UnixMillis,
         report: &mut ScanReport,
     ) -> Result<()> {
         let path = &file.relative_path;
@@ -319,27 +334,32 @@ impl Scanner {
                 }
             }
         }
-        let Some(comic) = open_comic(target, file, report).await? else {
-            return Ok(());
-        };
         let origin = hash
             .as_deref()
             .and_then(|hash| take_origin(missing, hash, path));
         if let Some(origin) = origin {
-            let (mtime, description) = (file.stamp.mtime_ns, comic.description.as_ref());
+            // The contents are the same, so there is no need to open the file.
             self.database
-                .move_file(origin.id, target.id, path, mtime, description)
+                .move_file(origin.id, target.id, path, file.stamp.mtime_ns, now)
                 .await?;
             report.moved += 1;
-        } else {
-            let description = comic.description.clone();
-            let description = description.unwrap_or_else(|| describe(path, None));
-            let contents = contents(file, comic, hash);
-            self.database
-                .add_comic(target.id, path, target.kind, &contents, &description)
-                .await?;
-            report.added += 1;
+            return Ok(());
         }
+        let Some(comic) = open_comic(target, file, report).await? else {
+            return Ok(());
+        };
+        // The final title comes with the place in the series.
+        let title = file_name(path);
+        self.database
+            .add_comic(
+                target.id,
+                path,
+                target.kind,
+                title,
+                &contents(file, comic, hash),
+            )
+            .await?;
+        report.added += 1;
         Ok(())
     }
 }
@@ -395,9 +415,8 @@ async fn open_comic(
     file: &FoundFile,
     report: &mut ScanReport,
 ) -> Result<Option<OpenedComic>> {
-    let relative_path = file.relative_path.clone();
-    let path = target.root.join(&relative_path);
-    let (comic, problem) = match spawn_blocking(move || open(&path, &relative_path)).await? {
+    let path = target.root.join(&file.relative_path);
+    let (comic, problem) = match spawn_blocking(move || open(&path)).await? {
         Ok(mut comic) => {
             let problem = comic.problem.take();
             (Some(comic), problem)
@@ -416,5 +435,6 @@ fn contents(file: &FoundFile, comic: OpenedComic, blake3: Option<String>) -> Fil
         blake3,
         state: comic.state,
         manifest: comic.manifest,
+        metadata: comic.metadata,
     }
 }

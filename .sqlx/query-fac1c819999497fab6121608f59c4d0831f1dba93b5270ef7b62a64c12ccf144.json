@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO progress (profile_id, rendition_id, position_json, fraction, completed,\n                               device_name, updated_at)\n         SELECT profile_id, ?, position_json, fraction, completed, device_name, updated_at\n         FROM progress WHERE rendition_id = ?\n         ON CONFLICT (profile_id, rendition_id) DO UPDATE SET\n             position_json = excluded.position_json, fraction = excluded.fraction,\n             completed = excluded.completed, device_name = excluded.device_name,\n             updated_at = excluded.updated_at\n         WHERE excluded.updated_at > progress.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "fac1c819999497fab6121608f59c4d0831f1dba93b5270ef7b62a64c12ccf144"
+}

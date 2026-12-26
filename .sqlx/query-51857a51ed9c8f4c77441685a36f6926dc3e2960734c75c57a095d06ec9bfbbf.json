@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT library_id AS \"library: LibraryId\", relative_path,\n                      part_index AS \"part_index: u32\", size, mtime_ns\n               FROM file WHERE rendition_id = ? ORDER BY part_index, id",
+  "query": "SELECT library_id AS \"library: LibraryId\", relative_path,\n                      part_index AS \"part_index: u32\", size, mtime_ns\n               FROM file WHERE rendition_id = ? AND replaced_by IS NULL ORDER BY part_index, id",
   "describe": {
     "columns": [
       {
@@ -70,5 +70,5 @@
       false
     ]
   },
-  "hash": "c937e657f711aad33972026c71afcb819283f4cf361b2c0a9c1a36fbfa3103cc"
+  "hash": "51857a51ed9c8f4c77441685a36f6926dc3e2960734c75c57a095d06ec9bfbbf"
 }

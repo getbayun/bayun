@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM edition\n           WHERE id = ?1 AND locked_fields = '[]'\n             AND NOT EXISTS (SELECT 1 FROM rendition WHERE edition_id = ?1)\n           RETURNING work_id AS \"work!: WorkId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "work!: WorkId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "work_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1f147a1da637a0abe1d15b7beb5b2fe8b9c513cd9c6e5d2d971541d343f9868b"
+}

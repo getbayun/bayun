@@ -5,11 +5,12 @@
 
 use std::error::Error;
 
-use bayun_domain::{Coverage, CoverageUnit, Format, Fraction, Kind, Position, TextContext};
+use bayun_domain::{
+    Coverage, CoverageUnit, Format, Fraction, Kind, Position, SequenceNumber, TextContext,
+};
 use bayun_storage::{
     Database, EditionData, EditionId, File, LibraryId, LinePlace, NewLibrary, ProfileId, Progress,
-    ReadingRun, ReadingSession, RenditionId, SequenceNumber, SeriesId, UnixMillis, UserId,
-    WorkData, WorkId,
+    ReadingRun, ReadingSession, RenditionId, SeriesId, UnixMillis, UserId, WorkData, WorkId,
 };
 use tempfile::TempDir;
 

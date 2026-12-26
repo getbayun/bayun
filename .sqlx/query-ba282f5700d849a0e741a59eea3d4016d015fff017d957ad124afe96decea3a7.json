@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM rendition WHERE id = ? RETURNING edition_id AS \"edition!: EditionId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "edition!: EditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "edition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ba282f5700d849a0e741a59eea3d4016d015fff017d957ad124afe96decea3a7"
+}
