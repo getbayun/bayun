@@ -215,6 +215,25 @@ mod tests {
     }
 
     #[test]
+    fn a_volume_made_of_chapter_folders_is_read_in_order() {
+        let bytes = archive(&[
+            ("Chapter 10/001.jxl", b""),
+            ("Chapter 2/002.JXL", b""),
+            ("Chapter 2/001.jxl", b""),
+            ("cover.jxl", b""),
+        ]);
+        assert_eq!(
+            names(&read(&bytes).unwrap()),
+            [
+                "cover.jxl",
+                "Chapter 2/001.jxl",
+                "Chapter 2/002.JXL",
+                "Chapter 10/001.jxl"
+            ]
+        );
+    }
+
+    #[test]
     fn only_images_of_the_comic_are_pages() {
         let bytes = archive(&[
             ("Comic/01.jpg", b""),

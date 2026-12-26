@@ -3,7 +3,9 @@
 use std::{cmp::Ordering, iter};
 
 /// Compares paths the way people order them: page 2 comes before page 10,
-/// letter case doesn't matter and a folder's files stay together.
+/// letter case doesn't matter and a folder's files stay together. Files next to
+/// folders come first, because that is where a volume made of chapter folders has
+/// its cover. Only names that start with Z, such as "zzz credits.jpg", come last.
 #[must_use]
 pub(crate) fn natural_cmp(a: &str, b: &str) -> Ordering {
     tokens(a).cmp(tokens(b)).then_with(|| a.cmp(b))
@@ -14,6 +16,10 @@ pub(crate) fn natural_cmp(a: &str, b: &str) -> Ordering {
 enum Token<'a> {
     /// The end of a folder's name.
     Separator,
+    /// What the following name belongs to.
+    File,
+    Folder,
+    LastFile,
     Symbol(char),
     /// Digits without leading zeros. The length goes first, so a longer number
     /// is larger and no number is too big to compare.
@@ -23,8 +29,18 @@ enum Token<'a> {
 
 fn tokens(path: &str) -> impl Iterator<Item = Token<'_>> {
     let mut rest = path;
+    let mut at_name = true;
     iter::from_fn(move || {
         let first = rest.chars().next()?;
+        if std::mem::take(&mut at_name) {
+            return Some(if rest.contains('/') {
+                Token::Folder
+            } else if matches!(first, 'z' | 'Z') {
+                Token::LastFile
+            } else {
+                Token::File
+            });
+        }
         if first.is_ascii_digit() {
             let end = rest
                 .find(|character: char| !character.is_ascii_digit())
@@ -36,7 +52,10 @@ fn tokens(path: &str) -> impl Iterator<Item = Token<'_>> {
         }
         rest = &rest[first.len_utf8()..];
         Some(match first {
-            '/' => Token::Separator,
+            '/' => {
+                at_name = true;
+                Token::Separator
+            }
             letter if letter.is_alphanumeric() => {
                 // A few letters become two in lower case. The first one is enough here,
                 // because equal paths are compared once more as they are.
@@ -61,6 +80,15 @@ mod tests {
             &["page.jpg", "page1.jpg", "page1a.jpg"],
             &["A1.jpg", "a2.jpg", "B1.jpg"],
             &["ch 2/9.jpg", "ch 2 extra/1.jpg", "ch 10/1.jpg"],
+            &[
+                "cover.jpg",
+                "Chapter 1/1.jpg",
+                "Chapter 1.5/1.jpg",
+                "Chapter 2/1.jpg",
+                "Chapter 10/1.jpg",
+                "zzz.jpg",
+            ],
+            &["Vol 1/cover.jpg", "Vol 1/Ch 1/1.jpg", "Vol 2/a.jpg"],
             &["99999999999999999999998.jpg", "99999999999999999999999.jpg"],
         ] {
             let mut paths = sorted.to_vec();
@@ -80,9 +108,9 @@ mod tests {
 
         #[test]
         fn the_order_has_no_contradictions(
-            a in "[aA0-2/. ]{0,6}",
-            b in "[aA0-2/. ]{0,6}",
-            c in "[aA0-2/. ]{0,6}",
+            a in "[aAz0-2/. ]{0,6}",
+            b in "[aAz0-2/. ]{0,6}",
+            c in "[aAz0-2/. ]{0,6}",
         ) {
             prop_assert_eq!(natural_cmp(&a, &b), natural_cmp(&b, &a).reverse());
             prop_assert_eq!(natural_cmp(&a, &b).is_eq(), a == b);
