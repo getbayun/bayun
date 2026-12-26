@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT root_path, default_kind FROM library WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "root_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "default_kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "default_kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "fcd64ca1b64a1b95775a31f9f91fef3d7f6fdfa8e2f9d6ce97d923de7299ba5e"
+}

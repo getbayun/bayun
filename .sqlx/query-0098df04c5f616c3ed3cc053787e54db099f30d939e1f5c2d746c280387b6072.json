@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO edition (work_id, kind, language, publisher, published)\n               VALUES (?, ?, ?, ?, ?) RETURNING id AS \"id!: EditionId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: EditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0098df04c5f616c3ed3cc053787e54db099f30d939e1f5c2d746c280387b6072"
+}

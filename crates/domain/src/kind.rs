@@ -83,6 +83,42 @@ impl FromStr for Format {
     }
 }
 
+/// Whether a file can be opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileState {
+    /// Nothing is wrong.
+    Ok,
+    /// The file is damaged or isn't what its extension says.
+    Corrupt,
+    /// The file needs a password.
+    Password,
+    /// The file has copy protection.
+    Drm,
+}
+
+impl FileState {
+    const ALL: [Self; 4] = [Self::Ok, Self::Corrupt, Self::Password, Self::Drm];
+
+    /// The name used in the database and the API.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Corrupt => "corrupt",
+            Self::Password => "password",
+            Self::Drm => "drm",
+        }
+    }
+}
+
+impl FromStr for FileState {
+    type Err = UnknownName;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        find_by_name(&Self::ALL, Self::as_str, name)
+    }
+}
+
 /// A name that doesn't match any known value.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("unknown name: {0:?}")]
@@ -110,6 +146,9 @@ mod tests {
         }
         for format in Format::ALL {
             assert_eq!(format.as_str().parse(), Ok(format));
+        }
+        for state in FileState::ALL {
+            assert_eq!(state.as_str().parse(), Ok(state));
         }
     }
 
