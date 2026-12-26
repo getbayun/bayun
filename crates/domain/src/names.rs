@@ -524,26 +524,43 @@ fn folder_title(folder: &str) -> String {
 }
 
 /// Splits a name into the text outside brackets and the lowercase texts inside.
-/// A name with a bracket that is never closed stays whole.
+/// Brackets inside a word, as in "Rent-a-(Really Shy!)-Girlfriend", belong to the
+/// title (ADR-0067). A name with a bracket that is never closed stays whole.
 fn split_brackets(name: &str) -> (String, Vec<String>) {
+    let is_text = |character: Option<char>| {
+        character.is_some_and(|character| {
+            !character.is_whitespace()
+                && !matches!(character, '_' | '(' | '[' | '{' | ')' | ']' | '}')
+        })
+    };
     let mut plain = String::with_capacity(name.len());
     let mut tags = Vec::new();
-    let mut tag = String::new();
+    let mut opened = 0;
     let mut depth = 0_usize;
-    for character in name.chars() {
+    for (index, character) in name.char_indices() {
         match character {
             '(' | '[' | '{' => {
+                if depth == 0 {
+                    opened = index;
+                }
                 depth += 1;
-                plain.push(' ');
             }
             ')' | ']' | '}' if depth > 0 => {
                 depth -= 1;
                 if depth == 0 {
-                    tags.push(std::mem::take(&mut tag).trim().to_lowercase());
+                    // Every bracket here is one byte long.
+                    let after = &name[index + 1..];
+                    if is_text(name[..opened].chars().next_back()) && is_text(after.chars().next())
+                    {
+                        plain.push_str(&name[opened..=index]);
+                    } else {
+                        plain.push(' ');
+                        tags.push(name[opened + 1..index].trim().to_lowercase());
+                    }
                 }
             }
-            character if depth > 0 => tag.push(character),
-            character => plain.push(character),
+            character if depth == 0 => plain.push(character),
+            _ => {}
         }
     }
     if depth > 0 {
@@ -755,6 +772,32 @@ mod tests {
             replaced_by(&["Saga 003 r3", "Saga 003", "Saga 003 r2"]),
             [None, Some(0), Some(0)]
         );
+    }
+
+    #[test]
+    fn brackets_inside_a_word_belong_to_the_title() {
+        for title in [
+            "Rent-a-❨Really Shy!❩-Girlfriend",
+            "Rent-a-(Really Shy!)-Girlfriend",
+        ] {
+            let folder = format!("{title} (Digital) (Stick)");
+            let names = [
+                format!("{title} v01 (2022) (Digital) (Stick)"),
+                format!("{title} v02 (2022) (Digital) (Stick)"),
+            ];
+            let series = read_folder(&folder, &files(&[&names[0], &names[1]]));
+            assert_eq!(series.title, title);
+            let numbers = series.comics.into_iter().map(|comic| comic.number);
+            let numbers: Vec<_> = numbers.flatten().map(|number| number.text).collect();
+            assert_eq!(numbers, ["1", "2"]);
+        }
+        for name in [
+            "Saga 003(Digital)(Stick)",
+            "Saga_003_(c2c)_[x]",
+            "[x]Saga 003",
+        ] {
+            assert_eq!(numbers("Saga", &[name]), [Some("3".into())], "{name}");
+        }
     }
 
     #[test]
