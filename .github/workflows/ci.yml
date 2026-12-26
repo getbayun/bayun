@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  # Queries are checked against the committed .sqlx folder, without a database.
+  SQLX_OFFLINE: "true"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-deny@0.22.3,cargo-shear@1.14.1,typos@1.53.0,zizmor@1.33.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked
+      - name: Licenses, advisories and sources of dependencies
+        run: cargo deny check
+      - name: Unused dependencies
+        run: cargo shear
+      - name: Spelling
+        run: typos
+      - name: Workflow security
+        run: zizmor .github/workflows
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tests with coverage
+        run: cargo llvm-cov --workspace --all-features --locked
+      - name: Documentation tests
+        run: cargo test --workspace --doc --locked
+      - name: Coverage report
+        run: |
+          {
+            echo '```'
+            cargo llvm-cov report
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  queries:
+    name: Queries match the migrations
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///tmp/check.db
+      SQLX_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install sqlx-cli
+        run: cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features sqlite
+      - name: Compare .sqlx with a fresh database
+        run: |
+          cargo sqlx database setup --source crates/storage/migrations
+          cargo sqlx prepare --workspace --check
