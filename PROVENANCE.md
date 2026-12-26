@@ -1,0 +1,47 @@
+# Where the requirements come from
+
+Rules: ADR-0002. We record a need in our own words, the address and the date. We don't use code, issues or PRs of the projects described here.
+
+## The author's experience
+
+The project owner helped with the Kavita extension for Mihon in the past. He used the API documentation, not the server code. He didn't take part in creating Komga, Kavita or Audiobookshelf. Date of that work: [to be filled in].
+
+## Feature review, 2026-12-26
+
+Done by Claude at the owner's request. Result: `IDEAS.md`.
+
+| Project | Pages opened |
+|---|---|
+| Komga | https://komga.org, https://komga.org/docs/category/guides, https://komga.org/docs/guides/webreader |
+| Kavita | https://www.kavitareader.com, https://wiki.kavitareader.com/guides/, https://wiki.kavitareader.com/guides/features/relationships, https://wiki.kavitareader.com/guides/user-settings/reading-profiles, https://wiki.kavitareader.com/kavita+/ |
+| Audiobookshelf | https://www.audiobookshelf.org, https://www.audiobookshelf.org/docs/documentation/introduction, https://www.audiobookshelf.org/docs/category/libraries |
+
+Short descriptions from search results were also used: feature lists from READMEs, a description of sharing from audiobookshelf.org and descriptions of client apps in the App Store.
+
+**Event worth noting:** without opening the page, search results showed a snippet from deepwiki.com with a general description of how Komga is built, and changelog headings with PR numbers. They contained no code and weren't used in `IDEAS.md` or the project.
+
+## BookOrbit, 2026-12-26
+
+The owner pointed to this source, and Claude reviewed it. Result: `IDEAS.md`. The project is under AGPL-3.0.
+
+Pages opened: https://bookorbit.app, and under that address `/what-is-bookorbit`, `/mobile-apps`, `/book-editions/`, `/storyteller-read-aloud/`, `/reader/`, `/comics/troubleshooting/`, `/hardcover/`, `/annotations/`.
+
+**Event worth noting:** without opening the page, search results showed a snippet from instagit.com with type names and the way BookOrbit stores filters. It wasn't used. Saved filters have to be designed from our own specification.
+
+## MangaBaka, 2026-12-26
+
+https://mangabaka.org/api, https://mangabaka.org/developers, https://mangabaka.org/developers/guides/bulk-library-writes and descriptions of external integrations in search results. Result: ADR-0028.
+
+## Connecting Mihon to Kavita, 2026-12-26
+
+The owner asked the question, and Claude reviewed the documentation: https://mihon.app/docs/guides/tracking and fragments in search results from https://wiki.kavitareader.com/guides/3rdparty/tachi-like/, https://wiki.kavitareader.com/guides/features/opds/ and https://wiki.kavitareader.com/guides/api/. Result: ADR-0012 and ADR-0014.
+
+**Event worth noting:** without opening the pages, search results showed a snippet from deepwiki.com about how sign-in is built in Kavita, and one Komga method signature on a page comparing projects. They weren't used.
+
+## Flutter Web accessibility, 2026-12-26
+
+https://docs.flutter.dev/ui/accessibility/web-accessibility in search results. Result: ADR-0005 and ADR-0063.
+
+## Name and logo, 2026-12-26
+
+The name comes from East Slavic folklore (Kot Bayun). Its meaning was checked at https://manticore.press/all-cats-are-grey-in-russian-folklore/ and https://www.gw2ru.com/arts/921-fantastic-beasts-of-slavic-mythology. Claude drew the mark from scratch with a script. The inspiration was the engraving style itself, which the owner pointed to using the ArtCraft icons as an example. None of those icons or their parts were used.

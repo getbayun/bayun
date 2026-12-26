@@ -1,0 +1,21 @@
+# Licensing
+
+| Path | License |
+|---|---|
+| `apps/` and `packages/` (app, design package, API client) | [MPL-2.0](LICENSES/MPL-2.0.txt) |
+| everything else, including the server in `crates/` | [AGPL-3.0-only](LICENSE) |
+| `assets/logo/` and the name Bayun | not covered by the code licenses |
+
+The logo is in the repository so that Bayun can be built and documented. Usage rules for the name and logo will be published in a brand book. The wordmark was made with Sofia Sans Condensed, licensed under the [SIL OFL 1.1](assets/logo/OFL-Sofia-Sans.txt).
+
+New source files start with an SPDX header, for example:
+
+```rust
+// SPDX-License-Identifier: AGPL-3.0-only
+```
+
+```dart
+// SPDX-License-Identifier: MPL-2.0
+```
+
+Don't move code from the server to the app without permission from its authors, because the licenses differ.
