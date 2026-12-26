@@ -98,7 +98,7 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
 }
 
 /// Text that sorts titles in natural order when it is compared as plain text:
-/// "Saga 2" before "Saga 10".
+/// "Senvar 2" before "Senvar 10".
 #[must_use]
 pub fn sort_key(title: &str) -> String {
     let lowercase = title.to_lowercase();
@@ -524,7 +524,7 @@ fn folder_title(folder: &str) -> String {
 }
 
 /// Splits a name into the text outside brackets and the lowercase texts inside.
-/// Brackets inside a word, as in "Rent-a-(Really Shy!)-Girlfriend", belong to the
+/// Brackets inside a word, as in "Borrow-a-(Very Loud!)-Lighthouse", belong to the
 /// title (ADR-0067). A name with a bracket that is never closed stays whole.
 fn split_brackets(name: &str) -> (String, Vec<String>) {
     let is_text = |character: Option<char>| {
@@ -606,7 +606,7 @@ mod tests {
     }
 
     fn replaced_by(names: &[&str]) -> Vec<Option<usize>> {
-        read_folder("Saga", &files(names))
+        read_folder("Senvar", &files(names))
             .comics
             .into_iter()
             .map(|comic| comic.replaced_by)
@@ -620,33 +620,33 @@ mod tests {
     #[test]
     fn a_name_gives_a_number_only_when_it_is_clear() {
         for (name, number) in [
-            ("Saga 003 (2012) (c2c)", Some("3")),
-            ("Saga #10.5", Some("10.5")),
-            ("Saga v2 003", Some("3")),
-            ("Saga c012 v03", Some("12")),
-            ("Saga 003 r1", Some("3")),
-            ("Saga 003 f2", Some("3")),
-            ("Saga 03 (of 06)", Some("3")),
-            ("Saga 03 of 06", Some("3")),
-            ("Saga c001.2", Some("1.2")),
-            ("Saga_004_[Digital]", Some("4")),
-            ("Saga - Ch. 12 - The End", Some("12")),
-            ("Saga 000", Some("0")),
+            ("Senvar 003 (2012) (c2c)", Some("3")),
+            ("Senvar #10.5", Some("10.5")),
+            ("Senvar v2 003", Some("3")),
+            ("Senvar c012 v03", Some("12")),
+            ("Senvar 003 r1", Some("3")),
+            ("Senvar 003 f2", Some("3")),
+            ("Senvar 03 (of 06)", Some("3")),
+            ("Senvar 03 of 06", Some("3")),
+            ("Senvar c001.2", Some("1.2")),
+            ("Senvar_004_[Digital]", Some("4")),
+            ("Senvar - Ch. 12 - The End", Some("12")),
+            ("Senvar 000", Some("0")),
             ("003", Some("3")),
-            ("SAGA #2000", Some("2000")),
-            ("Saga c2c", None),
-            ("Saga v03", None),
-            ("Saga r3", None),
-            ("Saga f3", None),
-            ("Saga 2016 Annual", None),
-            ("Saga 1 2", None),
-            ("Saga c1 c2", None),
-            ("Saga 9781234567890", None),
-            ("Saga", None),
+            ("SENVAR #2000", Some("2000")),
+            ("Senvar c2c", None),
+            ("Senvar v03", None),
+            ("Senvar r3", None),
+            ("Senvar f3", None),
+            ("Senvar 2016 Annual", None),
+            ("Senvar 1 2", None),
+            ("Senvar c1 c2", None),
+            ("Senvar 9781234567890", None),
+            ("Senvar", None),
             ("", None),
         ] {
             assert_eq!(
-                numbers("Saga", &[name]),
+                numbers("Senvar", &[name]),
                 [number.map(str::to_owned)],
                 "{name}"
             );
@@ -656,22 +656,22 @@ mod tests {
     #[test]
     fn numbers_in_the_title_do_not_count() {
         assert_eq!(
-            numbers("100 Bullets", &["100 Bullets 05"]),
+            numbers("100 Lanterns", &["100 Lanterns 05"]),
             [Some("5".into())]
         );
         assert_eq!(
-            numbers("100 Bullets (2016)", &["100 bullets"]),
+            numbers("100 Lanterns (2016)", &["100 lanterns"]),
             [None::<String>]
         );
     }
 
     #[test]
     fn a_folder_name_cut_short_gets_its_full_title_from_the_files() {
-        let folder = "Backstabbed in a Backwater Dungeon (Digital) (1r0n, Ushi)";
-        let full = "Backstabbed in a Backwater Dungeon - My Party Tried to Kill Me, But Thanks \
-                    to an Infinite Gacha I Got LVL 9999 Friends and Am Out For Revenge";
-        let first = format!("{full} c098 (2024) (Digital) (Rillant)");
-        let second = format!("{full} c099 (2024) (Digital) (Rillant)");
+        let folder = "Marooned in a Lighthouse Kitchen (Digital) (Scan, Group)";
+        let full = "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me, But Thanks \
+                    to an Endless Pantry I Got LVL 9999 Soup and Am Out For Dessert";
+        let first = format!("{full} c098 (2024) (Digital) (Group)");
+        let second = format!("{full} c099 (2024) (Digital) (Group)");
         let names = [first.as_str(), second.as_str()];
 
         assert_eq!(title(folder, &names), full);
@@ -680,17 +680,17 @@ mod tests {
             [Some("98".into()), Some("99".into())]
         );
 
-        let mixed = [names[0], "Backstabbed in a Backwater Dungeon c099"];
-        assert_eq!(title(folder, &mixed), "Backstabbed in a Backwater Dungeon");
+        let mixed = [names[0], "Marooned in a Lighthouse Kitchen c099"];
+        assert_eq!(title(folder, &mixed), "Marooned in a Lighthouse Kitchen");
     }
 
     #[test]
     fn the_title_loses_tags_but_keeps_the_year() {
         assert_eq!(
-            title("Batman (2016) (Digital)", &["Batman 001"]),
-            "Batman (2016)"
+            title("Harborwatch (2016) (Digital)", &["Harborwatch 001"]),
+            "Harborwatch (2016)"
         );
-        assert_eq!(title("Saga [c2c]", &["Other 001"]), "Saga");
+        assert_eq!(title("Senvar [c2c]", &["Other 001"]), "Senvar");
         assert_eq!(title("(Untitled)", &["1"]), "(Untitled)");
         assert_eq!(title("Smile :(", &["1"]), "Smile :(");
     }
@@ -698,7 +698,7 @@ mod tests {
     #[test]
     fn metadata_wins_when_the_files_agree() {
         let comic = |series: &str, number: Option<&str>, volume| ComicFile {
-            name: "Saga 7".into(),
+            name: "Senvar 7".into(),
             series: Some(series.into()),
             number: number.map(Into::into),
             volume,
@@ -710,7 +710,7 @@ mod tests {
             comic("Full Title", None, Some(4)),
             comic("Full Title", None, Some(2016)),
         ];
-        let series = read_folder("Saga", &agreed);
+        let series = read_folder("Senvar", &agreed);
         assert_eq!(series.title, "Full Title");
         let numbers: Vec<_> = series
             .comics
@@ -729,29 +729,32 @@ mod tests {
         );
 
         let different = [comic("One", None, None), comic("Two", None, None)];
-        assert_eq!(read_folder("Saga", &different).title, "Saga");
+        assert_eq!(read_folder("Senvar", &different).title, "Senvar");
     }
 
     #[test]
     fn volumes_count_only_when_every_file_has_a_different_one() {
         let one_and_two = [Some("1".to_owned()), Some("2".to_owned())];
-        assert_eq!(numbers("Saga", &["Saga v01", "Saga v02"]), one_and_two);
         assert_eq!(
-            numbers("Saga", &["Saga Vol. 1", "Saga Vol. 2"]),
+            numbers("Senvar", &["Senvar v01", "Senvar v02"]),
+            one_and_two
+        );
+        assert_eq!(
+            numbers("Senvar", &["Senvar Vol. 1", "Senvar Vol. 2"]),
             one_and_two
         );
         for names in [
-            ["Saga v01", "Saga v01 (Other)"],
-            ["Saga v01", "Saga Special"],
+            ["Senvar v01", "Senvar v01 (Other)"],
+            ["Senvar v01", "Senvar Special"],
         ] {
-            assert_eq!(numbers("Saga", &names), [None, None], "{names:?}");
+            assert_eq!(numbers("Senvar", &names), [None, None], "{names:?}");
         }
         assert_eq!(
-            numbers("Saga", &["Saga v01", "Saga 5"]),
+            numbers("Senvar", &["Senvar v01", "Senvar 5"]),
             [None, Some("5".into())]
         );
         assert_eq!(
-            numbers("Saga", &["Saga v01", "Saga v01 r2", "Saga v02"]),
+            numbers("Senvar", &["Senvar v01", "Senvar v01 r2", "Senvar v02"]),
             [Some("1".into()), Some("1".into()), Some("2".into())]
         );
     }
@@ -759,17 +762,17 @@ mod tests {
     #[test]
     fn the_newest_revision_wins() {
         for names in [
-            ["Saga 003", "Saga 003 r2"],
-            ["Saga 003 r1", "Saga 003 r2"],
-            ["Saga 003 f1", "Saga 003 f2"],
-            ["Saga 003 v1", "Saga 003 v2"],
-            ["Saga 003 (Digital)", "saga 003 (Digital) (r2)"],
-            ["Saga 003 r2", "Saga 003 r10"],
+            ["Senvar 003", "Senvar 003 r2"],
+            ["Senvar 003 r1", "Senvar 003 r2"],
+            ["Senvar 003 f1", "Senvar 003 f2"],
+            ["Senvar 003 v1", "Senvar 003 v2"],
+            ["Senvar 003 (Digital)", "senvar 003 (Digital) (r2)"],
+            ["Senvar 003 r2", "Senvar 003 r10"],
         ] {
             assert_eq!(replaced_by(&names), [Some(1), None], "{names:?}");
         }
         assert_eq!(
-            replaced_by(&["Saga 003 r3", "Saga 003", "Saga 003 r2"]),
+            replaced_by(&["Senvar 003 r3", "Senvar 003", "Senvar 003 r2"]),
             [None, Some(0), Some(0)]
         );
     }
@@ -777,13 +780,13 @@ mod tests {
     #[test]
     fn brackets_inside_a_word_belong_to_the_title() {
         for title in [
-            "Rent-a-❨Really Shy!❩-Girlfriend",
-            "Rent-a-(Really Shy!)-Girlfriend",
+            "Borrow-a-❨Very Loud!❩-Lighthouse",
+            "Borrow-a-(Very Loud!)-Lighthouse",
         ] {
-            let folder = format!("{title} (Digital) (Stick)");
+            let folder = format!("{title} (Digital) (Group)");
             let names = [
-                format!("{title} v01 (2022) (Digital) (Stick)"),
-                format!("{title} v02 (2022) (Digital) (Stick)"),
+                format!("{title} v01 (2022) (Digital) (Group)"),
+                format!("{title} v02 (2022) (Digital) (Group)"),
             ];
             let series = read_folder(&folder, &files(&[&names[0], &names[1]]));
             assert_eq!(series.title, title);
@@ -792,11 +795,11 @@ mod tests {
             assert_eq!(numbers, ["1", "2"]);
         }
         for name in [
-            "Saga 003(Digital)(Stick)",
-            "Saga_003_(c2c)_[x]",
-            "[x]Saga 003",
+            "Senvar 003(Digital)(Group)",
+            "Senvar_003_(c2c)_[x]",
+            "[x]Senvar 003",
         ] {
-            assert_eq!(numbers("Saga", &[name]), [Some("3".into())], "{name}");
+            assert_eq!(numbers("Senvar", &[name]), [Some("3".into())], "{name}");
         }
     }
 
@@ -818,19 +821,19 @@ mod tests {
             ("-108", "-108", Some(-108.0)),
             ("- 108", "108", Some(108.0)),
         ] {
-            let mut files = files(&[&format!("Saga {name}")]);
+            let mut files = files(&[&format!("Senvar {name}")]);
             let expected = Some((text.to_owned(), sort));
-            let comics = read_folder("Saga", &files).comics;
+            let comics = read_folder("Senvar", &files).comics;
             assert_eq!(read(comics[0].number.clone()), expected, "{name}");
 
             // The same number from the metadata.
-            files[0].name = "Saga".into();
+            files[0].name = "Senvar".into();
             files[0].number = Some(text.into());
-            let comics = read_folder("Saga", &files).comics;
+            let comics = read_folder("Senvar", &files).comics;
             assert_eq!(read(comics[0].number.clone()), expected, "{name}");
         }
         assert_eq!(
-            numbers("Saga", &["Saga #colors 3", "Saga 1,00", "Saga-108"]),
+            numbers("Senvar", &["Senvar #colors 3", "Senvar 1,00", "Senvar-108"]),
             [Some("3".into()), None, None]
         );
         for number in ["inf", "infinity", "-NaN", "1e5"] {
@@ -848,9 +851,9 @@ mod tests {
     #[test]
     fn a_missing_file_only_counts_as_an_older_revision() {
         let read = |missing: usize| {
-            let mut files = files(&["Saga 003", "Saga 003 r2", "Saga 003 r3"]);
+            let mut files = files(&["Senvar 003", "Senvar 003 r2", "Senvar 003 r3"]);
             files[missing].is_missing = true;
-            let comics = read_folder("Saga", &files).comics;
+            let comics = read_folder("Senvar", &files).comics;
             comics
                 .iter()
                 .map(|comic| comic.replaced_by)
@@ -859,20 +862,20 @@ mod tests {
         assert_eq!(read(0), [Some(2), Some(2), None]);
         assert_eq!(read(2), [Some(1), None, Some(1)], "the next newest wins");
 
-        let mut doubtful = files(&["Saga 3", "Saga 3 r2", "Saga 3 f1"]);
+        let mut doubtful = files(&["Senvar 3", "Senvar 3 r2", "Senvar 3 f1"]);
         let read = |files: &[ComicFile]| -> Vec<_> {
-            let comics = read_folder("Saga", files).comics;
+            let comics = read_folder("Senvar", files).comics;
             comics.iter().map(|comic| comic.replaced_by).collect()
         };
         assert_eq!(read(&doubtful), [None, None, None]);
         doubtful[2].is_missing = true;
         assert_eq!(read(&doubtful), [Some(1), None, None], "no longer a doubt");
 
-        let mut files = files(&["Saga v01", "Saga v02", "Saga 7"]);
+        let mut files = files(&["Senvar v01", "Senvar v02", "Senvar 7"]);
         files[2].is_missing = true;
         files[2].series = Some("Other".into());
-        let series = read_folder("Saga", &files);
-        assert_eq!(series.title, "Saga");
+        let series = read_folder("Senvar", &files);
+        assert_eq!(series.title, "Senvar");
         assert_eq!(
             series.comics[1].number.as_ref().map(|number| &*number.text),
             Some("2")
@@ -882,13 +885,13 @@ mod tests {
     #[test]
     fn uncertain_revisions_stay_separate() {
         for names in [
-            ["Saga v1 003", "Saga v2 003"],
-            ["Saga v1", "Saga v2"],
-            ["Saga 003 r2", "Saga 003 f1"],
-            ["Saga 003 r2", "Saga 003 r02"],
-            ["Saga 003 (Digital)", "Saga 003 (c2c)"],
-            ["Saga 003", "Saga 004 r2"],
-            ["Saga", "Saga r2"],
+            ["Senvar v1 003", "Senvar v2 003"],
+            ["Senvar v1", "Senvar v2"],
+            ["Senvar 003 r2", "Senvar 003 f1"],
+            ["Senvar 003 r2", "Senvar 003 r02"],
+            ["Senvar 003 (Digital)", "Senvar 003 (c2c)"],
+            ["Senvar 003", "Senvar 004 r2"],
+            ["Senvar", "Senvar r2"],
         ] {
             assert_eq!(replaced_by(&names), [None, None], "{names:?}");
         }
@@ -896,7 +899,14 @@ mod tests {
 
     #[test]
     fn sort_keys_are_in_natural_order() {
-        let sorted = ["Saga", "saga 2", "Saga 003", "Saga 10", "Saga 10 b", "Tom"];
+        let sorted = [
+            "Senvar",
+            "senvar 2",
+            "Senvar 003",
+            "Senvar 10",
+            "Senvar 10 b",
+            "Tom",
+        ];
         let keys: Vec<_> = sorted.iter().map(|title| sort_key(title)).collect();
         assert!(keys.is_sorted(), "{keys:?}");
     }
@@ -914,7 +924,7 @@ mod tests {
 
         #[test]
         fn a_replaced_file_points_to_one_that_is_shown(
-            names in prop::collection::vec("Saga 00[12]( [rfv][0-3])?( \\(r2\\))?", 0..6),
+            names in prop::collection::vec("Senvar 00[12]( [rfv][0-3])?( \\(r2\\))?", 0..6),
         ) {
             let names: Vec<_> = names.iter().map(String::as_str).collect();
             let replaced_by = replaced_by(&names);

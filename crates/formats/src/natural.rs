@@ -102,9 +102,9 @@ mod tests {
     fn numbers_inside_a_long_name_are_compared_in_turn() {
         let page = |chapter, volume, page| {
             format!(
-                "Backstabbed in a Backwater Dungeon - My Party Tried to Kill Me, But Thanks to \
-                 an Infinite Gacha I Got LVL 9999 Friends and Am Out For Revenge - c{chapter} \
-                 (v{volume}) - p{page} [Seven Seas Entertainment] [Digital] [1r0n] {{HQ}}.jpg"
+                "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me, But Thanks to \
+                 an Endless Pantry I Got LVL 9999 Soup and Am Out For Dessert - c{chapter} \
+                 (v{volume}) - p{page} [Example Press] [Digital] [Scan] {{HQ}}.jpg"
             )
         };
         let sorted = [

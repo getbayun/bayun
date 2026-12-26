@@ -221,8 +221,8 @@ async fn a_comic_belongs_to_two_series() -> TestResult {
 #[tokio::test]
 async fn a_deluxe_volume_covers_three_regular_volumes() -> TestResult {
     let test = TestDatabase::new().await?;
-    let series = test.series("Saga").await?;
-    for (title, volume) in [("Saga 1", 1.0), ("Saga 2", 2.0), ("Saga 3", 3.0)] {
+    let series = test.series("Senvar").await?;
+    for (title, volume) in [("Senvar 1", 1.0), ("Senvar 2", 2.0), ("Senvar 3", 3.0)] {
         let work = test.work(title).await?;
         let volume = number(&volume.to_string(), volume);
         test.database
@@ -230,7 +230,7 @@ async fn a_deluxe_volume_covers_three_regular_volumes() -> TestResult {
             .await?;
     }
     let deluxe_line = test.database.add_series_line(series, "Deluxe").await?;
-    let deluxe = test.work("Saga Deluxe 1").await?;
+    let deluxe = test.work("Senvar Deluxe 1").await?;
     test.database
         .add_work_to_series(deluxe, series, None)
         .await?;
