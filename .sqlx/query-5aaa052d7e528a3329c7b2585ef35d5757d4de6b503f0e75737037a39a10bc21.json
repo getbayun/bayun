@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET library_id = ?, relative_path = ?, mtime_ns = ?, missing_since = NULL\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5aaa052d7e528a3329c7b2585ef35d5757d4de6b503f0e75737037a39a10bc21"
+}

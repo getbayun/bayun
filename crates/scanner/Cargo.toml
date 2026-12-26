@@ -1,0 +1,24 @@
+[package]
+name = "bayun-scanner"
+description = "Finds the files of a library and recognises them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bayun-domain.workspace = true
+bayun-formats.workspace = true
+bayun-storage.workspace = true
+blake3.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

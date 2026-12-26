@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET missing_since = ? WHERE id = ? AND missing_since IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "070dd6716edcb1272617e11f4812e9e2e5539172d2b2e92f5c7a8dbbe481ebec"
+}

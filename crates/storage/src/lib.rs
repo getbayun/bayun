@@ -6,6 +6,7 @@ mod accounts;
 mod catalogue;
 mod ids;
 mod reading;
+mod scan;
 
 use std::path::Path;
 
@@ -23,6 +24,9 @@ pub use ids::{
     UnixMillis, UserId, WorkId,
 };
 pub use reading::{Progress, ReadingRun, ReadingSession};
+pub use scan::{
+    ComicDescription, FileContents, KnownFile, Library, MissingFile, Publication, UnhashedFile,
+};
 
 /// An open database. Clones share the same connection.
 #[derive(Debug, Clone)]
@@ -83,7 +87,7 @@ pub enum Error {
     /// The database holds an impossible range.
     #[error("unexpected value in the database")]
     Coverage(#[from] InvalidCoverage),
-    /// A position couldn't be written or read as JSON.
-    #[error("invalid position")]
-    Position(#[from] serde_json::Error),
+    /// A position or manifest couldn't be written or read as JSON.
+    #[error("invalid JSON")]
+    Json(#[from] serde_json::Error),
 }
