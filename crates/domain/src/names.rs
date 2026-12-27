@@ -105,8 +105,10 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
         .map(|(file, name)| number_with_unit(file, name, has_chapters))
         .collect();
     if has_chapters
-        || (present.iter().all(|&index| numbers[index].is_none())
-            && are_distinct_volumes(&names, &present, &replaced_by))
+        || (present.iter().all(|&index| {
+            let number = numbers[index].as_ref();
+            number.is_none_or(|(_, unit)| *unit == Some(CoverageUnit::Volume))
+        }) && are_distinct_volumes(&names, &present, &replaced_by))
     {
         for (number, name) in numbers.iter_mut().zip(&names) {
             if number.is_none() {
@@ -243,7 +245,12 @@ impl Name {
             });
             match marked {
                 // Several chapters in one file make a volume.
-                Some(marked) => marked.is_range(),
+                // With one digit after them, it is a version of the scan.
+                Some(marked) => {
+                    marked.is_range()
+                        && (volume.first_word < marked.first_word
+                            || is_certain_volume(&lowercase[volume.last_word]))
+                }
                 None => is_certain_volume(&lowercase[volume.last_word]) && !is_followed_by_number,
             }
         });
@@ -261,8 +268,9 @@ impl Name {
                 .trim_end_matches([' ', '-', '–', ',', ':'])
                 .to_owned()
         });
-        let (revision, revision_word) =
-            anchor.map_or((None, None), |anchor| find_revision(&found, anchor, &tags));
+        let (revision, revision_word) = anchor.map_or((None, None), |anchor| {
+            find_revision(&found, anchor, &lowercase, &tags)
+        });
 
         let mut parts: Vec<&str> = lowercase
             .iter()
@@ -329,6 +337,7 @@ fn only<'a>(matching: &[&'a Found]) -> Option<&'a Found> {
 fn find_revision(
     found: &[Found],
     anchor: &Found,
+    words: &[String],
     tags: &[String],
 ) -> (Option<Revision>, Option<usize>) {
     let after_a_number = !matches!(anchor.meaning, Meaning::Volume(_));
@@ -339,10 +348,7 @@ fn find_revision(
         .find_map(|found| {
             let revision = match &found.meaning {
                 Meaning::Revision(revision) => *revision,
-                Meaning::Volume(number) if after_a_number => Revision {
-                    marker: 'v',
-                    number: number.text.parse().ok()?,
-                },
+                Meaning::Volume(_) => parse_revision(&words[found.first_word], after_a_number)?,
                 _ => return None,
             };
             // Only a marker in one word, such as `v2`, can be left out of the name.
@@ -368,7 +374,8 @@ fn parse_revision_tag(tag: &str, allow_volume: bool) -> Option<Revision> {
 
 fn parse_revision(word: &str, allow_volume: bool) -> Option<Revision> {
     let marker = word.chars().next()?;
-    let is_marker = matches!(marker, 'r' | 'f') || (allow_volume && marker == 'v');
+    let is_marker =
+        matches!(marker, 'r' | 'f') || (allow_volume && marker == 'v' && !is_certain_volume(word));
     let digits = word.get(1..).filter(|_| is_marker)?;
     let only_digits = digits.bytes().all(|byte| byte.is_ascii_digit());
     let number = digits.parse().ok().filter(|_| only_digits)?;
@@ -1355,6 +1362,42 @@ mod tests {
             number.and_then(|number| number.sort)
         });
         assert!(sorts.is_sorted(), "{sorts:?}");
+    }
+
+    #[test]
+    fn volumes_do_not_need_a_leading_zero() {
+        let names: Vec<_> = (1..=12).map(|volume| format!("Senvar v{volume}")).collect();
+        let mut names: Vec<_> = names.iter().map(String::as_str).collect();
+        let expected: Vec<_> = (1..=12)
+            .map(|volume| (volume.to_string(), Some(CoverageUnit::Volume)))
+            .collect();
+        assert_eq!(units(&files(&names)), expected);
+        // Now `v1` can also be a run of the series.
+        names.push("Senvar 5");
+        assert_eq!(units(&files(&names))[0], (String::new(), None));
+    }
+
+    #[test]
+    fn a_volume_with_two_digits_is_not_a_revision() {
+        for names in [
+            ["Senvar c001 v01", "Senvar c001 v02"],
+            ["Senvar c001 (v01)", "Senvar c001 (v02)"],
+            ["Senvar 001 - Tea (v01)", "Senvar 001 - Tea (v02)"],
+        ] {
+            assert_eq!(replaced_by(&names), [None, None], "{names:?}");
+        }
+        for names in [
+            ["Senvar c001-002 v1", "Senvar c001-002 v2"],
+            ["Senvar c001 (v1)", "Senvar c001 (v2)"],
+        ] {
+            assert_eq!(replaced_by(&names), [Some(1), None], "{names:?}");
+            let chapter = Some(CoverageUnit::Chapter);
+            assert!(
+                units(&files(&names))
+                    .iter()
+                    .all(|(_, unit)| *unit == chapter)
+            );
+        }
     }
 
     #[test]
