@@ -1,0 +1,24 @@
+name: Idea
+description: Something you need that Bayun doesn't do or plan yet
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [roadmap](https://github.com/orgs/getbayun/projects/1) and [IDEAS.md](https://github.com/getbayun/bayun/blob/main/IDEAS.md) show what we already know about.
+
+        Bayun is written from scratch. Don't paste code, texts or screen layouts from similar projects, and don't describe how they are built. See the [clean room rules](https://github.com/getbayun/bayun/blob/main/CONTRIBUTING.md#clean-room-rules).
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need, and why?
+      description: Describe the need in your own words. The solution can come later.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where does the need come from?
+      description: Your own experience, or the address of a public page. We record outside sources.
+    validations:
+      required: true

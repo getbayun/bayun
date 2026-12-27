@@ -84,3 +84,10 @@ Result: ADR-0073.
 - https://www.sqlite.org/fts5.html: its index for fragments doesn't help with one or two characters.
 
 Result: ADR-0076.
+
+## Community files, 2026-12-27
+
+- https://www.contributor-covenant.org/version/3/0/: the text of the code of conduct, under CC BY-SA 4.0.
+- https://docs.github.com/en/communities: how issue forms, an accessibility page and reports of content work on GitHub.
+
+Result: `CODE_OF_CONDUCT.md`, `ACCESSIBILITY.md` and `.github/ISSUE_TEMPLATE/`.

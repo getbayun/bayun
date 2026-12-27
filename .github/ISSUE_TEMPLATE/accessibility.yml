@@ -1,0 +1,26 @@
+name: Accessibility barrier
+description: Something is hard or impossible to use with a disability
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. You don't have to tell us about your disability or know any accessibility rules.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What were you trying to do, and what got in the way?
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where did it happen?
+      description: For example a page of the documentation, a command or a part of the API.
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: What do you use?
+      description: Only if you want to share it. For example a screen reader, a keyboard only or large text, and your system.

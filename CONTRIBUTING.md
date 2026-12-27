@@ -1,6 +1,6 @@
 # Contributing to Bayun
 
-Bayun is in early development. Feedback on the plan and code contributions are welcome.
+Bayun is in early development. Feedback on the plan and code contributions are welcome. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Clean room rules
 
@@ -77,7 +77,7 @@ The repository uses the SHA-256 object format, so you need Git 2.29 or later.
 
 ## Accessibility
 
-Accessibility is a requirement. A feature is finished when it works with a screen reader, with a keyboard only and at 200% text size, and when colour isn't the only carrier of information.
+Accessibility is a requirement. A feature is finished when it works with a screen reader, with a keyboard only and at 200% text size, and when colour isn't the only carrier of information. [ACCESSIBILITY.md](ACCESSIBILITY.md) says where we are now and how to report a barrier.
 
 ## Language
 
