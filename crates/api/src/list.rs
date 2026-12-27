@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use serde::{Deserialize, Serialize};
+use std::fmt::{self, Display, Formatter};
+
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use utoipa::{
     IntoParams, ToSchema,
     openapi::{Array, Ref},
@@ -22,12 +24,44 @@ pub(crate) struct Page<T: ToSchema> {
 impl<T: ToSchema> Page<T> {
     /// Makes a part from items read with one more than `limit`, which shows whether
     /// there is a next part.
-    pub(crate) fn new(mut items: Vec<T>, limit: Limit, cursor: impl Fn(&T) -> String) -> Self {
+    pub(crate) fn new(items: Vec<T>, limit: Limit, cursor: impl Fn(&T) -> String) -> Self {
+        Self::from_rows(items, limit, cursor)
+    }
+
+    /// The same, when the cursor needs something that isn't sent.
+    pub(crate) fn from_rows<R: Into<T>>(
+        mut rows: Vec<R>,
+        limit: Limit,
+        cursor: impl Fn(&R) -> String,
+    ) -> Self {
         let limit = limit.0 as usize;
-        let has_next = items.len() > limit;
-        items.truncate(limit);
-        let next_cursor = items.last().filter(|_| has_next).map(cursor);
+        let has_next = rows.len() > limit;
+        rows.truncate(limit);
+        let next_cursor = rows.last().filter(|_| has_next).map(cursor);
+        let items = rows.into_iter().map(Into::into).collect();
         Self { items, next_cursor }
+    }
+}
+
+/// A place in a list that isn't sorted by ID: everything it is sorted by, as JSON. The
+/// next part stays right when the item at this place changes or is gone.
+#[derive(Debug, Deserialize)]
+#[serde(try_from = "String", bound = "T: DeserializeOwned")]
+pub(crate) struct Cursor<T>(pub(crate) T);
+
+impl<T: DeserializeOwned> TryFrom<String> for Cursor<T> {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let place = serde_json::from_str(&text);
+        place.map(Self).map_err(|_| "not a cursor of this list")
+    }
+}
+
+impl<T: Serialize> Display for Cursor<T> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let text = serde_json::to_string(&self.0).map_err(|_| fmt::Error)?;
+        formatter.write_str(&text)
     }
 }
 

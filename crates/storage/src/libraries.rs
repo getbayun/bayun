@@ -230,18 +230,14 @@ impl Database {
         limit: u32,
     ) -> Result<Vec<Library>> {
         let after = after.unwrap_or(LibraryId(0));
-        // The profile's scope never exceeds the account's, so both must have the library.
         let rows = sqlx::query_as!(
             Row,
             r#"SELECT library.id AS "id: LibraryId", library.name, root_path, default_kind,
                       scan_interval_minutes, quiet_from AS "quiet_from: u16",
                       quiet_to AS "quiet_to: u16"
                FROM library
-               JOIN profile_library ON profile_library.library_id = library.id
-               JOIN profile ON profile.id = profile_library.profile_id
-               JOIN user_library ON user_library.user_id = profile.user_id
-                                AND user_library.library_id = library.id
-               WHERE profile.id = ? AND library.id > ?
+               JOIN visible_library ON visible_library.library_id = library.id
+               WHERE visible_library.profile_id = ? AND library.id > ?
                ORDER BY library.id LIMIT ?"#,
             profile,
             after,

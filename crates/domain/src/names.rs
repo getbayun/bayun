@@ -12,7 +12,7 @@ use std::{
     ops::RangeInclusive,
 };
 
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::CoverageUnit;
 
@@ -165,6 +165,25 @@ pub fn sort_key(title: &str) -> String {
     }
     key.push_str(rest);
     key
+}
+
+/// Text for finding a title however it is written: "Moon-Lantern", "moon lantern" and
+/// "MOONLANTERN" are the same, and so are "Übung" and "ubung" (ADR-0076). A title made
+/// only of punctuation keeps it.
+#[must_use]
+pub fn search_key(title: &str) -> String {
+    // Full-width and half-width characters become normal ones first.
+    let normal: String = title.nfkc().collect();
+    let plain = without_accents(&normal.to_lowercase());
+    let key: String = plain
+        .chars()
+        .filter(|character| character.is_alphanumeric() || is_combining_mark(*character))
+        .collect();
+    if key.is_empty() {
+        plain.trim().to_owned()
+    } else {
+        key
+    }
 }
 
 /// A file name taken apart.
@@ -1689,6 +1708,26 @@ mod tests {
         assert_eq!(sort_key(straight), "twas tea for 'sailors,' captain");
         assert_eq!(sort_key("...?!"), "...?!");
         assert_eq!(sort_key("½ Harbor"), "½ harbor");
+    }
+
+    #[test]
+    fn search_ignores_how_a_title_is_written() {
+        for (title, key) in [
+            ("Moon-Lantern", "moonlantern"),
+            ("  MOON   lantern! ", "moonlantern"),
+            ("Übel & Łąka: Straße", "ubellakastrasse"),
+            ("U\u{308}bel", "ubel"),
+            ("Tōkō", "toko"),
+            ("Ｓｅｎｖａｒ　２", "senvar2"),
+            ("ﾀｶﾞ・ミ", "タガミ"),
+            ("灯港", "灯港"),
+            ("...?!", "...?!"),
+            ("  ", ""),
+        ] {
+            assert_eq!(search_key(title), key, "{title}");
+        }
+        // The mark changes the sound.
+        assert_ne!(search_key("がく"), search_key("かく"));
     }
 
     #[test]

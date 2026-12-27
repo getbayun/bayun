@@ -16,6 +16,8 @@ pub use fraction::{Fraction, FractionOutOfRange};
 pub use kind::{FileState, Format, Kind, UnknownName};
 pub use manifest::{CbzManifest, ManifestPage};
 pub use metadata::FileMetadata;
-pub use names::{ComicFile, ComicInFolder, FolderSeries, SequenceNumber, read_folder, sort_key};
+pub use names::{
+    ComicFile, ComicInFolder, FolderSeries, SequenceNumber, read_folder, search_key, sort_key,
+};
 pub use position::{Position, TextContext};
 pub use quiet_hours::QuietHours;

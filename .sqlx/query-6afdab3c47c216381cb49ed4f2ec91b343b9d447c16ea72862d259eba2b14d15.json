@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE work SET title = ?, sort_title = ?, search_title = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6afdab3c47c216381cb49ed4f2ec91b343b9d447c16ea72862d259eba2b14d15"
+}

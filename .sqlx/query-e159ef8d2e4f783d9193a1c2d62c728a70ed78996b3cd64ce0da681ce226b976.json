@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS \"id!: WorkId\"",
+  "query": "INSERT INTO work (title, sort_title, search_title, first_published)\n               VALUES (?, ?, ?, ?)\n               RETURNING id AS \"id!: WorkId\"",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 4
     },
     "nullable": [
       false
     ]
   },
-  "hash": "9a5e4a69d444326100beff970eede82db570fe08e386902f3975cd61f1ee2b1d"
+  "hash": "e159ef8d2e4f783d9193a1c2d62c728a70ed78996b3cd64ce0da681ce226b976"
 }

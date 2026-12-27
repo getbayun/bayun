@@ -2,7 +2,7 @@
 
 //! The place of comics in the catalogue: series, numbers and revisions (ADR-0065).
 
-use bayun_domain::{CoverageUnit, FileMetadata, SequenceNumber};
+use bayun_domain::{CoverageUnit, FileMetadata, SequenceNumber, search_key};
 use sqlx::SqliteConnection;
 
 use crate::{
@@ -152,11 +152,13 @@ impl Database {
         edition: EditionId,
         place: &ComicPlace,
     ) -> Result<()> {
+        let key = search_key(&place.title);
         let mut transaction = self.writer.begin().await?;
         sqlx::query!(
-            "UPDATE work SET title = ?, sort_title = ? WHERE id = ?",
+            "UPDATE work SET title = ?, sort_title = ?, search_title = ? WHERE id = ?",
             place.title,
             place.sort_title,
+            key,
             work,
         )
         .execute(&mut *transaction)
@@ -241,11 +243,14 @@ impl Database {
         title: &str,
         sort_title: &str,
     ) -> Result<SeriesId> {
+        let key = search_key(title);
         let mut transaction = self.writer.begin().await?;
         let series = sqlx::query_scalar!(
-            r#"INSERT INTO series (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: SeriesId""#,
+            r#"INSERT INTO series (title, sort_title, search_title) VALUES (?, ?, ?)
+               RETURNING id AS "id!: SeriesId""#,
             title,
             sort_title,
+            key,
         )
         .fetch_one(&mut *transaction)
         .await?;
@@ -304,10 +309,12 @@ impl Database {
         title: &str,
         sort_title: &str,
     ) -> Result<()> {
+        let key = search_key(title);
         sqlx::query!(
-            "UPDATE series SET title = ?, sort_title = ? WHERE id = ?",
+            "UPDATE series SET title = ?, sort_title = ?, search_title = ? WHERE id = ?",
             title,
             sort_title,
+            key,
             series,
         )
         .execute(&self.writer)

@@ -130,6 +130,7 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
+ "zip",
 ]
 
 [[package]]

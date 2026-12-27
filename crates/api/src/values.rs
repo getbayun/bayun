@@ -86,6 +86,68 @@ pub fn is_login(login: &str) -> bool {
     login.trim() == login && (1..=100).contains(&login.chars().count())
 }
 
+/// A title of a series.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
+#[schema(value_type = String, min_length = 1, max_length = 500, example = "Senvar")]
+pub(crate) struct Title(pub(crate) String);
+
+impl TryFrom<String> for Title {
+    type Error = &'static str;
+
+    fn try_from(title: String) -> Result<Self, Self::Error> {
+        let title = title.trim();
+        match title.chars().count() {
+            1..=500 => Ok(Self(title.to_owned())),
+            _ => Err("a title has to have from 1 to 500 characters"),
+        }
+    }
+}
+
+/// A language as a BCP 47 tag, which can also hold the script.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
+#[schema(value_type = String, max_length = 35, pattern = "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$", example = "ja-Latn")]
+pub(crate) struct LanguageTag(pub(crate) String);
+
+impl TryFrom<String> for LanguageTag {
+    type Error = &'static str;
+
+    /// Checks only the shape, because the list of languages grows.
+    fn try_from(tag: String) -> Result<Self, Self::Error> {
+        let mut parts = tag.split('-');
+        let language = parts.next().unwrap_or_default();
+        let is_right = (2..=8).contains(&language.len())
+            && language.bytes().all(|byte| byte.is_ascii_alphabetic())
+            && parts.all(|part| {
+                (1..=8).contains(&part.len())
+                    && part.bytes().all(|byte| byte.is_ascii_alphanumeric())
+            });
+        if is_right && tag.len() <= 35 {
+            Ok(Self(tag))
+        } else {
+            Err("a language has to look like en or ja-Latn")
+        }
+    }
+}
+
+/// What a number in a series counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum NumberUnit {
+    Volume,
+    Chapter,
+}
+
+impl From<bayun_domain::CoverageUnit> for NumberUnit {
+    fn from(unit: bayun_domain::CoverageUnit) -> Self {
+        match unit {
+            bayun_domain::CoverageUnit::Volume => Self::Volume,
+            bayun_domain::CoverageUnit::Chapter => Self::Chapter,
+        }
+    }
+}
+
 /// What a library or an edition holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -245,6 +307,19 @@ mod tests {
         assert_eq!(serde_json::from_value::<Id>(json!("12")).unwrap(), Id(12));
         assert!(serde_json::from_value::<Id>(json!(12)).is_err());
         assert!(serde_json::from_value::<Name>(json!(" ")).is_err());
+
+        for (tag, is_right) in [
+            ("en", true),
+            ("ja-Latn", true),
+            ("", false),
+            ("e", false),
+            ("ja-", false),
+            ("ja_Latn", false),
+            ("japanese language", false),
+        ] {
+            let read = serde_json::from_value::<LanguageTag>(json!(tag));
+            assert_eq!(read.is_ok(), is_right, "{tag}");
+        }
 
         let hours = json!({"from": "22:05", "to": "06:00"});
         let read = serde_json::from_value::<QuietHours>(hours.clone()).unwrap();

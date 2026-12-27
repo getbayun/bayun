@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT series.id AS \"id: SeriesId\", series.title, number_text, number_unit\n               FROM series_work JOIN series ON series.id = series_work.series_id\n               WHERE work_id = ? ORDER BY series.sort_title, series.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: SeriesId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "number_text",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_text"
+          }
+        }
+      },
+      {
+        "name": "number_unit",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_unit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "ceafa4943bce70655fcec6b76d9cec0f29c3c68e6c737883c6f68cf20270f057"
+}

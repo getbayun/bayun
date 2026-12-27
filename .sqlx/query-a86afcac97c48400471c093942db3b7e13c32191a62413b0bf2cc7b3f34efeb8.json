@@ -1,0 +1,85 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH listed AS (\n                   SELECT id, title, sort_title FROM series\n                   WHERE (sort_title, id) > (?1, ?2) AND (?3 IS NULL OR id = ?3)\n                     AND (?4 IS NULL OR instr(search_title, ?4) > 0 OR EXISTS (\n                         SELECT 1 FROM series_title\n                         WHERE series_id = series.id AND instr(series_title.search_title, ?4) > 0))\n                     AND EXISTS (\n                         SELECT 1 FROM series_work\n                         JOIN edition ON edition.work_id = series_work.work_id\n                         JOIN rendition ON rendition.edition_id = edition.id\n                         JOIN file ON file.rendition_id = rendition.id\n                         WHERE series_work.series_id = series.id AND file.missing_since IS NULL\n                           AND (?5 IS NULL OR file.library_id = ?5)\n                           AND +file.library_id IN (\n                               SELECT library_id FROM visible_library WHERE profile_id = ?6))\n                   ORDER BY sort_title, id LIMIT ?7),\n               dated AS (\n                   SELECT id, substr(published, 1, 4) AS year FROM edition\n                   WHERE published GLOB '[0-9][0-9][0-9][0-9]*')\n               SELECT listed.id AS \"id!: SeriesId\", listed.title AS \"title!\",\n                      listed.sort_title AS \"sort_title!\",\n                      count(DISTINCT series_work.work_id) AS \"works!: u32\",\n                      count(DISTINCT CASE WHEN number_unit = 'volume'\n                                          THEN series_work.work_id END) AS \"volumes!: u32\",\n                      count(DISTINCT CASE WHEN number_unit = 'chapter'\n                                          THEN series_work.work_id END) AS \"chapters!: u32\",\n                      CAST(min(dated.year) AS INTEGER) AS \"first_year?: u32\",\n                      CAST(max(dated.year) AS INTEGER) AS \"last_year?: u32\"\n               FROM listed\n               JOIN series_work ON series_work.series_id = listed.id\n               JOIN edition ON edition.work_id = series_work.work_id\n               LEFT JOIN dated ON dated.id = edition.id\n               JOIN rendition ON rendition.edition_id = edition.id\n               JOIN file ON file.rendition_id = rendition.id\n               WHERE file.missing_since IS NULL AND (?5 IS NULL OR file.library_id = ?5)\n                 AND +file.library_id IN (\n                     SELECT library_id FROM visible_library WHERE profile_id = ?6)\n               GROUP BY listed.id ORDER BY listed.sort_title, listed.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: SeriesId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "sort_title!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "sort_title"
+          }
+        }
+      },
+      {
+        "name": "works!: u32",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "volumes!: u32",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "chapters!: u32",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "first_year?: u32",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "last_year?: u32",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "a86afcac97c48400471c093942db3b7e13c32191a62413b0bf2cc7b3f34efeb8"
+}
