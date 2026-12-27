@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE library SET scan_interval_minutes = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1ec0052c455bdb826b49c189b42fbecdba4fd145520b9ad1e30cfc4598925617"
+}

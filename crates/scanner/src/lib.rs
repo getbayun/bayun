@@ -8,5 +8,7 @@ mod open;
 mod place;
 mod scan;
 mod walk;
+mod watch;
 
 pub use scan::{Problem, ScanError, ScanReport, Scanner};
+pub use watch::Notice;

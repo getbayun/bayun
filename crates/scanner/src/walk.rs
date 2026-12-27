@@ -44,6 +44,7 @@ impl Stamp {
 #[derive(Debug, Default)]
 pub(crate) struct Walk {
     pub(crate) files: Vec<FoundFile>,
+    pub(crate) skipped_cbr: usize,
     /// Paths that couldn't be read. Nothing is known about the files there.
     pub(crate) problems: Vec<(String, Problem)>,
 }
@@ -80,8 +81,7 @@ fn list(root: &Path, folder: &str, folders: &mut Vec<String>, walk: &mut Walk) -
             walk.problems.push((path, Problem::NameNotUnicode));
             continue;
         };
-        // Hidden files include unfinished downloads and the `._` files of macOS.
-        if name.starts_with('.') || BIN_FOLDERS.contains(&name) {
+        if is_ignored(name) {
             continue;
         }
         let path = join(folder, name);
@@ -91,6 +91,7 @@ fn list(root: &Path, folder: &str, folders: &mut Vec<String>, walk: &mut Walk) -
                 relative_path: path,
                 stamp,
             }),
+            Ok(Entry::Cbr) => walk.skipped_cbr += 1,
             Ok(Entry::Other) => {}
             Err(error) => walk.problems.push((path, Problem::Unreadable(error))),
         }
@@ -101,6 +102,7 @@ fn list(root: &Path, folder: &str, folders: &mut Vec<String>, walk: &mut Walk) -
 enum Entry {
     Folder,
     Comic(Stamp),
+    Cbr,
     Other,
 }
 
@@ -109,10 +111,10 @@ fn inspect(entry: &DirEntry, name: &str) -> io::Result<Entry> {
     if entry.file_type()?.is_dir() {
         return Ok(Entry::Folder);
     }
-    let is_cbz = Path::new(name)
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("cbz"));
-    if !is_cbz {
+    if has_extension(name, "cbr") {
+        return Ok(Entry::Cbr);
+    }
+    if !is_comic(name) {
         return Ok(Entry::Other);
     }
     // Unlike the entry, this follows a link to a file.
@@ -122,6 +124,22 @@ fn inspect(entry: &DirEntry, name: &str) -> io::Result<Entry> {
     } else {
         Ok(Entry::Other)
     }
+}
+
+/// Whether a file or folder is left out with everything in it. Hidden files include
+/// unfinished downloads and the `._` files of macOS.
+pub(crate) fn is_ignored(name: &str) -> bool {
+    name.starts_with('.') || BIN_FOLDERS.contains(&name)
+}
+
+pub(crate) fn is_comic(name: &str) -> bool {
+    has_extension(name, "cbz")
+}
+
+fn has_extension(name: &str, wanted: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(wanted))
 }
 
 fn join(folder: &str, name: &str) -> String {
