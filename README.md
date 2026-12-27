@@ -57,7 +57,7 @@ docker exec --interactive --tty bayun bayun admin create tavi
 - `/library` is the path to give when you add the library. `:ro` mounts it read-only.
 - Without `127.0.0.1:`, every device in your network can reach the server.
 - The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
-- If the proxy also runs in a container, give it a fixed address, because `BAYUN_TRUSTED_PROXIES` takes only single addresses.
+- `BAYUN_TRUSTED_PROXIES` needs the address that the container sees. A proxy on the same computer, outside Docker, comes from the gateway of the Docker network, often `172.17.0.1`, and not from `127.0.0.1`. `docker network inspect bridge` shows it. A proxy in another container needs a fixed address.
 
 ### Time zone and HTTPS
 
