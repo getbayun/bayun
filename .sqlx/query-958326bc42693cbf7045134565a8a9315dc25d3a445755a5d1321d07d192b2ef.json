@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT root_path, default_kind FROM library WHERE id = ?",
+  "query": "SELECT root_path, default_kind, scan_interval_minutes FROM library WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "default_kind"
           }
         }
+      },
+      {
+        "name": "scan_interval_minutes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "scan_interval_minutes"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "fcd64ca1b64a1b95775a31f9f91fef3d7f6fdfa8e2f9d6ce97d923de7299ba5e"
+  "hash": "958326bc42693cbf7045134565a8a9315dc25d3a445755a5d1321d07d192b2ef"
 }

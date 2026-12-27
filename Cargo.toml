@@ -15,6 +15,7 @@ bayun-domain = { path = "crates/domain" }
 bayun-formats = { path = "crates/formats" }
 bayun-storage = { path = "crates/storage" }
 blake3 = "1.8"
+notify = "9.0"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 quick-xml = "0.43"
 serde = { version = "1.0", features = ["derive"] }

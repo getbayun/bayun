@@ -178,12 +178,14 @@ async fn a_new_comic_is_added_with_its_pages_and_metadata() -> TestResult {
     let info = "<LanguageISO>en</LanguageISO><Publisher>Example</Publisher><Year>2012</Year>";
     library.write("Senvar/Senvar 1.CBZ", &comic(&["a", "b"], info)?)?;
     library.write("Senvar/notes.txt", b"not a comic")?;
+    library.write("Senvar/Senvar 2.CBR", b"not supported")?;
     library.write("Senvar/._Senvar 1.cbz", b"macOS data")?;
     library.write("#recycle/Senvar 0.cbz", &comic(&["a"], "")?)?;
 
     let report = library.scan().await?;
 
     assert_eq!((report.added, report.problems.len()), (1, 0));
+    assert_eq!(report.skipped_cbr, 1);
     let work = library.only_work().await?;
     assert_eq!(work.data.title, "Senvar 1");
     assert_eq!(file_path(&work), "Senvar/Senvar 1.CBZ");

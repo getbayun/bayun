@@ -3,6 +3,8 @@
 //! What the scanner reads and saves. Every change is one short transaction, so
 //! an interrupted scan leaves nothing half-saved and can start again (ADR-0015).
 
+use std::time::Duration;
+
 use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind};
 use serde::Serialize;
 use sqlx::SqliteConnection;
@@ -16,6 +18,8 @@ pub struct Library {
     pub root_path: String,
     /// The kind of content when the format doesn't settle it.
     pub default_kind: Kind,
+    /// How often the whole library is scanned.
+    pub scan_interval: Duration,
 }
 
 /// A file as the last scan saw it.
@@ -96,7 +100,7 @@ impl Database {
     /// When the database fails or holds a value this version doesn't know.
     pub async fn library(&self, id: LibraryId) -> Result<Option<Library>> {
         let row = sqlx::query!(
-            "SELECT root_path, default_kind FROM library WHERE id = ?",
+            "SELECT root_path, default_kind, scan_interval_minutes FROM library WHERE id = ?",
             id
         )
         .fetch_optional(&self.pool)
@@ -105,9 +109,27 @@ impl Database {
             Ok(Library {
                 root_path: row.root_path,
                 default_kind: row.default_kind.parse()?,
+                // The schema allows only positive numbers.
+                scan_interval: Duration::from_mins(row.scan_interval_minutes.unsigned_abs()),
             })
         })
         .transpose()
+    }
+
+    /// Changes how often the whole library is scanned.
+    ///
+    /// # Errors
+    ///
+    /// When it isn't between a minute and a year or the database fails.
+    pub async fn set_scan_interval(&self, library: LibraryId, minutes: u32) -> Result<()> {
+        sqlx::query!(
+            "UPDATE library SET scan_interval_minutes = ? WHERE id = ?",
+            minutes,
+            library,
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     /// All files of a library, also the missing ones.

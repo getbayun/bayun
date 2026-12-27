@@ -32,8 +32,8 @@ const SETTLE_TIME: Duration = Duration::from_secs(2);
 /// Scans libraries, one at a time.
 #[derive(Debug)]
 pub struct Scanner {
-    database: Database,
-    settle_time: Duration,
+    pub(crate) database: Database,
+    pub(crate) settle_time: Duration,
     one_at_a_time: Mutex<()>,
 }
 
@@ -52,6 +52,8 @@ pub struct ScanReport {
     pub returned: usize,
     /// Files that are gone from their place. Some of them may be counted as moved too.
     pub gone: usize,
+    /// CBR files, which Bayun doesn't open. They have to be converted to CBZ first.
+    pub skipped_cbr: usize,
     /// Paths inside the library that need attention. They don't stop the scan.
     pub problems: Vec<(String, Problem)>,
 }
@@ -142,7 +144,8 @@ impl Scanner {
         }
     }
 
-    /// Scans a whole library.
+    /// Scans a whole library. New files also need [`Scanner::hash_new_files`], or a
+    /// later move won't be recognised.
     ///
     /// # Errors
     ///
@@ -185,6 +188,7 @@ impl Scanner {
         let unreadable: Vec<_> = found.problems.iter().map(|(path, _)| &**path).collect();
         let mut difference = compare(&inside, found.files, &unreadable);
         let mut report = ScanReport {
+            skipped_cbr: found.skipped_cbr,
             problems: found.problems,
             ..ScanReport::default()
         };

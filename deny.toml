@@ -16,6 +16,11 @@ allow = [
   "Unicode-3.0",
   "Zlib",
 ]
+# Only for folder watching (ADR-0066).
+exceptions = [
+  { crate = "notify", allow = ["CC0-1.0"] },
+  { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+]
 private = { ignore = true }
 unused-allowed-license = "allow"
 
