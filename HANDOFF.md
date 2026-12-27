@@ -359,7 +359,7 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
 | PATCH | `/api/v1/editions/{id}` | correct the edition, line and coverage (admin) |
-| GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities` |
+| GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities`, `right_to_left`, and `pages` with their dimensions (`null` until known) |
 | GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |
 | GET | `/api/v1/renditions/{id}/thumbnail?size=&version=` | a thumbnail, `small` or `large`; series, works and renditions give its address in `cover` |

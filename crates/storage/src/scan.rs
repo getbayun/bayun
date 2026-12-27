@@ -226,6 +226,9 @@ impl Database {
                 .execute(&mut *transaction)
                 .await?;
             insert_pages(&mut transaction, file, &manifest.pages).await?;
+            sqlx::query!("UPDATE file SET page_sizes_read = 0 WHERE id = ?", file)
+                .execute(&mut *transaction)
+                .await?;
         }
         transaction.commit().await?;
         Ok(())

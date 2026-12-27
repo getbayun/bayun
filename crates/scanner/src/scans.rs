@@ -3,13 +3,13 @@
 //! Keeps all libraries up to date while the server runs (ADR-0073).
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fmt, fs, io,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
-use bayun_storage::LibraryId;
+use bayun_storage::{FileId, LibraryId};
 use tokio::{
     select,
     sync::watch,
@@ -36,6 +36,10 @@ struct Inner {
     /// Wakes the task that makes thumbnails.
     news: watch::Sender<News>,
     covers: Mutex<Option<JoinHandle<()>>>,
+    /// Files whose pages are being measured or wait for it.
+    opened: Mutex<HashSet<FileId>>,
+    /// Lets only one of them wait for its turn, so that a scan never waits for them all.
+    measuring: tokio::sync::Mutex<()>,
 }
 
 #[derive(Default)]
@@ -50,6 +54,12 @@ impl fmt::Debug for Scans {
     }
 }
 
+impl Inner {
+    fn opened(&self) -> MutexGuard<'_, HashSet<FileId>> {
+        self.opened.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 impl Scans {
     /// Creates it without starting anything.
     #[must_use]
@@ -59,6 +69,8 @@ impl Scans {
             libraries: Mutex::default(),
             news: watch::Sender::default(),
             covers: Mutex::default(),
+            opened: Mutex::default(),
+            measuring: tokio::sync::Mutex::default(),
         }))
     }
 
@@ -111,6 +123,25 @@ impl Scans {
         let mut jobs: Vec<_> = kept.flat_map(|(id, (live, _))| live.jobs(*id)).collect();
         jobs.sort_by_key(|job| job.state);
         jobs
+    }
+
+    /// Has to be called when someone opens a comic whose pages aren't measured. Reads their
+    /// dimensions in the background (ADR-0070).
+    pub fn measure_pages(&self, file: FileId) {
+        if !self.0.opened().insert(file) {
+            return;
+        }
+        let (inner, news) = (Arc::clone(&self.0), self.0.news.subscribe());
+        tokio::spawn(async move {
+            let queue = inner.measuring.lock().await;
+            let turn = inner.scanner.one_at_a_time.lock().await;
+            let result = inner.scanner.measure_pages(file, None, news).await;
+            drop((turn, queue));
+            inner.opened().remove(&file);
+            if let Err(error) = result {
+                warn!(error = with_causes(&error), "measuring pages failed");
+            }
+        });
     }
 
     /// Reads a thumbnail from the cache folder. When it isn't there, it will be made again.

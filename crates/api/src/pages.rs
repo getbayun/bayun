@@ -5,15 +5,114 @@
 use std::{error::Error, fs::File, io::BufReader, path::Path, sync::Arc};
 
 use axum::{
+    Json,
     extract::{self, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use bayun_domain::Format;
 use bayun_formats::{PageError, image_type, read_page};
 use bayun_storage::{PagePlace, RenditionId};
+use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::{App, in_turn, problem::Problem, request::Profile, values::Id};
+use crate::{
+    App, in_turn,
+    problem::Problem,
+    request::{PathId, Profile},
+    thumbnails::Cover,
+    values::{Id, Kind},
+};
+
+/// A rendition with what a client needs to open it.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct FullRendition {
+    /// The ID of the rendition.
+    id: Id,
+    /// What it is.
+    kind: Kind,
+    /// The format, such as `cbz`. New ones can come later.
+    #[schema(example = "cbz")]
+    format: &'static str,
+    /// What the client can get. `pages` means images of pages. New ones can come later.
+    #[schema(example = json!(["pages"]))]
+    capabilities: Vec<&'static str>,
+    /// Whether the file says that it is read from right to left.
+    right_to_left: bool,
+    /// The cover, or `null` when there is no thumbnail of it, also when it isn't made yet.
+    #[schema(required)]
+    cover: Option<Cover>,
+    /// The pages in reading order. The number of the first one is 0.
+    pages: Vec<PageSize>,
+}
+
+/// The dimensions of a page in pixels, as in the header of the image. Both are `null` until
+/// the server reads them, and for good when it can't.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct PageSize {
+    /// The width.
+    #[schema(required)]
+    width: Option<u32>,
+    /// The height.
+    #[schema(required)]
+    height: Option<u32>,
+}
+
+/// Get a rendition
+///
+/// Sends what is needed to open a comic. When someone opens it for the first time, the
+/// server knows the dimensions of a few pages at most. It reads the rest in the background,
+/// after the scan that runs, so a client can ask again later.
+#[utoipa::path(
+    get,
+    path = "/api/v1/renditions/{id}",
+    tag = "library",
+    params(
+        ("id" = String, Path, description = "The ID of the rendition"),
+        ("X-Profile-Id" = Option<String>, Header, description = "The profile that reads. Only a device limited to one profile can leave it out"),
+    ),
+    responses(
+        (status = 200, description = "The rendition", body = FullRendition),
+        (status = 400, description = "The account has no such profile", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 401, description = "No valid token", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 403, description = "The device can use only another profile", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 404, description = "There is no such rendition, or the profile can't read it", body = Problem,
+            content_type = "application/problem+json"),
+    ),
+)]
+pub(crate) async fn rendition(
+    State(app): State<Arc<App>>,
+    Profile(profile): Profile,
+    PathId(id): PathId,
+) -> Result<Json<FullRendition>, Problem> {
+    let rendition = app
+        .database
+        .rendition_visible_to(profile, RenditionId(id))
+        .await?;
+    let rendition = rendition.ok_or_else(Problem::not_found)?;
+    if !rendition.are_pages_measured {
+        app.scans.measure_pages(rendition.file);
+    }
+    let pages = rendition.pages.into_iter().map(|size| {
+        let (width, height) = size.unzip();
+        PageSize { width, height }
+    });
+    Ok(Json(FullRendition {
+        id: Id(id),
+        kind: rendition.kind.into(),
+        format: rendition.format.as_str(),
+        capabilities: match rendition.format {
+            Format::Cbz => vec!["pages"],
+            _ => Vec::new(),
+        },
+        right_to_left: rendition.right_to_left,
+        cover: rendition.cover.map(Into::into),
+        pages: pages.collect(),
+    }))
+}
 
 /// An image as it is in the archive.
 #[derive(ToSchema)]

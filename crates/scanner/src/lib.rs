@@ -6,6 +6,7 @@ mod compare;
 mod covers;
 mod live;
 mod open;
+mod page_sizes;
 mod place;
 mod quiet;
 mod scan;

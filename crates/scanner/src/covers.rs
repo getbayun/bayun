@@ -27,6 +27,8 @@ use crate::{Scanner, scan::with_causes};
 
 /// How many files to take from the database at once.
 const BATCH: u32 = 50;
+/// How many pages to measure together with the cover (ADR-0074).
+const FIRST_PAGES: u32 = 4;
 /// How long to wait after the database or the cache folder failed.
 const BREAK: Duration = Duration::from_mins(1);
 
@@ -150,7 +152,7 @@ fn version(fingerprint: &str) -> String {
 
 /// Why a thumbnail wasn't made, although the image may be fine.
 #[derive(Debug, thiserror::Error)]
-enum CoverError {
+pub(crate) enum CoverError {
     #[error("the database failed")]
     Database(#[from] bayun_storage::Error),
     #[error("the cache folder can't be used")]
@@ -230,7 +232,7 @@ impl Scanner {
             }
             for cover in wanted {
                 after = Some(cover.file);
-                made += usize::from(self.make_cover(cache, cover).await?);
+                made += usize::from(self.make_cover(cache, cover, news).await?);
                 if news.has_changed().unwrap_or(true) {
                     after = None;
                     break;
@@ -249,7 +251,12 @@ impl Scanner {
     }
 
     /// Makes one thumbnail and returns whether it worked.
-    async fn make_cover(&self, cache: &Cache, cover: WantedCover) -> Result<bool, CoverError> {
+    async fn make_cover(
+        &self,
+        cache: &Cache,
+        cover: WantedCover,
+        news: &Receiver<News>,
+    ) -> Result<bool, CoverError> {
         // A waiting scan goes first, because turns are given in the order of asking.
         let _turn = self.one_at_a_time.lock().await;
         let (file, fingerprint) = (cover.file, cover.fingerprint.clone());
@@ -306,6 +313,9 @@ impl Scanner {
         let is_made = matches!(result, CoverResult::Made { .. });
         self.database
             .finish_cover(file, &fingerprint, THUMBNAIL_RULES, result)
+            .await?;
+        // The disk works on this file anyway.
+        self.measure_pages(file, Some(FIRST_PAGES), news.clone())
             .await?;
         Ok(is_made)
     }

@@ -4,7 +4,7 @@ use std::io::{self, Read, Seek};
 
 use zip::{CompressionMethod, ZipArchive, result::ZipError};
 
-use crate::{ComicInfo, ComicInfoError, natural::natural_cmp};
+use crate::{ComicInfo, ComicInfoError, image_size, natural::natural_cmp};
 
 /// More than any real comic has. A long webtoon has a few thousand images.
 const MAX_ENTRIES: usize = 50_000;
@@ -12,6 +12,9 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_COMIC_INFO_BYTES: u64 = 4 * 1024 * 1024;
 /// The largest page among 58,000 real ones had 41 MB.
 const MAX_PAGE_BYTES: u64 = 100 * 1024 * 1024;
+/// How much of an image to read for its dimensions. A JPEG can have a preview or a colour
+/// profile before them, so there is a second try.
+const HEADER_BYTES: [u64; 2] = [64 * 1024, 1024 * 1024];
 /// The extensions of images and their media types.
 const IMAGE_TYPES: [(&str, &str); 7] = [
     ("jpg", "image/jpeg"),
@@ -150,15 +153,7 @@ fn read_page_up_to(
     entry: u32,
     max_bytes: u64,
 ) -> Result<Vec<u8>, PageError> {
-    // Its list could be read during the scan, so a damaged one means another file.
-    let changed = |error| match PageError::from(error) {
-        PageError::Damaged(_) => PageError::Changed,
-        error => error,
-    };
-    let mut archive = ZipArchive::new(reader).map_err(changed)?;
-    if fingerprint(&archive).map_err(changed)? != expected {
-        return Err(PageError::Changed);
-    }
+    let mut archive = open(reader, expected)?;
     let entry = usize::try_from(entry).map_err(|_| PageError::Changed)?;
     let file = archive.by_index(entry)?;
     // The size declared in the archive can lie, so the limit is also on the bytes read.
@@ -174,6 +169,66 @@ fn read_page_up_to(
         return Err(PageError::TooLarge);
     }
     Ok(bytes)
+}
+
+/// Opens the archive with this fingerprint.
+fn open<R: Read + Seek>(reader: R, expected: &str) -> Result<ZipArchive<R>, PageError> {
+    // Its list could be read during the scan, so a damaged one means another file.
+    let changed = |error| match PageError::from(error) {
+        PageError::Damaged(_) => PageError::Changed,
+        error => error,
+    };
+    let archive = ZipArchive::new(reader).map_err(changed)?;
+    if fingerprint(&archive).map_err(changed)? != expected {
+        return Err(PageError::Changed);
+    }
+    Ok(archive)
+}
+
+/// Reads the width and height of images from their headers. A size is missing when the
+/// image is damaged or unknown. Ends early when `is_stopped` says so.
+///
+/// # Errors
+///
+/// When the file can't be read or isn't the archive with this fingerprint.
+pub fn page_sizes(
+    reader: impl Read + Seek,
+    expected: &str,
+    entries: &[u32],
+    is_stopped: impl Fn() -> bool,
+) -> Result<Vec<Option<(u32, u32)>>, PageError> {
+    let mut archive = open(reader, expected)?;
+    let mut sizes = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if is_stopped() {
+            break;
+        }
+        sizes.push(match page_size(&mut archive, *entry) {
+            Ok(size) => size,
+            Err(PageError::Io(error)) => return Err(PageError::Io(error)),
+            Err(_) => None,
+        });
+    }
+    Ok(sizes)
+}
+
+fn page_size<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    entry: u32,
+) -> Result<Option<(u32, u32)>, PageError> {
+    let entry = usize::try_from(entry).map_err(|_| PageError::Changed)?;
+    let mut file = archive.by_index(entry)?;
+    let mut start = Vec::new();
+    for bytes in HEADER_BYTES {
+        let more = bytes - start.len() as u64;
+        let read = file.by_ref().take(more).read_to_end(&mut start);
+        read.map_err(ZipError::Io)?;
+        let size = image_size(&start);
+        if size.is_some() || (start.len() as u64) < bytes {
+            return Ok(size);
+        }
+    }
+    Ok(None)
 }
 
 /// A hash of the archive's list: the name, size and checksum of every file. The
@@ -356,6 +411,41 @@ mod tests {
                 "Chapter 10/001.jxl"
             ]
         );
+    }
+
+    #[test]
+    fn dimensions_come_from_the_start_of_each_image() {
+        let mut gif = b"GIF89a".to_vec();
+        gif.extend([44, 1, 88, 2, 0, 0, 0]);
+        // 700 × 900 after a preview of 200 kB.
+        let mut jpeg = vec![0xff, 0xd8];
+        for _ in 0..4 {
+            jpeg.extend([0xff, 0xe2, 0xc3, 0x50]);
+            jpeg.resize(jpeg.len() + 49_998, 0);
+        }
+        jpeg.extend([0xff, 0xc0, 0, 17, 8, 3, 132, 2, 188, 3]);
+        jpeg.extend([1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]);
+        let mut empty = gif.clone();
+        empty[6..8].fill(0);
+        let images: [(&str, &[u8]); 5] = [
+            ("1.gif", &gif),
+            ("2.jpg", &jpeg),
+            ("3.jpg", b"not an image"),
+            ("4.gif", &empty),
+            ("5.jpg", b""),
+        ];
+        let bytes = archive(&images);
+        let expected = fingerprint(&bytes).unwrap();
+        let sizes = |fingerprint: &str, entries: &[u32], is_stopped: bool| {
+            page_sizes(Cursor::new(&bytes), fingerprint, entries, || is_stopped)
+        };
+
+        let read = sizes(&expected, &[1, 0, 2, 3, 4, 9], false).unwrap();
+        assert_eq!(read[..2], [Some((700, 900)), Some((300, 600))]);
+        assert_eq!(read[2..], [None; 4]);
+        assert_eq!(sizes(&expected, &[0], true).unwrap(), []);
+        let other = sizes("zip1:other", &[0], false);
+        assert!(matches!(other, Err(PageError::Changed)));
     }
 
     #[test]

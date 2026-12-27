@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT number AS \"number: u32\", entry AS \"entry: u32\" FROM page\n               WHERE file_id = ? AND number < ? AND width IS NULL ORDER BY number",
+  "describe": {
+    "columns": [
+      {
+        "name": "number: u32",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "name": "entry: u32",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "entry"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "9507158fc7756e15e736a1a4b043356ff9c2f7630780f0e23a489b7c6b9c86f2"
+}

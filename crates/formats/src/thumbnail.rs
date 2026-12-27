@@ -489,12 +489,22 @@ mod tests {
 
     #[test]
     fn a_jpeg_xl_cover_works() {
-        let made = make_thumbnails(JXL, false).unwrap();
-        let made = image::load_from_memory(&made.large).unwrap().into_rgb8();
+        let plain = make_thumbnails(JXL, false).unwrap();
+        let made = image::load_from_memory(&plain.large).unwrap().into_rgb8();
         assert_eq!(made.dimensions(), (40, 60));
         assert!(is_near(*made.get_pixel(20, 10), RED));
         assert!(is_near(*made.get_pixel(20, 50), BLUE));
         assert_eq!(image_size(JXL), Some((40, 60)));
+
+        // The same image in a container, also in parts.
+        let start = b"\0\0\0\x0cJXL \r\n\x87\n\0\0\0\x14ftypjxl \0\0\0\0jxl ";
+        for (name, number) in [(b"jxlc", &b""[..]), (b"jxlp", &[0x80, 0, 0, 0])] {
+            let length = u32::try_from(8 + number.len() + JXL.len()).unwrap();
+            let parts: [&[u8]; 5] = [start, &length.to_be_bytes(), name, number, JXL];
+            let file = parts.concat();
+            assert_eq!(make_thumbnails(&file, false).unwrap().large, plain.large);
+            assert_eq!(image_size(&file), Some((40, 60)));
+        }
     }
 
     /// 40 × 60 pixels, the same colours as in `picture`.

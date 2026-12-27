@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT file.id AS \"file: FileId\", edition.kind, rendition.format,\n                      file.right_to_left AS \"right_to_left: bool\",\n                      file.page_sizes_read AS \"page_sizes_read: bool\",\n                      cover.version AS \"cover?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               LEFT JOIN cover ON cover.file_id = file.id\n                              AND cover.fingerprint = file.fingerprint\n               WHERE file.rendition_id = ?2 AND file.missing_since IS NULL\n                 AND +file.library_id IN (\n                     SELECT library_id FROM visible_library WHERE profile_id = ?1)\n               ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "file: FileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "format",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "name": "right_to_left: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "right_to_left"
+          }
+        }
+      },
+      {
+        "name": "page_sizes_read: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "page_sizes_read"
+          }
+        }
+      },
+      {
+        "name": "cover?",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "2248f9568cf815826a312f8c4dc297ca47de8ed74ae93feb5f2ccbe705fcf786"
+}

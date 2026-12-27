@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET page_sizes_read = 0 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "9d412b73a5224fb7e2edae33c1779bb0e9cb3bcbf980151570522efd4ca35c68"
+}

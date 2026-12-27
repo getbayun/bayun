@@ -10,6 +10,7 @@ mod devices;
 mod ids;
 mod jobs;
 mod libraries;
+mod page_sizes;
 mod placement;
 mod problems;
 mod profiles;
@@ -26,8 +27,8 @@ use sqlx::{
 
 pub use accounts::{Account, AccountChange};
 pub use browse::{
-    CatalogueFilter, PagePlace, SeriesSummary, SeriesTitle, VisibleEdition, VisibleRendition,
-    WorkDetails, WorkInSeries, WorkOrder, WorkSummary,
+    CatalogueFilter, PagePlace, RenditionDetails, SeriesSummary, SeriesTitle, VisibleEdition,
+    VisibleRendition, WorkDetails, WorkInSeries, WorkOrder, WorkSummary,
 };
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use covers::{CoverAddress, CoverResult, WantedCover};
@@ -38,6 +39,7 @@ pub use ids::{
 };
 pub use jobs::{FinishedJob, JobFilter, Outcome, ScanCounts};
 pub use libraries::{Library, LibraryChange, NewLibrary};
+pub use page_sizes::{PageSize, UnmeasuredPages};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
 pub use problems::FileProblem;
 pub use profiles::{Profile, ProfileChange};

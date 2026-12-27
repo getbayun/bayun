@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE page SET width = ?, height = ? WHERE file_id = ? AND number = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2a1e3ebc8bdd26091f72712fd808b7d4fb95ab9c5c58fd76633f2c28dc8db045"
+}
