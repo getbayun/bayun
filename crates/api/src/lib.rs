@@ -36,6 +36,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{attempts::Attempts, problem::Problem};
 
 pub use secrets::{PasswordError, hash_password};
+pub use tokens::NewCode;
 pub use values::is_login;
 
 /// Hashing a password takes 19 MiB of memory on purpose, and a home server can be small.

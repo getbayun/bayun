@@ -274,6 +274,34 @@ pub(crate) async fn disconnect(
         .ok_or_else(Problem::not_found)
 }
 
+/// A code that connects one device, before it is saved (ADR-0012).
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct NewCode {
+    /// What the person types or pastes, such as `K7QP-2M9X`.
+    pub code: String,
+    /// What the database keeps.
+    pub hash: String,
+    /// When it stops working.
+    pub expires_at: UnixMillis,
+}
+
+impl NewCode {
+    /// Makes a code that works for 10 minutes from `now`.
+    ///
+    /// # Errors
+    ///
+    /// When the system gives no random numbers.
+    pub fn generate(now: UnixMillis) -> Result<Self, getrandom::Error> {
+        let code = new_code()?;
+        Ok(Self {
+            hash: hash_code(&code),
+            code,
+            expires_at: UnixMillis(now.0 + CODE_LIFETIME_MS),
+        })
+    }
+}
+
 /// Create a pairing code
 ///
 /// The code connects one device within 10 minutes.
@@ -297,9 +325,8 @@ pub(crate) async fn create_pairing_code(
     WholeAccount(account): WholeAccount,
     request::Json(body): request::Json<NewPairingCode>,
 ) -> Result<impl IntoResponse, Problem> {
-    let code = new_code()?;
     let now = Moment::now().0;
-    let expires_at = UnixMillis(now.0 + CODE_LIFETIME_MS);
+    let new = NewCode::generate(now)?;
     let profile = body.profile_id.map(|Id(id)| ProfileId(id));
     let is_saved = app
         .database
@@ -307,9 +334,9 @@ pub(crate) async fn create_pairing_code(
             account.user,
             profile,
             &body.device_name.0,
-            &hash_code(&code),
+            &new.hash,
             now,
-            expires_at,
+            new.expires_at,
         )
         .await?;
     if !is_saved {
@@ -318,8 +345,8 @@ pub(crate) async fn create_pairing_code(
         ));
     }
     Ok(created(PairingCode {
-        code,
-        expires_at: Moment(expires_at),
+        code: new.code,
+        expires_at: Moment(new.expires_at),
     }))
 }
 

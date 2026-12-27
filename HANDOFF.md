@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2. In stage 3, a command on the server creates a link that connects a device, and the Mihon extension is being built.
 
 ## 1. Goal
 
@@ -65,7 +65,7 @@ bayun/
 | 0011 | REST and OpenAPI | Accepted |
 | 0012 | Device tokens | Accepted |
 | 0013 | CBZ-only MVP | Accepted |
-| 0014 | Mihon as the first client | Proposed |
+| 0014 | Mihon as the first client | Accepted |
 | 0015 | Modular monolith | Accepted |
 | 0016 | Dependency licenses | Accepted |
 | 0017 | Pages and thumbnails | Accepted |
@@ -129,6 +129,7 @@ bayun/
 | 0075 | Pages for devices without JPEG XL | Accepted |
 | 0076 | More titles of a series, and search | Accepted |
 | 0077 | How progress becomes a reading | Accepted |
+| 0078 | How the Mihon extension works | Accepted |
 
 ## 5. MVP scope
 
@@ -404,8 +405,9 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 - **Done when** integration tests pass the full path: token, series, page, saving and reading progress. Two profiles don't see each other's progress, someone else's profile is rejected, and content outside a profile's scope returns 404, also for thumbnails and files.
 
 ### Stage 3: Mihon
-- **First a technical trial:** can the extension alone send progress back? It may need a tracker in the Mihon app. Record the result in ADR-0014.
-- **Done when** you can browse, search and read in Mihon. Progress synchronization depends on the trial result.
+- The trial showed that an extension can't send progress back, so it is only for reading (ADR-0014). ADR-0078 describes how it works.
+- `bayun admin pair` creates the link that connects a device, until the app does it in stage 4.
+- **Done when** you can browse, search and read in Mihon.
 
 ### Stage 4: Flutter app
 - **First a Flutter Web accessibility trial** (ADR-0005, ADR-0063).
@@ -470,7 +472,7 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 | Risk | What we do |
 |---|---|
-| The Mihon extension can't save progress | a trial at the start of stage 3; if needed, stage 4 right after it |
+| The Mihon extension can't save progress (confirmed) | stage 4 right after stage 3 |
 | Reading strains an HDD | files recognised by the list in the ZIP (ADR-0069), one file read at a time in the background |
 | Malicious archives | limits on size and number of entries, no unpacking to disk |
 | Malicious PDFs and EPUBs | PDFium in a separate process, EPUB scripts disabled |
@@ -486,4 +488,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Carry out stage 1. Start by reading the README in the `adr` repository. The model test is in `crates/storage/tests/model.rs`.
+Finish stage 3. Its steps are in the [roadmap](https://github.com/orgs/getbayun/projects/1), and the code of the extension is in the `mihon` repository.
