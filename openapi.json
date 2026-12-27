@@ -449,7 +449,7 @@
           "administration"
         ],
         "summary": "Correct an edition",
-        "description": "A scan doesn't change the fields of this request any more, also those that it clears.\nAn edition that contains volumes is a collected one, such as Deluxe 1, so its work has\nno number in the series.",
+        "description": "A scan doesn't change the fields of this request any more, also those that it clears.\nAn edition that contains volumes is a collected one, such as Deluxe 1, so its work has\nno number in the series. When it doesn't contain volumes any more, the server asks for\na scan, which gives the number back.",
         "operationId": "correct_edition",
         "parameters": [
           {

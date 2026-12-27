@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE series_work SET number_text = NULL, number_sort = NULL, number_unit = NULL\n             WHERE from_folder = 1 AND work_id = (SELECT work_id FROM edition WHERE id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "723f2ceeb1fe2db249459b5b6af9b7b2af990c099b170ccca0fef8d27b0ae144"
+}

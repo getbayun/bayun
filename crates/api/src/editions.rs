@@ -162,7 +162,8 @@ pub(crate) struct SetLine {
 ///
 /// A scan doesn't change the fields of this request any more, also those that it clears.
 /// An edition that contains volumes is a collected one, such as Deluxe 1, so its work has
-/// no number in the series.
+/// no number in the series. When it doesn't contain volumes any more, the server asks for
+/// a scan, which gives the number back.
 #[utoipa::path(
     patch,
     path = "/api/v1/admin/editions/{id}",

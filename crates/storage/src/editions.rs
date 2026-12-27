@@ -238,16 +238,23 @@ async fn settle_number(
     edition: EditionId,
     was_collected: bool,
 ) -> Result<Vec<LibraryId>> {
-    let cleared = sqlx::query!(
-        "UPDATE series_work SET number_text = NULL, number_sort = NULL, number_unit = NULL
-         WHERE from_folder = 1
-           AND work_id = (SELECT work_id FROM edition WHERE id = ?1)
-           AND EXISTS (SELECT 1 FROM edition_coverage WHERE edition_id = ?1 AND unit = 'volume')",
+    let is_collected = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM edition_coverage WHERE edition_id = ? AND unit = 'volume')
+               AS "is_collected!: bool""#,
         edition,
     )
-    .execute(&mut *connection)
+    .fetch_one(&mut *connection)
     .await?;
-    if !was_collected || cleared.rows_affected() > 0 {
+    if is_collected {
+        sqlx::query!(
+            "UPDATE series_work SET number_text = NULL, number_sort = NULL, number_unit = NULL
+             WHERE from_folder = 1 AND work_id = (SELECT work_id FROM edition WHERE id = ?)",
+            edition,
+        )
+        .execute(&mut *connection)
+        .await?;
+    }
+    if is_collected || !was_collected {
         return Ok(Vec::new());
     }
     let libraries = sqlx::query_scalar!(

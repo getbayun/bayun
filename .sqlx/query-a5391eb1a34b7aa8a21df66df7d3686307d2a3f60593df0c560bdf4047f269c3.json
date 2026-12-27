@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM edition_coverage WHERE edition_id = ? AND unit = 'volume')\n               AS \"is_collected!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_collected!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a5391eb1a34b7aa8a21df66df7d3686307d2a3f60593df0c560bdf4047f269c3"
+}
