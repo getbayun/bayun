@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET page_sizes_read = max(page_sizes_read, ?)\n             WHERE id = ? AND fingerprint = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4d67a55fdaf3260869afc5c9d38b5bb9ba6c081ae1f6c738c54ac917aea8358c"
+}

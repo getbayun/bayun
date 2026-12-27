@@ -13,6 +13,7 @@ use axum::{
     body::{Body, Bytes},
     http::{HeaderMap, Request, header},
 };
+use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -147,5 +148,82 @@ async fn a_replaced_file_never_gives_a_wrong_page() -> TestResult {
     let (status, _, body) = reader.page(&id, "0", "").await?;
     assert_eq!((status, &*kind(&body)?), (500, "page-unreadable"));
     assert_eq!(reader.page(&id, "1", "").await?.2, "second");
+    Ok(())
+}
+
+/// A GIF without its pixels.
+fn gif(width: u16, height: u16) -> Vec<u8> {
+    let mut image = b"GIF89a".to_vec();
+    image.extend(width.to_le_bytes());
+    image.extend(height.to_le_bytes());
+    image.extend([0; 3]);
+    image
+}
+
+#[tokio::test]
+async fn opening_a_comic_measures_its_pages() -> TestResult {
+    let (reader, _) = with_comics(COMICS).await?;
+    let id = reader.rendition("lantern").await?;
+    let uri = format!("renditions/{id}");
+    let measured = async |count: usize| {
+        let wait = async {
+            loop {
+                let rendition = reader.get(&uri).await?.body;
+                let pages = rendition["pages"].as_array().ok_or("no pages")?;
+                let last = pages.last().ok_or("no pages")?;
+                if pages.len() == count && last["width"] != Value::Null {
+                    return TestResult::Ok(rendition);
+                }
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(Duration::from_secs(60), wait).await?
+    };
+
+    // The images of this file are damaged, so nothing is known about them.
+    let first = reader.get(&uri).await?.body;
+    let unknown = json!({"width": null, "height": null});
+    let expected = json!({
+        "id": id, "kind": "comic", "format": "cbz", "capabilities": ["pages"],
+        "right_to_left": false, "cover": null, "pages": vec![&unknown; 6],
+    });
+    assert_eq!(first, expected);
+
+    // Only the first four are measured before someone opens the comic.
+    let (page, spread) = (gif(300, 400), gif(600, 400));
+    let images = [
+        ("1.gif", &*page),
+        ("2.gif", b"damaged"),
+        ("3.gif", &page),
+        ("4.gif", &page),
+        ("5.gif", &page),
+        ("6.gif", b"damaged"),
+        ("7.gif", &spread),
+    ];
+    archive(reader.file(LANTERN), &images)?;
+    reader.server.scans.start().await?;
+    let rendition = measured(7).await?;
+    let page = json!({"width": 300, "height": 400});
+    let spread = json!({"width": 600, "height": 400});
+    let pages = json!([page, unknown, page, page, page, unknown, spread]);
+    assert_eq!(rendition["pages"], pages);
+
+    // Another file in the same place has pages of its own.
+    archive(
+        reader.file(LANTERN),
+        &[("1.gif", &gif(50, 60)), ("2.gif", &gif(70, 80))],
+    )?;
+    let rendition = measured(2).await?;
+    let pages = json!([{"width": 50, "height": 60}, {"width": 70, "height": 80}]);
+    assert_eq!(rendition["pages"], pages);
+
+    // The seventh comic is in a library that the profile can't read.
+    let mut answers = Vec::new();
+    for id in 1..=8 {
+        answers.push(reader.get(&format!("renditions/{id}")).await?.status);
+    }
+    answers.sort_unstable();
+    assert_eq!(answers, [200, 200, 200, 200, 200, 200, 404, 404]);
+    reader.server.scans.stop().await;
     Ok(())
 }

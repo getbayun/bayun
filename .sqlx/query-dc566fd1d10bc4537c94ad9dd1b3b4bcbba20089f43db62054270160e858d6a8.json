@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT library.root_path, file.relative_path, file.fingerprint AS \"fingerprint!\"\n               FROM file JOIN library ON library.id = file.library_id\n               WHERE file.id = ? AND page_sizes_read = 0 AND file.state = 'ok'\n                 AND file.missing_since IS NULL AND file.fingerprint IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "root_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "relative_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "fingerprint!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "fingerprint"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "dc566fd1d10bc4537c94ad9dd1b3b4bcbba20089f43db62054270160e858d6a8"
+}

@@ -1563,6 +1563,91 @@
         }
       }
     },
+    "/api/v1/renditions/{id}": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a rendition",
+        "description": "Sends what is needed to open a comic. When someone opens it for the first time, the\nserver knows the dimensions of a few pages at most. It reads the rest in the background,\nafter the scan that runs, so a client can ask again later.",
+        "operationId": "rendition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rendition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullRendition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/renditions/{id}/pages/{number}": {
       "get": {
         "tags": [
@@ -2874,6 +2959,66 @@
           }
         }
       },
+      "FullRendition": {
+        "type": "object",
+        "description": "A rendition with what a client needs to open it.",
+        "required": [
+          "id",
+          "kind",
+          "format",
+          "capabilities",
+          "right_to_left",
+          "cover",
+          "pages"
+        ],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the client can get. `pages` means images of pages. New ones can come later.",
+            "example": [
+              "pages"
+            ]
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cover",
+                "description": "The cover, or `null` when there is no thumbnail of it, also when it isn't made yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "type": "string",
+            "description": "The format, such as `cbz`. New ones can come later.",
+            "example": "cbz"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the rendition."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "What it is."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSize"
+            },
+            "description": "The pages in reading order. The number of the first one is 0."
+          },
+          "right_to_left": {
+            "type": "boolean",
+            "description": "Whether the file says that it is read from right to left."
+          }
+        }
+      },
       "FullWork": {
         "type": "object",
         "description": "A work with everything that the profile can read in it.",
@@ -3326,6 +3471,34 @@
           "login": {
             "type": "string",
             "description": "The name for signing in."
+          }
+        }
+      },
+      "PageSize": {
+        "type": "object",
+        "description": "The dimensions of a page in pixels, as in the header of the image. Both are `null` until\nthe server reads them, and for good when it can't.",
+        "required": [
+          "width",
+          "height"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The height.",
+            "minimum": 0
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The width.",
+            "minimum": 0
           }
         }
       },

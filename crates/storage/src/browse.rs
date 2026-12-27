@@ -10,8 +10,8 @@
 use bayun_domain::{CoverageUnit, Format, Kind, search_key};
 
 use crate::{
-    CoverAddress, Database, EditionId, Error, LibraryId, ProfileId, RenditionId, Result, SeriesId,
-    TitleId, WorkId, when_taken,
+    CoverAddress, Database, EditionId, Error, FileId, LibraryId, ProfileId, RenditionId, Result,
+    SeriesId, TitleId, WorkId, when_taken,
 };
 
 /// The source of titles that an administrator added.
@@ -195,6 +195,25 @@ pub struct VisibleRendition {
     pub pages: u32,
     /// The thumbnail, if there is one.
     pub cover: Option<CoverAddress>,
+}
+
+/// An edition in one format, with what is needed to open it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenditionDetails {
+    /// The file that is opened.
+    pub file: FileId,
+    /// What it is.
+    pub kind: Kind,
+    /// How it is opened.
+    pub format: Format,
+    /// Whether it is read from right to left.
+    pub right_to_left: bool,
+    /// The thumbnail, if there is one.
+    pub cover: Option<CoverAddress>,
+    /// The width and height of every page in reading order, if they are known.
+    pub pages: Vec<Option<(u32, u32)>>,
+    /// Whether the server tried to read the dimensions of all pages.
+    pub are_pages_measured: bool,
 }
 
 /// The columns of [`WorkSummary`] as the database keeps them.
@@ -573,6 +592,59 @@ impl Database {
         .fetch_optional(&self.reader)
         .await?;
         Ok(place)
+    }
+
+    /// A rendition with its pages. Nothing when the profile can't read it.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails or holds a value this version doesn't know.
+    pub async fn rendition_visible_to(
+        &self,
+        profile: ProfileId,
+        id: RenditionId,
+    ) -> Result<Option<RenditionDetails>> {
+        let row = sqlx::query!(
+            r#"SELECT file.id AS "file: FileId", edition.kind, rendition.format,
+                      file.right_to_left AS "right_to_left: bool",
+                      file.page_sizes_read AS "page_sizes_read: bool",
+                      cover.version AS "cover?"
+               FROM file
+               JOIN rendition ON rendition.id = file.rendition_id
+               JOIN edition ON edition.id = rendition.edition_id
+               LEFT JOIN cover ON cover.file_id = file.id
+                              AND cover.fingerprint = file.fingerprint
+               WHERE file.rendition_id = ?2 AND file.missing_since IS NULL
+                 AND +file.library_id IN (
+                     SELECT library_id FROM visible_library WHERE profile_id = ?1)
+               ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1"#,
+            profile,
+            id,
+        )
+        .fetch_optional(&self.reader)
+        .await?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let pages = sqlx::query!(
+            r#"SELECT width AS "width: u32", height AS "height: u32" FROM page
+               WHERE file_id = ? ORDER BY number"#,
+            row.file,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        Ok(Some(RenditionDetails {
+            file: row.file,
+            kind: row.kind.parse()?,
+            format: row.format.parse()?,
+            right_to_left: row.right_to_left,
+            cover: CoverAddress::new(Some(id), row.cover),
+            pages: pages
+                .into_iter()
+                .map(|page| page.width.zip(page.height))
+                .collect(),
+            are_pages_measured: row.page_sizes_read,
+        }))
     }
 
     /// A work with its series and the editions that a profile can read. Nothing when it
