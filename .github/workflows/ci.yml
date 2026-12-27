@@ -50,6 +50,11 @@ jobs:
           done
       - name: Workflow security
         run: zizmor .github/workflows
+      - name: Dockerfile and shell scripts
+        run: |
+          # v2.17.0
+          docker run --rm --interactive hadolint/hadolint@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569 < Dockerfile
+          shellcheck .github/*.sh
 
   test:
     name: Test
@@ -91,3 +96,15 @@ jobs:
         run: |
           cargo sqlx database setup --source crates/storage/migrations
           cargo sqlx prepare --workspace --check
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --tag bayun .
+      - name: Scan a library that is read-only
+        run: .github/check-image.sh bayun
