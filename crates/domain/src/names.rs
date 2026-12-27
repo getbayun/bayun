@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! What a folder and the names of its files say about a series (ADR-0065, ADR-0067).
+//! What a folder and the names of its files say about a series (ADR-0065,
+//! ADR-0067, ADR-0068).
 //!
 //! The folder already decided which files belong together. Names are messy, so
 //! anything ambiguous is left empty instead of guessed.
@@ -20,6 +21,16 @@ const YEARS: RangeInclusive<u32> = 1900..=2100;
 const CHAPTER_MARKERS: [&str; 4] = ["chapter", "ch.", "ch", "c"];
 const NUMBER_MARKERS: [&str; 5] = ["no.", "no", "nr.", "nr", "#"];
 const VOLUME_MARKERS: [&str; 5] = ["volume", "vol.", "vol", "v.", "v"];
+/// Beginnings of tags that describe a scan. Text in such brackets is never in a title.
+const SCAN_TAGS: [&str; 7] = [
+    "digital",
+    "c2c",
+    "scan",
+    "fixed",
+    "omnibus",
+    "colored",
+    "colorized",
+];
 
 /// A number in a series or a publication line.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,7 +96,9 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
     let present: Vec<usize> = (0..files.len())
         .filter(|&index| !files[index].is_missing)
         .collect();
-    let has_chapters = present.iter().any(|&index| names[index].is_chapter);
+    let has_chapters = present
+        .iter()
+        .any(|&index| names[index].unit == Some(CoverageUnit::Chapter));
     let mut numbers: Vec<_> = files
         .iter()
         .zip(&names)
@@ -157,8 +170,8 @@ pub fn sort_key(title: &str) -> String {
 struct Name {
     /// The only number that can be the number in the series.
     number: Option<SequenceNumber>,
-    /// Whether the number is marked as a chapter.
-    is_chapter: bool,
+    /// What the number counts, when its marker says it.
+    unit: Option<CoverageUnit>,
     /// Whether the number has no marker at all.
     has_plain_number: bool,
     /// The only year in brackets.
@@ -213,12 +226,29 @@ impl Name {
                 .filter(|found| matches(&found.meaning))
                 .collect()
         };
-        let marked =
-            with_meaning(|meaning| matches!(meaning, Meaning::Marked(_) | Meaning::Chapter(_)));
+        // The first marked number counts, the later ones belong to a subtitle.
+        let marked = found
+            .iter()
+            .find(|found| matches!(found.meaning, Meaning::Marked(_) | Meaning::Chapter(_)));
         let plain = with_meaning(|meaning| matches!(meaning, Meaning::Plain(_)));
         let volumes = with_meaning(|meaning| matches!(meaning, Meaning::Volume(_)));
-        let chosen = only(if marked.is_empty() { &plain } else { &marked });
-        let lone_volume = only(&volumes).filter(|_| marked.is_empty() && plain.is_empty());
+        let has_word_between = |first: &Found, second: &Found| {
+            lowercase[first.last_word + 1..second.first_word]
+                .iter()
+                .any(|word| word.contains(char::is_alphabetic))
+        };
+        let certain_volume = volumes.first().copied().filter(|volume| {
+            let is_followed_by_number = plain.iter().any(|plain| {
+                plain.first_word > volume.last_word && !has_word_between(volume, plain)
+            });
+            match marked {
+                // Several chapters in one file make a volume.
+                Some(marked) => marked.is_range(),
+                None => is_certain_volume(&lowercase[volume.last_word]) && !is_followed_by_number,
+            }
+        });
+        let chosen = certain_volume.or(marked).or_else(|| only(&plain));
+        let lone_volume = only(&volumes).filter(|_| marked.is_none() && plain.is_empty());
 
         let anchor = chosen.or(lone_volume);
         let title = anchor.map(|anchor| {
@@ -242,12 +272,16 @@ impl Name {
             .collect();
         parts.extend(
             tags.iter()
-                .filter(|tag| revision_word.is_some() || parse_revision(tag, true).is_none())
+                .filter(|tag| revision_word.is_some() || parse_revision_tag(tag, true).is_none())
                 .map(String::as_str),
         );
         Self {
             number: chosen.and_then(Found::number),
-            is_chapter: chosen.is_some_and(|found| matches!(found.meaning, Meaning::Chapter(_))),
+            unit: chosen.and_then(|found| match found.meaning {
+                Meaning::Chapter(_) => Some(CoverageUnit::Chapter),
+                Meaning::Volume(_) => Some(CoverageUnit::Volume),
+                _ => None,
+            }),
             has_plain_number: chosen
                 .is_some_and(|found| matches!(found.meaning, Meaning::Plain(_))),
             year: only_year(&tags),
@@ -260,6 +294,12 @@ impl Name {
 }
 
 impl Found {
+    /// Whether it is a range, such as `c012-018`.
+    fn is_range(&self) -> bool {
+        let number = self.number();
+        number.is_some_and(|number| number.text.trim_start_matches('-').contains('-'))
+    }
+
     fn is_marked(&self) -> bool {
         matches!(
             self.meaning,
@@ -314,8 +354,16 @@ fn find_revision(
     let in_tags = tags
         .iter()
         .rev()
-        .find_map(|tag| parse_revision(tag, after_a_number));
+        .find_map(|tag| parse_revision_tag(tag, after_a_number));
     (in_tags, None)
+}
+
+/// In brackets, the first revision can have no digit, as in `(f)`.
+fn parse_revision_tag(tag: &str, allow_volume: bool) -> Option<Revision> {
+    match tag {
+        "r" | "f" => parse_revision(&format!("{tag}1"), false),
+        _ => parse_revision(tag, allow_volume),
+    }
 }
 
 fn parse_revision(word: &str, allow_volume: bool) -> Option<Revision> {
@@ -425,7 +473,12 @@ fn is_shared_title(
 fn find_numbers(original: &[&str], words: &[String], title_length: usize) -> Vec<Found> {
     let mut found = Vec::new();
     let mut index = title_length;
+    let in_brackets = words_in_brackets(words);
     while index < words.len() {
+        if in_brackets[index] {
+            index += 1;
+            continue;
+        }
         let next = words
             .get(index + 1)
             .and_then(|word| parse_signed_number(word));
@@ -466,9 +519,12 @@ fn read_word(word: &str) -> Option<Meaning> {
         return (!is_year).then_some(Meaning::Plain(number));
     }
     let after = |markers: &[&str]| {
-        markers
-            .iter()
-            .find_map(|marker| parse_number(word.strip_prefix(marker)?))
+        markers.iter().find_map(|marker| {
+            let number = word.strip_prefix(marker)?;
+            parse_number(number)
+                .or_else(|| parse_range(number))
+                .or_else(|| parse_extra(number))
+        })
     };
     after(&NUMBER_MARKERS)
         .or_else(|| parse_signed_number(word.strip_prefix('#')?))
@@ -480,6 +536,36 @@ fn read_word(word: &str) -> Option<Meaning> {
 
 /// Reads a number that isn't one, such as `#A`, `#π` or `#NaN`. Longer texts are
 /// more likely ordinary tags.
+/// Whether a word such as `v05` can only be a volume. With one digit it can also be a
+/// run of the series or a version of the scan. A year is a run.
+fn is_certain_volume(word: &str) -> bool {
+    let digits = word.trim_start_matches(|character: char| !character.is_ascii_digit());
+    let length = digits.bytes().take_while(u8::is_ascii_digit).count();
+    length > 1 && !is_year(digits)
+}
+
+/// Reads "01-02", which is sorted by its first number.
+fn parse_range(text: &str) -> Option<SequenceNumber> {
+    let (first, last) = text.split_once('-')?;
+    let (first, last) = (parse_number(first)?, parse_number(last)?);
+    (first.sort < last.sort).then(|| SequenceNumber {
+        text: format!("{}-{}", first.text, last.text),
+        sort: first.sort,
+    })
+}
+
+/// Reads "017x1", the first extra of chapter 17. It is sorted right after it, before
+/// "17.1".
+fn parse_extra(text: &str) -> Option<SequenceNumber> {
+    let (chapter, extra) = text.split_once('x')?;
+    let chapter = parse_number(chapter)?;
+    let extra: u8 = extra.parse().ok()?;
+    Some(SequenceNumber {
+        text: format!("{}x{extra}", chapter.text),
+        sort: chapter.sort.map(|sort| sort + f64::from(extra) / 10_000.0),
+    })
+}
+
 fn read_symbol(word: &str) -> Option<SequenceNumber> {
     let text = word.strip_prefix('#')?.trim_end_matches([',', ';', ':']);
     (1..=3)
@@ -547,11 +633,10 @@ fn number_with_unit(
     name: &Name,
     has_chapters: bool,
 ) -> Option<(SequenceNumber, Option<CoverageUnit>)> {
-    let chapter = name.number.clone().filter(|_| name.is_chapter);
     if let Some(number) = metadata_number(file) {
         // The metadata doesn't say what it counts, but the name may.
-        let unit = if chapter.as_ref() == Some(&number) {
-            Some(CoverageUnit::Chapter)
+        let unit = if name.number.as_ref() == Some(&number) {
+            name.unit
         } else if name.lone_volume.as_ref() == Some(&number) {
             Some(CoverageUnit::Volume)
         } else {
@@ -559,13 +644,14 @@ fn number_with_unit(
         };
         return Some((number, unit));
     }
+    let in_name = name.number.clone().map(|number| (number, name.unit));
+    let volume = metadata_volume(file).map(|volume| (volume, Some(CoverageUnit::Volume)));
     // Next to marked chapters, a number alone is most likely a chapter too.
-    let likely_chapter = name.number.clone().filter(|_| has_chapters);
-    chapter
-        .map(|chapter| (chapter, Some(CoverageUnit::Chapter)))
-        .or_else(|| likely_chapter.map(|number| (number, None)))
-        .or_else(|| metadata_volume(file).map(|volume| (volume, Some(CoverageUnit::Volume))))
-        .or_else(|| name.number.clone().map(|number| (number, None)))
+    if name.unit == Some(CoverageUnit::Chapter) || (has_chapters && name.has_plain_number) {
+        in_name
+    } else {
+        volume.or(in_name)
+    }
 }
 
 fn metadata_number(file: &ComicFile) -> Option<SequenceNumber> {
@@ -702,6 +788,71 @@ fn folder_title(folder: &str) -> String {
     title
 }
 
+/// Whether text in brackets is a part of the title: tags stand at the end, so text of
+/// the title follows it. `before` has no tags any more.
+fn is_in_title(before: &str, tag: &str, after: &str) -> bool {
+    let read = |word: &str| read_word(&word.to_lowercase());
+    let is_after_number = before
+        .split_whitespace()
+        .next_back()
+        .is_some_and(|word| read(word).is_some())
+        || words(before)
+            .filter_map(read)
+            .any(|meaning| !matches!(meaning, Meaning::Plain(_)));
+    let tag = tag.trim().to_lowercase();
+    let is_scan_tag = SCAN_TAGS.iter().any(|known| tag.starts_with(known))
+        || tag.ends_with("edition")
+        || parse_revision_tag(&tag, true).is_some();
+    if before.trim().is_empty() || is_after_number || is_scan_tag || first_year(&tag).is_some() {
+        return false;
+    }
+    let mut depth = 0_usize;
+    let after: String = after
+        .chars()
+        .filter(|character| {
+            match character {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => {
+                    depth = depth.saturating_sub(1);
+                    return false;
+                }
+                _ => {}
+            }
+            depth == 0
+        })
+        .collect();
+    let after = after.to_lowercase();
+    let is_marker = |word: &str| {
+        word == "of"
+            || [&CHAPTER_MARKERS[..], &NUMBER_MARKERS, &VOLUME_MARKERS]
+                .iter()
+                .any(|markers| markers.contains(&word))
+    };
+    words(&after)
+        .take_while(|word| read_word(word).is_none())
+        .any(|word| !is_marker(word) && word.contains(char::is_alphabetic))
+}
+
+/// For every word, whether it is in brackets that belong to the title.
+fn words_in_brackets(words: &[String]) -> Vec<bool> {
+    let count = |word: &str, brackets: [char; 3]| word.matches(brackets).count();
+    let mut depth = 0;
+    let in_brackets = words
+        .iter()
+        .map(|word| {
+            let opened = depth + count(word, ['(', '[', '{']);
+            depth = opened.saturating_sub(count(word, [')', ']', '}']));
+            opened > 0
+        })
+        .collect();
+    // A name with an unclosed bracket is read as it is.
+    if depth == 0 {
+        in_brackets
+    } else {
+        vec![false; words.len()]
+    }
+}
+
 fn is_year(text: &str) -> bool {
     text.parse().is_ok_and(|year| YEARS.contains(&year))
 }
@@ -749,12 +900,14 @@ fn split_brackets(name: &str) -> (String, Vec<String>) {
                 if depth == 0 {
                     // Every bracket here is one byte long.
                     let after = &name[index + 1..];
-                    if is_text(name[..opened].chars().next_back()) && is_text(after.chars().next())
-                    {
+                    let is_inside_a_word = is_text(name[..opened].chars().next_back())
+                        && is_text(after.chars().next());
+                    let tag = &name[opened + 1..index];
+                    if is_inside_a_word || is_in_title(&plain, tag, after) {
                         plain.push_str(&name[opened..=index]);
                     } else {
                         plain.push(' ');
-                        tags.push(name[opened + 1..index].trim().to_lowercase());
+                        tags.push(tag.trim().to_lowercase());
                     }
                 }
             }
@@ -869,12 +1022,13 @@ mod tests {
             ("003", Some("3")),
             ("SENVAR #2000", Some("2000")),
             ("Senvar c2c", None),
-            ("Senvar v03", None),
+            ("Senvar v3", None),
+            ("Senvar v03", Some("3")),
             ("Senvar r3", None),
             ("Senvar f3", None),
             ("Senvar 2016 Annual", None),
             ("Senvar 1 2", None),
-            ("Senvar c1 c2", None),
+            ("Senvar c1 c2", Some("1")),
             ("Senvar 9781234567890", None),
             ("Senvar", None),
             ("", None),
@@ -978,13 +1132,13 @@ mod tests {
             one_and_two
         );
         for names in [
-            ["Senvar v01", "Senvar v01 (Other)"],
-            ["Senvar v01", "Senvar Special"],
+            ["Senvar v1", "Senvar v1 (Other)"],
+            ["Senvar v1", "Senvar Special"],
         ] {
             assert_eq!(numbers("Senvar", &names), [None, None], "{names:?}");
         }
         assert_eq!(
-            numbers("Senvar", &["Senvar v01", "Senvar 5"]),
+            numbers("Senvar", &["Senvar v1", "Senvar 5"]),
             [None, Some("5".into())]
         );
         assert_eq!(
@@ -1073,8 +1227,8 @@ mod tests {
         let lacks_marker: Vec<_> = comics.iter().map(|comic| comic.lacks_marker).collect();
         assert_eq!(lacks_marker, [false, false, false, true, false, false]);
 
-        // Without marked chapters, a number alone is normal and `vX` is doubtful.
-        let comics = read_folder("Senvar", &files(&["Senvar v01", "Senvar 2"])).comics;
+        // Without marked chapters, a number alone is normal and `v1` is doubtful.
+        let comics = read_folder("Senvar", &files(&["Senvar v1", "Senvar 2"])).comics;
         assert!(comics.iter().all(|comic| !comic.lacks_marker));
         assert_eq!(comics[0].number, None);
         assert_eq!(
@@ -1152,6 +1306,96 @@ mod tests {
             let expected = ["1", "2", "5"].map(|number| (Some(number.into()), volume));
             assert_eq!(comics, expected, "{folder}");
         }
+    }
+
+    #[test]
+    fn volumes_with_two_digits_are_certain() {
+        let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
+        for (name, number, unit) in [
+            ("Senvar v05", "5", volume),
+            ("Senvar vol 12", "12", volume),
+            ("Senvar v06.5 - Booklet 2", "6.5", volume),
+            ("Senvar v04 - Tea Part 2", "4", volume),
+            ("Senvar 3 v02", "2", volume),
+            ("Senvar v01-02 (Digital)", "1-2", volume),
+            ("Senvar v03 c012-018", "3", volume),
+            ("Senvar v3 c012-018", "3", volume),
+            ("Senvar c012 v03", "12", chapter),
+            ("Senvar c001-002", "1-2", chapter),
+            ("Senvar c017x1", "17x1", chapter),
+            ("Senvar c004 - No. 4 Tea", "4", chapter),
+            ("Senvar c015 - #015 Tea", "15", chapter),
+            ("Senvar v01 003", "3", None),
+            ("Senvar v2 003", "3", None),
+            ("Senvar v2012 003", "3", None),
+            ("Senvar v2012", "", None),
+            ("Senvar c02-01", "", None),
+        ] {
+            assert_eq!(units(&files(&[name])), [(number.into(), unit)], "{name}");
+        }
+        let names = ["Senvar v01", "Senvar v02", "Senvar 211"];
+        let mixed = files(&names);
+        let expected = [("1", volume), ("2", volume), ("211", None)];
+        assert_eq!(
+            units(&mixed),
+            expected.map(|(text, unit)| (text.into(), unit))
+        );
+        let comics = read_folder("Senvar", &mixed).comics;
+        assert!(comics.iter().all(|comic| !comic.lacks_marker));
+        // Every volume of a series with a number in its title stays visible.
+        assert_eq!(replaced_by(&["Senvar 3 v02", "Senvar 3 v03"]), [None, None]);
+        assert_eq!(
+            replaced_by(&["Senvar c019", "Senvar c019 (f)"]),
+            [Some(1), None]
+        );
+
+        let order = ["017", "017x1", "017x2", "017.1", "018"];
+        let sorts = order.map(|text| {
+            let number = parse_number(text).or_else(|| parse_extra(text));
+            number.and_then(|number| number.sort)
+        });
+        assert!(sorts.is_sorted(), "{sorts:?}");
+    }
+
+    #[test]
+    fn brackets_before_more_text_belong_to_the_title() {
+        for (folder, title) in [
+            (
+                "The (Loud) Lighthouse Club (2022) (Digital) (Group)",
+                "The (Loud) Lighthouse Club (2022)",
+            ),
+            (
+                "A (Small) Harbor of (My 2) Cats (Digital)",
+                "A (Small) Harbor of (My 2) Cats",
+            ),
+            ("[Group] Senvar (Digital)", "Senvar"),
+            ("Senvar (2012) Deluxe", "Senvar Deluxe (2012)"),
+            ("Senvar (Digital) Deluxe", "Senvar Deluxe"),
+            ("Senvar (2-in-1 Edition) Deluxe", "Senvar Deluxe"),
+            ("Senvar (Group) v01-05", "Senvar v01-05"),
+            ("Senvar (Group) Vol 2", "Senvar Vol 2"),
+            ("Senvar (Group) (Other)", "Senvar"),
+        ] {
+            assert_eq!(read_folder(folder, &[]).title, title, "{folder}");
+        }
+        let folder = "A (Small) Harbor of (My 2) Cats";
+        for names in [
+            ["v01 (2020)", "v02 (Digital)"],
+            ["001 (Group) The End", "002 (Group)"],
+        ] {
+            let names = names.map(|name| format!("{folder} {name}"));
+            let names = names.each_ref().map(String::as_str);
+            for folder in [folder, "A", "Other"] {
+                let expected = [Some("1".to_owned()), Some("2".to_owned())];
+                assert_eq!(numbers(folder, &names), expected, "{folder}");
+            }
+        }
+        // "(Group)" is a tag in both, although only one has text after it.
+        let names = [
+            "Senvar 003 (Group) The End",
+            "Senvar 003 The End (Group) (r2)",
+        ];
+        assert_eq!(replaced_by(&names), [Some(1), None]);
     }
 
     #[test]
