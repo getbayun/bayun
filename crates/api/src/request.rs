@@ -11,7 +11,7 @@ use axum::{
     extract::{ConnectInfo, FromRequest, FromRequestParts, Request},
     http::{HeaderMap, header, request::Parts},
 };
-use bayun_storage::SignedIn;
+use bayun_storage::{ProfileId, SignedIn};
 use serde::de::DeserializeOwned;
 
 use crate::{App, problem::Problem, secrets::hash_secret, values::Id};
@@ -86,6 +86,61 @@ impl FromRequestParts<Arc<App>> for WholeAccount {
             Some(_) => Err(Problem::forbidden()),
         }
     }
+}
+
+/// An administrator (ADR-0033) on a device that isn't limited to one profile.
+pub(crate) struct Administrator;
+
+impl FromRequestParts<Arc<App>> for Administrator {
+    type Rejection = Problem;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Problem> {
+        let WholeAccount(account) = WholeAccount::from_request_parts(parts, app).await?;
+        account
+            .is_admin
+            .then_some(Self)
+            .ok_or_else(Problem::forbidden)
+    }
+}
+
+/// The person who reads (ADR-0032). Everything from a library is shown for a profile.
+///
+/// A device limited to one profile doesn't have to name it and can't choose another.
+/// Every other device names a profile of its account in `X-Profile-Id`.
+pub(crate) struct Profile(pub(crate) ProfileId);
+
+impl FromRequestParts<Arc<App>> for Profile {
+    type Rejection = Problem;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Problem> {
+        let Account(account) = Account::from_request_parts(parts, app).await?;
+        let mut lines = parts.headers.get_all("x-profile-id").iter();
+        let named = match (lines.next(), lines.next()) {
+            (None, _) => None,
+            (Some(line), None) => {
+                let id = line.to_str().ok().and_then(|id| id.parse().ok());
+                Some(ProfileId(id.ok_or_else(no_profile)?))
+            }
+            (Some(_), Some(_)) => return Err(no_profile()),
+        };
+        match (account.profile, named) {
+            (Some(only), None) => Ok(Self(only)),
+            (Some(only), Some(named)) if only == named => Ok(Self(only)),
+            (Some(_), Some(_)) => Err(Problem::forbidden()),
+            (None, None) => Err(Problem::invalid_request("X-Profile-Id: it is missing")),
+            (None, Some(named)) => app
+                .database
+                .has_profile(account.user, named)
+                .await?
+                .then_some(Self(named))
+                .ok_or_else(no_profile),
+        }
+    }
+}
+
+/// The same for a profile that doesn't exist and one of another account.
+fn no_profile() -> Problem {
+    Problem::invalid_request("X-Profile-Id: the account has no such profile")
 }
 
 /// The address of the client, also behind a trusted proxy.

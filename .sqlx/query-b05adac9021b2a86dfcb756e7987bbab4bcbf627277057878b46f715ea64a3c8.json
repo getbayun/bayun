@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT library.id AS \"id: LibraryId\", library.name, root_path, default_kind,\n                      scan_interval_minutes\n               FROM library\n               JOIN profile_library ON profile_library.library_id = library.id\n               JOIN profile ON profile.id = profile_library.profile_id\n               JOIN user_library ON user_library.user_id = profile.user_id\n                                AND user_library.library_id = library.id\n               WHERE profile.id = ? AND library.id > ?\n               ORDER BY library.id LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: LibraryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "root_path",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "default_kind",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "default_kind"
+          }
+        }
+      },
+      {
+        "name": "scan_interval_minutes",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "scan_interval_minutes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b05adac9021b2a86dfcb756e7987bbab4bcbf627277057878b46f715ea64a3c8"
+}

@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The API over HTTP. One program, because every test program is linked again.
+
+mod access;
+mod devices;
+mod server;

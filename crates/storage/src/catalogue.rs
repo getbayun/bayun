@@ -7,17 +7,6 @@ use crate::{
     WorkId,
 };
 
-/// A folder with the user's files, which the server only reads.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewLibrary {
-    /// The name shown to people.
-    pub name: String,
-    /// The folder. No two libraries share one.
-    pub root_path: String,
-    /// The kind of content when the format doesn't settle it.
-    pub default_kind: Kind,
-}
-
 /// What is known about a book, volume, issue or episode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkData {
@@ -128,37 +117,6 @@ pub struct File {
 }
 
 impl Database {
-    /// Adds a library.
-    ///
-    /// # Errors
-    ///
-    /// When another library uses the folder or the database fails.
-    pub async fn add_library(&self, library: &NewLibrary) -> Result<LibraryId> {
-        let kind = library.default_kind.as_str();
-        let id = sqlx::query_scalar!(
-            r#"INSERT INTO library (name, root_path, default_kind) VALUES (?, ?, ?)
-               RETURNING id AS "id!: LibraryId""#,
-            library.name,
-            library.root_path,
-            kind,
-        )
-        .fetch_one(&self.writer)
-        .await?;
-        Ok(id)
-    }
-
-    /// Forgets a library and its files. Renditions, progress and history stay (ADR-0008).
-    ///
-    /// # Errors
-    ///
-    /// When the database fails.
-    pub async fn remove_library(&self, library: LibraryId) -> Result<()> {
-        sqlx::query!("DELETE FROM library WHERE id = ?", library)
-            .execute(&self.writer)
-            .await?;
-        Ok(())
-    }
-
     /// Adds a series.
     ///
     /// # Errors

@@ -341,9 +341,12 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | POST | `/api/v1/tokens/pair` | a one-time code for a device token |
 | POST | `/api/v1/pairing-codes` | one-time link for a device such as Mihon; the code is exchanged for a token at `/tokens/pair` |
 | DELETE | `/api/v1/tokens/{id}` | revoke |
-| GET, POST, PATCH, DELETE | `/api/v1/profiles/...` | account profiles, library scope, PIN |
-| GET, POST, PATCH, DELETE | `/api/v1/users/...` | accounts, invitations, roles and scope (admin) |
-| POST | `/api/v1/libraries/{id}/scans` | start a scan (admin) |
+| GET | `/api/v1/account` | the account of the device and the libraries it can share |
+| GET, POST, PATCH, DELETE | `/api/v1/profiles/...` | account profiles and their library scope; PIN from stage 4 |
+| GET | `/api/v1/libraries` | libraries of the profile in `X-Profile-Id` |
+| GET, POST, PATCH, DELETE | `/api/v1/admin/accounts/...` | accounts, roles and scope (admin); invitations from stage 4 |
+| GET, POST, PATCH, DELETE | `/api/v1/admin/libraries/...` | libraries and their folders (admin) |
+| POST | `/api/v1/admin/libraries/{id}/scans` | start a scan (admin) |
 | GET | `/api/v1/series?q=&cursor=` | list and search series |
 | GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |

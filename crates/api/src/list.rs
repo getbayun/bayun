@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
+
+use crate::values::Id;
 
 /// A part of a list. Every list has this shape.
 #[derive(Debug, Serialize, ToSchema)]
@@ -23,6 +25,20 @@ impl<T> Page<T> {
         let next_cursor = items.last().filter(|_| has_next).map(cursor);
         Self { items, next_cursor }
     }
+}
+
+/// Which part of a list to send.
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct Part {
+    /// The largest number of items to send.
+    #[serde(default)]
+    #[param(inline, required = false)]
+    pub(crate) limit: Limit,
+    /// `next_cursor` from the previous part.
+    #[param(value_type = Option<String>)]
+    pub(crate) cursor: Option<Id>,
 }
 
 /// The largest number of items in one part of a list.

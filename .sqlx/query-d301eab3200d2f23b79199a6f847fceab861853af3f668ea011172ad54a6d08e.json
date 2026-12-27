@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_library (user_id, library_id)\n         SELECT ?, id FROM library WHERE id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d301eab3200d2f23b79199a6f847fceab861853af3f668ea011172ad54a6d08e"
+}

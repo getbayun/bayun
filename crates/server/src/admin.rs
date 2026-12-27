@@ -4,7 +4,7 @@
 
 use std::io::{self, IsTerminal, Write};
 
-use bayun_api::{PasswordError, hash_password};
+use bayun_api::{PasswordError, hash_password, is_login};
 use bayun_storage::Database;
 
 /// What to do with an account.
@@ -17,7 +17,7 @@ pub(crate) enum Action {
 /// Why a command failed.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum AdminError {
-    #[error("the login can't be empty or start or end with a space")]
+    #[error("the login has to have from 1 to 100 characters and no spaces around it")]
     Login,
     #[error("can't read the password")]
     Read(#[source] io::Error),
@@ -36,7 +36,7 @@ pub(crate) async fn run(
     action: Action,
     login: &str,
 ) -> Result<(), AdminError> {
-    if login.is_empty() || login.trim() != login {
+    if !is_login(login) {
         return Err(AdminError::Login);
     }
     let hash = hash_password(&read_password()?)?;

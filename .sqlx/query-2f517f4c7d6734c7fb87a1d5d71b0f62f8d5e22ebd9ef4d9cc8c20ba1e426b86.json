@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM profile_library WHERE profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "2f517f4c7d6734c7fb87a1d5d71b0f62f8d5e22ebd9ef4d9cc8c20ba1e426b86"
+}

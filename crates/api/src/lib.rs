@@ -2,10 +2,13 @@
 
 //! The REST API (ADR-0011) and the rules every answer follows (ADR-0071).
 
+mod accounts;
 mod attempts;
 mod health;
+mod libraries;
 mod list;
 mod problem;
+mod profiles;
 mod request;
 mod secrets;
 mod tokens;
@@ -15,7 +18,7 @@ use std::{net::IpAddr, sync::Arc};
 
 use axum::Router;
 use bayun_storage::Database;
-use tokio::sync::Semaphore;
+use tokio::{sync::Semaphore, task::spawn_blocking};
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -25,6 +28,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{attempts::Attempts, problem::Problem};
 
 pub use secrets::{PasswordError, hash_password};
+pub use values::is_login;
 
 /// Hashing a password takes 19 MiB of memory on purpose, and a home server can be small.
 const HASHED_AT_ONCE: usize = 2;
@@ -37,6 +41,24 @@ struct App {
     hashing: Arc<Semaphore>,
 }
 
+impl App {
+    /// Runs work with a password away from the threads that answer requests.
+    async fn hash<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, Problem> {
+        // Kept by the thread that hashes, because it goes on when the client disconnects.
+        let turn = Arc::clone(&self.hashing).acquire_owned().await;
+        let turn = turn.map_err(|error| Problem::internal(&error))?;
+        spawn_blocking(move || {
+            let _turn = turn;
+            work()
+        })
+        .await
+        .map_err(|error| Problem::internal(&error))
+    }
+}
+
 #[derive(OpenApi)]
 #[openapi(
     info(
@@ -47,6 +69,9 @@ struct App {
     tags(
         (name = "server", description = "The server itself"),
         (name = "devices", description = "Signing in and connecting devices"),
+        (name = "account", description = "The account and its profiles"),
+        (name = "library", description = "What a profile can read"),
+        (name = "administration", description = "Libraries and accounts, only for administrators"),
     ),
     security(("token" = [])),
     modifiers(&Token),
@@ -74,6 +99,17 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(tokens::pair))
         .routes(routes!(tokens::disconnect))
         .routes(routes!(tokens::create_pairing_code))
+        .routes(routes!(accounts::own_account))
+        .routes(routes!(profiles::profiles, profiles::add_profile))
+        .routes(routes!(profiles::change_profile, profiles::delete_profile))
+        .routes(routes!(libraries::libraries))
+        .routes(routes!(libraries::all_libraries, libraries::add_library))
+        .routes(routes!(
+            libraries::change_library,
+            libraries::remove_library
+        ))
+        .routes(routes!(accounts::accounts, accounts::add_account))
+        .routes(routes!(accounts::change_account, accounts::delete_account))
 }
 
 /// All addresses of the server. It has to be served with the address of the client as

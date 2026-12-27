@@ -90,11 +90,12 @@ impl Problem {
 
     pub(crate) fn forbidden() -> Self {
         let kind = "https://getbayun.com/problems/forbidden";
-        Self::new(
-            StatusCode::FORBIDDEN,
-            kind,
-            "This device isn't allowed to do it",
-        )
+        let title = "This account or device isn't allowed to do it";
+        Self::new(StatusCode::FORBIDDEN, kind, title)
+    }
+
+    fn conflict(kind: &'static str, title: &'static str) -> Self {
+        Self::new(StatusCode::CONFLICT, kind, title)
     }
 
     pub(crate) fn too_many_attempts(wait: Duration) -> Self {
@@ -118,7 +119,33 @@ impl Problem {
 
 impl From<bayun_storage::Error> for Problem {
     fn from(error: bayun_storage::Error) -> Self {
-        Self::internal(&error)
+        use bayun_storage::Error;
+        match error {
+            // The same for a library that doesn't exist and one the account can't use
+            // (ADR-0033).
+            Error::NoLibrary => Self::invalid_request("library_ids: there is no such library"),
+            Error::LoginTaken => Self::conflict(
+                "https://getbayun.com/problems/login-taken",
+                "Another account has this login",
+            ),
+            Error::ProfileNameTaken => Self::conflict(
+                "https://getbayun.com/problems/profile-name-taken",
+                "Another profile of the account has this name",
+            ),
+            Error::FolderTaken => Self::conflict(
+                "https://getbayun.com/problems/folder-taken",
+                "Another library has this folder, one inside it or one around it",
+            ),
+            Error::LastAdmin => Self::conflict(
+                "https://getbayun.com/problems/last-administrator",
+                "The last administrator has to stay",
+            ),
+            Error::LastProfile => Self::conflict(
+                "https://getbayun.com/problems/last-profile",
+                "The last profile of an account has to stay",
+            ),
+            error => Self::internal(&error),
+        }
     }
 }
 

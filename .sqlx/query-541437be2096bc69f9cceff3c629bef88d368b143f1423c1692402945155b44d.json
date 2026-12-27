@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT root_path FROM library WHERE id IS NOT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "root_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "541437be2096bc69f9cceff3c629bef88d368b143f1423c1692402945155b44d"
+}

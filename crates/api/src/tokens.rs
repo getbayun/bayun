@@ -10,16 +10,15 @@ use axum::{
 };
 use bayun_storage::{ProfileId, TokenId, UnixMillis};
 use serde::{Deserialize, Serialize};
-use tokio::task::spawn_blocking;
-use utoipa::{IntoParams, ToSchema};
+use utoipa::ToSchema;
 
 use crate::{
     App,
-    list::{Limit, Page},
+    list::{Page, Part},
     problem::Problem,
     request::{self, Account, Client, PathId, Query, WholeAccount},
     secrets::{hash_code, hash_secret, is_password, new_code, new_token},
-    values::{DeviceName, Id, Moment},
+    values::{Id, Moment, Name},
 };
 
 /// How long a pairing code works (ADR-0012).
@@ -35,7 +34,7 @@ pub(crate) struct SignIn {
     #[schema(format = Password)]
     password: String,
     /// The name of this device on the list of devices.
-    device_name: DeviceName,
+    device_name: Name,
 }
 
 /// A one-time code that connects a device.
@@ -88,7 +87,7 @@ impl From<bayun_storage::Device> for Device {
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewPairingCode {
     /// The name of the new device on the list of devices.
-    device_name: DeviceName,
+    device_name: Name,
     /// The only profile the new device can use. Without it, the device can use all
     /// profiles of the account.
     profile_id: Option<Id>,
@@ -102,20 +101,6 @@ pub(crate) struct PairingCode {
     code: String,
     /// When the code stops working.
     expires_at: Moment,
-}
-
-/// Which part of the list of devices to send.
-#[derive(Deserialize, IntoParams)]
-#[serde(deny_unknown_fields)]
-#[into_params(parameter_in = Query)]
-pub(crate) struct DevicesQuery {
-    /// The largest number of devices to send.
-    #[serde(default)]
-    #[param(inline, required = false)]
-    limit: Limit,
-    /// `next_cursor` from the previous part.
-    #[param(value_type = Option<String>)]
-    cursor: Option<Id>,
 }
 
 /// Sign in
@@ -148,16 +133,10 @@ pub(crate) async fn sign_in(
     wait.map_err(Problem::too_many_attempts)?;
 
     let (user, hash) = app.database.password_hash(&body.login).await?.unzip();
-    // Kept by the thread that hashes, because it goes on when the client disconnects.
-    let turn = Arc::clone(&app.hashing).acquire_owned().await;
-    let turn = turn.map_err(|error| Problem::internal(&error))?;
-    let is_right = spawn_blocking(move || {
-        let _turn = turn;
-        is_password(&body.password, hash.as_deref())
-    })
-    .await
-    .map_err(|error| Problem::internal(&error))?
-    .map_err(|error| Problem::internal(&error))?;
+    let is_right = app
+        .hash(move || is_password(&body.password, hash.as_deref()))
+        .await?
+        .map_err(|error| Problem::internal(&error))?;
     let user = user
         .filter(|_| is_right)
         .ok_or_else(Problem::wrong_password)?;
@@ -230,7 +209,7 @@ pub(crate) async fn pair(
     get,
     path = "/api/v1/tokens",
     tag = "devices",
-    params(DevicesQuery),
+    params(Part),
     responses(
         (status = 200, description = "Connected devices", body = Page<Device>),
         (status = 400, description = "A parameter is unknown or wrong", body = Problem,
@@ -244,7 +223,7 @@ pub(crate) async fn pair(
 pub(crate) async fn devices(
     State(app): State<Arc<App>>,
     WholeAccount(account): WholeAccount,
-    Query(query): Query<DevicesQuery>,
+    Query(query): Query<Part>,
 ) -> Result<Json<Page<Device>>, Problem> {
     let after = query.cursor.map(|Id(id)| TokenId(id));
     let devices = app
@@ -259,8 +238,8 @@ pub(crate) async fn devices(
 
 /// Disconnect a device
 ///
-/// Its token stops working at once, and so do unused pairing codes of the account. A device that can use only one profile can
-/// disconnect only itself.
+/// Its token stops working at once, and so do unused pairing codes of the
+/// account. A device that can use only one profile can disconnect only itself.
 #[utoipa::path(
     delete,
     path = "/api/v1/tokens/{id}",

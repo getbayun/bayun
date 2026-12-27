@@ -6,7 +6,9 @@ mod accounts;
 mod catalogue;
 mod devices;
 mod ids;
+mod libraries;
 mod placement;
+mod profiles;
 mod reading;
 mod scan;
 
@@ -18,15 +20,18 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 
-pub use catalogue::{Edition, EditionData, File, LinePlace, NewLibrary, Rendition, Work, WorkData};
+pub use accounts::{Account, AccountChange};
+pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use devices::{Device, SignedIn};
 pub use ids::{
     EditionId, FileId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId, TokenId,
     UnixMillis, UserId, WorkId,
 };
+pub use libraries::{Library, LibraryChange, NewLibrary};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
+pub use profiles::{Profile, ProfileChange};
 pub use reading::{Progress, ReadingRun, ReadingSession};
-pub use scan::{FileContents, KnownFile, Library, MissingFile, Publication};
+pub use scan::{FileContents, KnownFile, MissingFile, Publication};
 
 /// How many reads can run at the same time.
 const READERS: u32 = 4;
@@ -85,6 +90,21 @@ pub enum Error {
     /// Another account has this login.
     #[error("this login is taken")]
     LoginTaken,
+    /// Another profile of the account has this name.
+    #[error("this name is taken")]
+    ProfileNameTaken,
+    /// Another library has this folder, one inside it or one around it.
+    #[error("another library has this folder, one inside it or one around it")]
+    FolderTaken,
+    /// The library doesn't exist, or the account can't use it.
+    #[error("there is no such library")]
+    NoLibrary,
+    /// Nobody could manage the server without this administrator.
+    #[error("the last administrator has to stay")]
+    LastAdmin,
+    /// An account always has a profile.
+    #[error("the last profile has to stay")]
+    LastProfile,
     /// The schema couldn't be updated.
     #[error("migration failed")]
     Migration(#[from] sqlx::migrate::MigrateError),
@@ -103,6 +123,14 @@ pub enum Error {
     /// A position, list of pages or metadata couldn't be written or read as JSON.
     #[error("invalid JSON")]
     Json(#[from] serde_json::Error),
+}
+
+/// Replaces the cause when a value that has to be unique is taken.
+fn when_taken(error: sqlx::Error, taken: Error) -> Error {
+    match error.as_database_error() {
+        Some(cause) if cause.is_unique_violation() => taken,
+        _ => error.into(),
+    }
 }
 
 #[cfg(test)]
