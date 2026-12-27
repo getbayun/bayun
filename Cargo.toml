@@ -11,6 +11,8 @@ repository = "https://github.com/getbayun/bayun"
 publish = false
 
 [workspace.dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+bayun-api = { path = "crates/api" }
 bayun-domain = { path = "crates/domain" }
 bayun-formats = { path = "crates/formats" }
 bayun-storage = { path = "crates/storage" }
@@ -24,7 +26,12 @@ sqlx = { version = "0.9.1", default-features = false, features = ["macros", "mig
 tempfile = "3.27"
 thiserror = "2.0"
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 unicode-normalization = "0.1.26"
+utoipa = "6.0"
+utoipa-axum = "0.3"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]

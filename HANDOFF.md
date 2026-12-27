@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. Nothing starts the scanner yet, because the server comes in stage 2.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts and answers `/health`, but nothing starts the scanner yet.
 
 ## 1. Goal
 
@@ -42,7 +42,7 @@ bayun/
     formats/    # CBZ, ComicInfo; later EPUB, PDF, audio
     api/        # Axum, auth, OpenAPI
     server/     # executable, configuration
-                # a crate is created with its first code; so far: domain, formats, scanner, storage
+                # a crate is created with its first code; so far: all of these
   apps/client/  # Flutter: mobile and web
   packages/design/      # M3 Expressive and bookshelf widgets
   packages/api_client/  # Dart client generated from OpenAPI
@@ -122,6 +122,8 @@ bayun/
 | 0068 | Brackets, volumes and ranges in names | Accepted |
 | 0069 | A CBZ is recognised by its list of contents | Accepted |
 | 0070 | A table of pages and permanent IDs | Accepted |
+| 0071 | Rules of the API | Accepted |
+| 0072 | Running the server | Accepted |
 
 ## 5. MVP scope
 

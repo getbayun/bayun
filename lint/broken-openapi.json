@@ -1,0 +1,41 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Breaks every rule of ours once, so that CI knows they work", "version": "1" },
+  "paths": {
+    "/things": {
+      "get": {
+        "operationId": "things",
+        "parameters": [
+          { "name": "sortBy", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "A bare list",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Thing" } }
+              }
+            }
+          },
+          "404": {
+            "description": "An error of another type",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Thing": {
+        "type": "object",
+        "properties": {
+          "sortTitle": { "type": "string" },
+          "library_id": { "type": "integer" },
+          "series_id": { "type": ["integer", "null"] },
+          "added_at": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

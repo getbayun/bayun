@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The data model is in place, but there is no server to run yet. The library scanner comes next.
+> **Status: early development.** The server starts, but it has no accounts, libraries or comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 
@@ -18,6 +18,24 @@ Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, 
 - Accounts with several reader profiles, each with its own progress.
 
 Comics in CBZ come first. PDF, EPUB and audiobooks follow in later stages.
+
+## Running the server
+
+There are no releases yet, only the source code. With [rustup](https://rustup.rs) installed and an existing folder for the database:
+
+```sh
+BAYUN_DATA_DIR=./data cargo run --release    # PowerShell: $env:BAYUN_DATA_DIR = "./data"; cargo run --release
+```
+
+The server then answers at <http://127.0.0.1:7296/health>. Ctrl+C stops it.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |
+| `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
+| `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
+
+The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you open it to the internet.
 
 ## Principles
 

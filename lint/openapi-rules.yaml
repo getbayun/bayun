@@ -1,0 +1,68 @@
+# The rules of ADR-0071 that a description of the API can break. vacuum checks them.
+extends: [[vacuum:oas, recommended]]
+rules:
+  # The address of a server isn't known, because everyone runs their own.
+  oas3-api-servers: off
+  # The project has no contact person for the API.
+  info-contact: off
+  # Our fields are in snake_case.
+  camel-case-properties: off
+  # Only fields whose value isn't obvious get an example.
+  oas3-missing-example: off
+
+  bayun-snake-case-fields:
+    message: Names of fields are in snake_case
+    severity: error
+    given: $.components.schemas..properties
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+  bayun-snake-case-parameters:
+    message: Names of parameters are in snake_case
+    severity: error
+    given: $.paths..parameters[?(@.in == 'query' || @.in == 'path')]
+    then:
+      field: name
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+  bayun-text-ids:
+    message: An ID is text
+    severity: error
+    # The second path is for an ID that can be null, where the type is a list.
+    given:
+      - $.components.schemas..properties[?(@property == 'id' || @property.match(/_id$/))].type
+      - $.components.schemas..properties[?(@property == 'id' || @property.match(/_id$/))].type[*]
+    then:
+      function: pattern
+      functionOptions:
+        notMatch: "integer|number"
+  bayun-moments:
+    message: A field that ends with _at is a date-time
+    severity: error
+    given: $.components.schemas..properties[?(@property.match(/_at$/))]
+    then:
+      - field: format
+        function: truthy
+      - field: format
+        function: pattern
+        functionOptions:
+          match: "^date-time$"
+  bayun-lists-in-an-object:
+    message: A list has items and next_cursor
+    severity: error
+    given: $.paths[*][*].responses[*].content[*].schema
+    then:
+      field: type
+      function: pattern
+      functionOptions:
+        notMatch: "^array$"
+  bayun-problems:
+    message: An error is application/problem+json
+    severity: error
+    given: $.paths[*][*].responses[?(@property.match(/^[45]/))].content
+    then:
+      field: application/problem+json
+      function: truthy
