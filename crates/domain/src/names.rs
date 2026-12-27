@@ -73,21 +73,22 @@ pub struct ComicInFolder {
 #[must_use]
 pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
     let folder_words = lowercase_words(&split_brackets(folder).0);
+    let title_words = title_with_number(files, &folder_words);
     let names: Vec<Name> = files
         .iter()
-        .map(|file| Name::parse(&file.name, &folder_words))
+        .map(|file| Name::parse(&file.name, &folder_words, &title_words))
         .collect();
     let replaced_by = newer_revisions(files, &names);
 
-    let mut numbers: Vec<_> = files
-        .iter()
-        .zip(&names)
-        .map(|(file, name)| number_with_unit(file, name))
-        .collect();
     let present: Vec<usize> = (0..files.len())
         .filter(|&index| !files[index].is_missing)
         .collect();
     let has_chapters = present.iter().any(|&index| names[index].is_chapter);
+    let mut numbers: Vec<_> = files
+        .iter()
+        .zip(&names)
+        .map(|(file, name)| number_with_unit(file, name, has_chapters))
+        .collect();
     if has_chapters
         || (present.iter().all(|&index| numbers[index].is_none())
             && are_distinct_volumes(&names, &present, &replaced_by))
@@ -188,15 +189,16 @@ enum Meaning {
 }
 
 impl Name {
-    fn parse(name: &str, folder_words: &[String]) -> Self {
+    /// The words of the folder and of the title are left out from the beginning.
+    fn parse(name: &str, folder_words: &[String], title_words: &[String]) -> Self {
         let (plain, tags) = split_brackets(name);
         let words: Vec<&str> = words(&plain).collect();
         let lowercase = lowercase_words(&plain);
-        let in_title = if lowercase.starts_with(folder_words) {
-            folder_words.len()
-        } else {
-            0
-        };
+        let in_title = [folder_words, title_words]
+            .into_iter()
+            .filter(|title| lowercase.starts_with(title))
+            .map(<[String]>::len)
+            .fold(0, usize::max);
         let mut found = find_numbers(&words, &lowercase);
         found.retain(|found| found.first_word >= in_title);
 
@@ -311,6 +313,66 @@ fn parse_revision(word: &str, allow_volume: bool) -> Option<Revision> {
     let only_digits = digits.bytes().all(|byte| byte.is_ascii_digit());
     let number = digits.parse().ok().filter(|_| only_digits)?;
     Some(Revision { marker, number })
+}
+
+/// The beginning of the names up to a number that belongs to the title, as in
+/// "Level 99 Cook v01". Such a number has an ordinary word and then a marked number
+/// or a volume after it. It isn't in the title when the files count with it, or
+/// when a name without the volume shows that `v2` is only a revision.
+fn title_with_number(files: &[ComicFile], folder_words: &[String]) -> Vec<String> {
+    let names: Vec<(Vec<String>, Vec<Found>)> = files
+        .iter()
+        .filter(|file| !file.is_missing)
+        .map(|file| {
+            let plain = split_brackets(&file.name).0;
+            let lowercase = lowercase_words(&plain);
+            let original: Vec<&str> = words(&plain).collect();
+            let found = find_numbers(&original, &lowercase);
+            (lowercase, found)
+        })
+        .collect();
+    let mut checked = HashSet::new();
+    let mut longest: &[String] = &[];
+    for (words, found) in &names {
+        let Some(marker) = found.iter().find(|found| {
+            matches!(
+                found.meaning,
+                Meaning::Marked(_) | Meaning::Chapter(_) | Meaning::Volume(_)
+            )
+        }) else {
+            continue;
+        };
+        let is_ordinary = |word: &String| word != "of" && word.contains(char::is_alphabetic);
+        let number = found.iter().rev().find(|number| {
+            matches!(number.meaning, Meaning::Plain(_))
+                && number.last_word < marker.first_word
+                && words[number.last_word + 1..marker.first_word]
+                    .iter()
+                    .any(is_ordinary)
+        });
+        let Some(number) = number else {
+            continue;
+        };
+        let title = &words[..=number.last_word];
+        let before = &words[..number.first_word];
+        // Most files share one title, so it is compared with all names only once.
+        if title.len() <= longest.len()
+            || words.starts_with(folder_words) && title.len() <= folder_words.len()
+            || !checked.insert(&words[..marker.first_word])
+        {
+            continue;
+        }
+        let counts_or_revises = names.iter().any(|(other, found)| {
+            let has_other_number = other.starts_with(before)
+                && !other.starts_with(title)
+                && found.iter().any(|found| found.first_word == before.len());
+            has_other_number || other[..] == words[..marker.first_word]
+        });
+        if !counts_or_revises {
+            longest = title;
+        }
+    }
+    longest.to_vec()
 }
 
 fn find_numbers(original: &[&str], words: &[String]) -> Vec<Found> {
@@ -436,6 +498,7 @@ fn parse_number(text: &str) -> Option<SequenceNumber> {
 fn number_with_unit(
     file: &ComicFile,
     name: &Name,
+    has_chapters: bool,
 ) -> Option<(SequenceNumber, Option<CoverageUnit>)> {
     let chapter = name.number.clone().filter(|_| name.is_chapter);
     if let Some(number) = metadata_number(file) {
@@ -449,8 +512,11 @@ fn number_with_unit(
         };
         return Some((number, unit));
     }
+    // Next to marked chapters, a number alone is most likely a chapter too.
+    let likely_chapter = name.number.clone().filter(|_| has_chapters);
     chapter
         .map(|chapter| (chapter, Some(CoverageUnit::Chapter)))
+        .or_else(|| likely_chapter.map(|number| (number, None)))
         .or_else(|| metadata_volume(file).map(|volume| (volume, Some(CoverageUnit::Volume))))
         .or_else(|| name.number.clone().map(|number| (number, None)))
 }
@@ -933,6 +999,45 @@ mod tests {
     }
 
     #[test]
+    fn a_number_can_belong_to_the_title() {
+        let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
+        // "Special" and "213" don't have a marker, but they share the title.
+        let names = [
+            "Senvar LVL 99 Cook v01 (2022)",
+            "Senvar LVL 99 Cook v02 (2022)",
+            "Senvar LVL 99 Cook c012 (2022)",
+            "Senvar LVL 99 Cook 213 (2022)",
+            "Senvar LVL 99 Cook Special (2022)",
+        ];
+        let expected = [
+            ("1".into(), volume),
+            ("2".into(), volume),
+            ("12".into(), chapter),
+            ("213".into(), None),
+            (String::new(), None),
+        ];
+        assert_eq!(units(&files(&names)), expected);
+        assert_eq!(replaced_by(&names), [None; 5]);
+        assert_eq!(units(&files(&names[..2])), expected[..2]);
+
+        // Here it is the number of the comic, and `v2` is a revision.
+        for names in [
+            &[
+                "Senvar 003 The End v1",
+                "Senvar 003 The End v2",
+                "Senvar 004",
+            ][..],
+            &["Senvar 003 The End", "Senvar 003 The End v2"],
+            &["Senvar 003 v1", "Senvar 003 v2"],
+            &["Senvar 003 - v1", "Senvar 003 - v2"],
+            &["Senvar 3 of 6 v1", "Senvar 3 of 6 v2"],
+        ] {
+            assert_eq!(replaced_by(names)[0], Some(1), "{names:?}");
+            assert_eq!(numbers("Senvar", names)[0].as_deref(), Some("3"));
+        }
+    }
+
+    #[test]
     fn the_name_says_what_the_metadata_counts() {
         let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
         for (name, number, stated_volume, expected) in [
@@ -952,6 +1057,10 @@ mod tests {
             let (text, unit) = expected;
             assert_eq!(units(&[file]), [(text.into(), unit)], "{name}");
         }
+        // Next to marked chapters, `Volume` says only where a chapter belongs.
+        let mut mixed = files(&["Senvar c212", "Senvar 213"]);
+        mixed[1].volume = Some(12);
+        assert_eq!(units(&mixed)[1], ("213".into(), None));
     }
 
     #[test]

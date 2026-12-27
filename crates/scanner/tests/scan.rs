@@ -720,44 +720,50 @@ async fn different_comics_with_one_number_stay_separate() -> TestResult {
 
 #[tokio::test]
 async fn volumes_and_newer_chapters_share_a_folder() -> TestResult {
-    let library = TestLibrary::new().await?;
-    let title = "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me";
-    let mut names = Vec::new();
-    for volume in 1..=12 {
-        names.push(format!("{title} v{volume:02} (2025) (Digital).cbz"));
-    }
-    for chapter in 212..=221 {
-        names.push(format!("{title} c{chapter} (2026) (Digital).cbz"));
-    }
-    // The same number as volume 12, but a chapter.
-    names.push(format!("{title} c012 (2023) (Digital).cbz"));
-    for name in &names {
-        library.write(
-            &format!("Marooned in a Lighthouse Kitchen/{name}"),
-            &comic(&[name], "")?,
-        )?;
-    }
+    // The title has a number of its own, and several volumes have the same year.
+    let title = "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me, But Thanks \
+                 to an Endless Pantry I Got LVL 9999 Soup and Am Out For Dessert";
+    let volume_years = [
+        2022, 2023, 2023, 2023, 2024, 2024, 2024, 2025, 2025, 2025, 2026, 2026,
+    ];
+    let volumes: Vec<_> = (1..)
+        .zip(volume_years)
+        .map(|(volume, year)| format!("{title} v{volume:02} ({year}) (Digital)"))
+        .collect();
+    let chapters: Vec<_> = (212..=221)
+        .map(|chapter| format!("{title} c{chapter} (2026) (Digital)"))
+        .collect();
+    for chapters in [&chapters[..], &[]] {
+        let library = TestLibrary::new().await?;
+        for name in volumes.iter().chain(chapters) {
+            let path = format!("Marooned in a Lighthouse Kitchen/{name}.cbz");
+            library.write(&path, &comic(&[name], "")?)?;
+        }
 
-    let report = library.scan().await?;
+        let report = library.scan().await?;
 
-    assert_eq!((report.added, report.problems.len()), (23, 0));
-    let folders = library.database.series_folders(library.id).await?;
-    assert_eq!((folders.len(), &*folders[0].title), (1, title));
-    let files = library.database.catalogued_files(library.id).await?;
-    let count = |unit| {
-        let places = files.iter().filter_map(|file| file.place.series.as_ref());
-        places.filter(|place| place.unit == Some(unit)).count()
-    };
-    assert_eq!(count(CoverageUnit::Volume), 12);
-    assert_eq!(count(CoverageUnit::Chapter), 11);
-    let dates = |year: &str| {
-        let published = files.iter().filter_map(|file| {
-            let publication = &file.place.publication;
-            publication.published.as_deref()
-        });
-        published.filter(|published| *published == year).count()
-    };
-    assert_eq!((dates("2025"), dates("2026")), (12, 10));
+        let all = volumes.len() + chapters.len();
+        assert_eq!((report.added, report.problems.len()), (all, 0));
+        let folders = library.database.series_folders(library.id).await?;
+        assert_eq!((folders.len(), &*folders[0].title), (1, title));
+        let files = library.database.catalogued_files(library.id).await?;
+        assert!(files.iter().all(|file| file.replaced_by.is_none()));
+        let numbers = |unit| -> Vec<_> {
+            let places = files.iter().filter_map(|file| file.place.series.as_ref());
+            places
+                .filter(|place| place.unit == Some(unit))
+                .filter_map(|place| place.number.as_ref()?.text.parse::<i32>().ok())
+                .collect()
+        };
+        assert_eq!(numbers(CoverageUnit::Volume), Vec::from_iter(1..=12));
+        let expected = Vec::from_iter((212..=221).take(chapters.len()));
+        assert_eq!(numbers(CoverageUnit::Chapter), expected);
+        let first = files
+            .iter()
+            .find(|file| file.relative_path.contains(" v01 "));
+        let published = first.and_then(|file| file.place.publication.published.as_deref());
+        assert_eq!(published, Some("2022"));
+    }
     Ok(())
 }
 
