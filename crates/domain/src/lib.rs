@@ -9,6 +9,7 @@ mod manifest;
 mod metadata;
 mod names;
 mod position;
+mod quiet_hours;
 
 pub use coverage::{Coverage, CoverageUnit, InvalidCoverage};
 pub use fraction::{Fraction, FractionOutOfRange};
@@ -17,3 +18,4 @@ pub use manifest::{CbzManifest, ManifestPage};
 pub use metadata::FileMetadata;
 pub use names::{ComicFile, ComicInFolder, FolderSeries, SequenceNumber, read_folder, sort_key};
 pub use position::{Position, TextContext};
+pub use quiet_hours::QuietHours;

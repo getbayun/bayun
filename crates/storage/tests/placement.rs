@@ -11,6 +11,7 @@ use bayun_storage::{
 
 fn contents() -> FileContents {
     FileContents {
+        problem: None,
         size: 1,
         mtime_ns: 1,
         fingerprint: None,

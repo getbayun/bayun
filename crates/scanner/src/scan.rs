@@ -2,15 +2,17 @@
 
 use std::{
     collections::HashSet,
+    error::Error,
     fs, io,
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
 use bayun_domain::Kind;
 use bayun_formats::{CbzError, ComicInfoError};
 use bayun_storage::{
-    Database, FileContents, FileId, KnownFile, LibraryId, MissingFile, UnixMillis,
+    Database, FileContents, FileId, FileProblem, KnownFile, LibraryId, MissingFile, UnixMillis,
 };
 use tokio::{
     sync::Mutex,
@@ -20,6 +22,7 @@ use tokio::{
 
 use crate::{
     compare::{Difference, compare},
+    live::Run,
     open::{OpenedComic, open},
     place::place_comics,
     walk::{FoundFile, Stamp, Walk, file_name, is_inside, walk},
@@ -33,7 +36,7 @@ const SETTLE_TIME: Duration = Duration::from_secs(2);
 pub struct Scanner {
     pub(crate) database: Database,
     pub(crate) settle_time: Duration,
-    one_at_a_time: Mutex<()>,
+    pub(crate) one_at_a_time: Mutex<()>,
 }
 
 /// What a scan did.
@@ -51,10 +54,22 @@ pub struct ScanReport {
     pub returned: usize,
     /// Files that are gone from their place. Some of them may be counted as moved too.
     pub gone: usize,
+    /// Files that are gone and weren't recognised in another place.
+    pub missing: usize,
     /// CBR files, which Bayun doesn't open. They have to be converted to CBZ first.
     pub skipped_cbr: usize,
     /// Paths inside the library that need attention. They don't stop the scan.
     pub problems: Vec<(String, Problem)>,
+    /// Whether the previous scan of the folder didn't know some of the problems.
+    pub has_new_problems: bool,
+}
+
+impl ScanReport {
+    /// Whether the scan is worth keeping in the history (ADR-0073).
+    pub(crate) fn found_something(&self) -> bool {
+        self.has_new_problems
+            || self.added + self.changed + self.moved + self.returned + self.gone > 0
+    }
 }
 
 /// What needs attention in a file or folder.
@@ -84,7 +99,7 @@ pub enum Problem {
         by: String,
     },
     /// The name has a number without `c`, but other files in the folder are marked
-    /// as chapters. The comic is shown among them. Every scan reports it.
+    /// as chapters. The comic is shown among them.
     #[error("the number has no chapter marker, unlike in other files of the folder")]
     NoChapterMarker,
     /// Another comic in the series has the same number. Both are shown.
@@ -93,6 +108,48 @@ pub enum Problem {
         /// The path of the other file.
         other: String,
     },
+}
+
+impl Problem {
+    /// The name in the database and the API.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Unreadable(_) => "unreadable",
+            Self::NameNotUnicode => "name_not_unicode",
+            Self::StillChanging => "still_changing",
+            Self::Comic(CbzError::Encrypted) => "password",
+            Self::Comic(_) => "damaged",
+            Self::Metadata(_) => "metadata",
+            Self::Replaced { .. } => "replaced",
+            Self::NoChapterMarker => "no_chapter_marker",
+            Self::SameNumber { .. } => "same_number",
+        }
+    }
+
+    /// The path of the other file or the cause.
+    fn detail(&self) -> Option<String> {
+        match self {
+            Self::Replaced { by: other } | Self::SameNumber { other } => Some(other.clone()),
+            problem => problem.source().map(with_causes),
+        }
+    }
+
+    /// Whether only opening the file shows it. Such a problem is saved with the file,
+    /// because an unchanged file isn't opened again.
+    const fn is_in_contents(&self) -> bool {
+        matches!(self, Self::Comic(_) | Self::Metadata(_))
+    }
+}
+
+/// An error with everything that caused it.
+pub(crate) fn with_causes(error: &(dyn Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text = format!("{text}: {cause}");
+        source = cause.source();
+    }
+    text
 }
 
 /// Why a scan stopped.
@@ -115,6 +172,22 @@ pub enum ScanError {
     /// A task that reads files crashed.
     #[error("reading files failed")]
     Task(#[from] JoinError),
+    /// The server is stopping or the library was removed.
+    #[error("the scan was stopped")]
+    Stopped,
+}
+
+impl ScanError {
+    /// The name in the history and the API.
+    pub(crate) const fn name(&self) -> &'static str {
+        match self {
+            Self::NoLibrary => "no_library",
+            Self::RootUnavailable(_) => "folder_unavailable",
+            Self::UnexpectedlyEmpty => "folder_empty",
+            Self::Database(_) | Self::Task(_) => "internal",
+            Self::Stopped => "stopped",
+        }
+    }
 }
 
 type Result<T> = std::result::Result<T, ScanError>;
@@ -169,16 +242,27 @@ impl Scanner {
         folder: &str,
         now: UnixMillis,
     ) -> Result<ScanReport> {
-        let _guard = self.one_at_a_time.lock().await;
+        let _turn = self.one_at_a_time.lock().await;
+        self.scan(library, folder, now, &Arc::default()).await
+    }
+
+    /// Scans a folder. The caller holds `one_at_a_time`.
+    pub(crate) async fn scan(
+        &self,
+        library: LibraryId,
+        folder: &str,
+        now: UnixMillis,
+        run: &Arc<Run>,
+    ) -> Result<ScanReport> {
         let target = self.target(library).await?;
         let known = self.database.known_files(library).await?;
 
         let mut folder = folder;
-        let mut found = walk_library(&target.root, folder).await?;
+        let mut found = walk_library(&target.root, folder, run).await?;
         if found.files.is_empty() && !folder.is_empty() {
             // The folder is gone or a disk isn't mounted. The whole library tells which.
             folder = "";
-            found = walk_library(&target.root, folder).await?;
+            found = walk_library(&target.root, folder, run).await?;
         }
         if found.files.is_empty() && known.iter().any(|file| !file.is_missing) {
             return Err(ScanError::UnexpectedlyEmpty);
@@ -187,6 +271,8 @@ impl Scanner {
         let (inside, outside): (Vec<_>, Vec<_>) = known
             .into_iter()
             .partition(|file| is_inside(&file.relative_path, folder));
+        let total = found.files.len();
+        run.found(total);
         let unreadable: Vec<_> = found.problems.iter().map(|(path, _)| &**path).collect();
         let mut difference = compare(&inside, found.files, &unreadable);
         let mut report = ScanReport {
@@ -198,8 +284,23 @@ impl Scanner {
             .await?;
         let moved_out = moved_out(&target.root, outside, &difference.added).await?;
         difference.gone.extend(moved_out);
-        self.save(&target, difference, now, &mut report).await?;
+        run.checked(total - difference.added.len() - difference.changed.len());
+        self.save(&target, difference, now, &mut report, run)
+            .await?;
         place_comics(&self.database, target.id, folder, now, &mut report.problems).await?;
+        let problems = report.problems.iter();
+        let problems: Vec<_> = problems
+            .filter(|(_, problem)| !problem.is_in_contents())
+            .map(|(path, problem)| FileProblem {
+                relative_path: path.clone(),
+                problem: problem.name().into(),
+                detail: problem.detail(),
+            })
+            .collect();
+        report.has_new_problems = self
+            .database
+            .save_scan_problems(target.id, folder, &problems)
+            .await?;
         Ok(report)
     }
 
@@ -258,6 +359,7 @@ impl Scanner {
         difference: Difference,
         now: UnixMillis,
         report: &mut ScanReport,
+        run: &Run,
     ) -> Result<()> {
         // Missing files go first, so that a new path can be recognised as a move.
         self.database.mark_missing(&difference.gone, now).await?;
@@ -265,17 +367,27 @@ impl Scanner {
         report.unchanged = difference.unchanged;
         report.returned = difference.returned.len();
         report.gone = difference.gone.len();
+        let mut gone: HashSet<_> = difference.gone.into_iter().collect();
 
         for (id, file) in difference.changed {
+            run.go_on()?;
             self.save_changed(target, id, &file, report).await?;
+            run.checked(1);
         }
         if !difference.added.is_empty() {
             let mut missing = self.database.missing_files().await?;
             for file in difference.added {
-                self.save_added(target, &file, &mut missing, now, report)
+                run.go_on()?;
+                let origin = self
+                    .save_added(target, &file, &mut missing, now, report)
                     .await?;
+                if let Some(origin) = origin {
+                    gone.remove(&origin);
+                }
+                run.checked(1);
             }
         }
+        report.missing = gone.len();
         Ok(())
     }
 
@@ -286,16 +398,17 @@ impl Scanner {
         file: &FoundFile,
         report: &mut ScanReport,
     ) -> Result<()> {
-        let Some(comic) = open_comic(target, file, report).await? else {
+        let Some((comic, problem)) = open_comic(target, file, report).await? else {
             return Ok(());
         };
         self.database
-            .replace_contents(id, &contents(file, comic))
+            .replace_contents(id, &contents(file, comic, problem))
             .await?;
         report.changed += 1;
         Ok(())
     }
 
+    /// Saves a new file. When it was moved, returns the file it was.
     async fn save_added(
         &self,
         target: &Target,
@@ -303,10 +416,10 @@ impl Scanner {
         missing: &mut Vec<MissingFile>,
         now: UnixMillis,
         report: &mut ScanReport,
-    ) -> Result<()> {
+    ) -> Result<Option<FileId>> {
         let path = &file.relative_path;
-        let Some(comic) = open_comic(target, file, report).await? else {
-            return Ok(());
+        let Some((comic, problem)) = open_comic(target, file, report).await? else {
+            return Ok(None);
         };
         let origin = comic
             .fingerprint
@@ -317,15 +430,21 @@ impl Scanner {
                 .move_file(origin.id, target.id, path, file.stamp.mtime_ns, now)
                 .await?;
             report.moved += 1;
-            return Ok(());
+            return Ok(Some(origin.id));
         }
         // The final title comes with the place in the series.
         let title = file_name(path);
         self.database
-            .add_comic(target.id, path, target.kind, title, &contents(file, comic))
+            .add_comic(
+                target.id,
+                path,
+                target.kind,
+                title,
+                &contents(file, comic, problem),
+            )
             .await?;
         report.added += 1;
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -371,21 +490,27 @@ async fn moved_out(
     Ok(gone.await?)
 }
 
-async fn walk_library(root: &Path, folder: &str) -> Result<Walk> {
+async fn walk_library(root: &Path, folder: &str, run: &Arc<Run>) -> Result<Walk> {
     let (root, folder) = (root.to_owned(), folder.to_owned());
+    let run = Arc::clone(run);
     spawn_blocking(move || {
         fs::read_dir(&root).map_err(ScanError::RootUnavailable)?;
-        Ok(walk(&root, &folder))
+        let found = walk(&root, &folder, &run);
+        run.go_on()?;
+        Ok(found)
     })
     .await?
 }
+
+/// The name and detail of a problem in the contents of a file.
+type SavedProblem = (String, String);
 
 /// Opens a comic and reports its problems. Returns nothing when the disk failed.
 async fn open_comic(
     target: &Target,
     file: &FoundFile,
     report: &mut ScanReport,
-) -> Result<Option<OpenedComic>> {
+) -> Result<Option<(OpenedComic, Option<SavedProblem>)>> {
     let path = target.root.join(&file.relative_path);
     let (comic, problem) = match spawn_blocking(move || open(&path)).await? {
         Ok(mut comic) => {
@@ -394,13 +519,20 @@ async fn open_comic(
         }
         Err(error) => (None, Some(Problem::Unreadable(error))),
     };
+    let saved = problem.as_ref().map(|problem| {
+        (
+            problem.name().to_owned(),
+            problem.detail().unwrap_or_default(),
+        )
+    });
     let problem = problem.map(|problem| (file.relative_path.clone(), problem));
     report.problems.extend(problem);
-    Ok(comic)
+    Ok(comic.map(|comic| (comic, saved)))
 }
 
-fn contents(file: &FoundFile, comic: OpenedComic) -> FileContents {
+fn contents(file: &FoundFile, comic: OpenedComic, problem: Option<SavedProblem>) -> FileContents {
     FileContents {
+        problem,
         size: file.stamp.size,
         mtime_ns: file.stamp.mtime_ns,
         fingerprint: comic.fingerprint,

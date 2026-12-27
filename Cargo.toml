@@ -19,7 +19,12 @@ bayun-formats = { path = "crates/formats" }
 bayun-storage = { path = "crates/storage" }
 blake3 = "1.8"
 getrandom = { version = "0.4", features = ["std"] }
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+jiff = { version = "0.2", default-features = false, features = [
+  "std",
+  "tz-system",
+  "tzdb-bundle-always", # Windows and small Docker images have no time zones
+  "tzdb-zoneinfo",
+] }
 notify = "9.0"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 quick-xml = "0.43"

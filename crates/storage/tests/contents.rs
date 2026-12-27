@@ -35,6 +35,7 @@ fn manifest(names: &[&str], right_to_left: bool) -> CbzManifest {
 
 fn contents(state: FileState, manifest: Option<CbzManifest>) -> FileContents {
     FileContents {
+        problem: None,
         size: 1,
         mtime_ns: 1,
         fingerprint: None,

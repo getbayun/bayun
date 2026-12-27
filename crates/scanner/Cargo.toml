@@ -15,9 +15,11 @@ workspace = true
 bayun-domain.workspace = true
 bayun-formats.workspace = true
 bayun-storage.workspace = true
+jiff.workspace = true
 notify.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -25,6 +25,7 @@ ids! {
     ProfileId: "a profile",
     RunId: "a reading run",
     TokenId: "a device token",
+    JobId: "a finished job",
 }
 
 /// A moment as Unix time in milliseconds, UTC.

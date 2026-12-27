@@ -52,6 +52,8 @@ pub struct FileContents {
     pub manifest: Option<CbzManifest>,
     /// What the file says about itself, if that can be read.
     pub metadata: Option<FileMetadata>,
+    /// The short name of what is wrong with the contents and more about it, for people.
+    pub problem: Option<(String, String)>,
 }
 
 /// The part of the edition data that files state themselves. An empty field
@@ -153,6 +155,7 @@ impl Database {
         contents: &FileContents,
     ) -> Result<FileId> {
         let state = contents.state.as_str();
+        let (problem, detail) = contents.problem.clone().unzip();
         let metadata = json(contents.metadata.as_ref())?;
         let right_to_left = contents
             .manifest
@@ -162,8 +165,9 @@ impl Database {
         let rendition = insert_cbz_work(&mut transaction, kind.as_str(), title).await?;
         let file = sqlx::query_scalar!(
             r#"INSERT INTO file (rendition_id, library_id, relative_path, size, mtime_ns,
-                                 fingerprint, state, right_to_left, metadata_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!: FileId""#,
+                                 fingerprint, state, right_to_left, metadata_json,
+                                 problem, problem_detail)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!: FileId""#,
             rendition,
             library,
             relative_path,
@@ -173,6 +177,8 @@ impl Database {
             state,
             right_to_left,
             metadata,
+            problem,
+            detail,
         )
         .fetch_one(&mut *transaction)
         .await?;
@@ -192,6 +198,7 @@ impl Database {
     /// When the database fails. Nothing is saved then.
     pub async fn replace_contents(&self, file: FileId, contents: &FileContents) -> Result<()> {
         let state = contents.state.as_str();
+        let (problem, detail) = contents.problem.clone().unzip();
         let metadata = json(contents.metadata.as_ref())?;
         let right_to_left = contents.manifest.as_ref().map(|it| it.right_to_left);
         let mut transaction = self.writer.begin().await?;
@@ -199,6 +206,7 @@ impl Database {
             "UPDATE file SET size = ?, mtime_ns = ?, fingerprint = ?, state = ?,
                              right_to_left = COALESCE(?, right_to_left),
                              metadata_json = COALESCE(?, metadata_json),
+                             problem = ?, problem_detail = ?,
                              missing_since = NULL
              WHERE id = ?",
             contents.size,
@@ -207,6 +215,8 @@ impl Database {
             state,
             right_to_left,
             metadata,
+            problem,
+            detail,
             file,
         )
         .execute(&mut *transaction)

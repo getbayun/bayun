@@ -7,7 +7,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::Problem;
+use crate::{Problem, live::Run};
 
 /// Folders where systems keep deleted files.
 const BIN_FOLDERS: [&str; 2] = ["#recycle", "$RECYCLE.BIN"];
@@ -50,21 +50,24 @@ pub(crate) struct Walk {
 }
 
 /// Lists the comics in a folder of a library and below it. An empty `folder` is
-/// the whole library.
-pub(crate) fn walk(root: &Path, folder: &str) -> Walk {
+/// the whole library. When the scan is stopped, the list isn't complete.
+pub(crate) fn walk(root: &Path, folder: &str, run: &Run) -> Walk {
     let is_gone =
         fs::metadata(root.join(folder)).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
     if is_gone {
         return Walk::default();
     }
-    walk_existing(root, vec![folder.to_owned()])
+    walk_existing(root, vec![folder.to_owned()], run)
 }
 
 /// Lists folders that were there a moment ago. If one is gone now, its disk may
 /// have been disconnected, so that is a problem and not an empty folder.
-fn walk_existing(root: &Path, mut folders: Vec<String>) -> Walk {
+fn walk_existing(root: &Path, mut folders: Vec<String>, run: &Run) -> Walk {
     let mut walk = Walk::default();
     while let Some(folder) = folders.pop() {
+        if run.is_stopped() {
+            break;
+        }
         if let Err(error) = list(root, &folder, &mut folders, &mut walk) {
             walk.problems.push((folder, Problem::Unreadable(error)));
         }
@@ -192,7 +195,11 @@ mod tests {
         fs::create_dir(root.path().join("Here"))?;
         fs::write(root.path().join("Here/1.cbz"), "")?;
 
-        let walk = walk_existing(root.path(), vec!["Here".into(), "Gone".into()]);
+        let walk = walk_existing(
+            root.path(),
+            vec!["Here".into(), "Gone".into()],
+            &Run::default(),
+        );
 
         assert_eq!(walk.files.len(), 1);
         assert!(matches!(

@@ -2,9 +2,10 @@
 
 //! Libraries, accounts and profiles, and what must stay true about them (ADR-0033).
 
-use bayun_domain::Kind;
+use bayun_domain::{Kind, QuietHours};
 use bayun_storage::{
-    AccountChange, Database, Error, LibraryChange, LibraryId, NewLibrary, ProfileChange,
+    AccountChange, Database, Error, FileProblem, JobFilter, LibraryChange, LibraryId, NewLibrary,
+    Outcome, ProfileChange, ScanCounts, UnixMillis,
 };
 use tempfile::TempDir;
 
@@ -131,5 +132,94 @@ async fn an_account_shares_only_its_libraries() -> TestResult {
     let last = database.delete_profile(tavi, child).await;
     assert!(matches!(last, Err(Error::LastProfile)));
     assert!(database.has_profile(tavi, child).await?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn quiet_hours_can_be_set_and_removed() -> TestResult {
+    let (database, _folder) = database().await?;
+    let id = database.add_library(&library("/media/manga")).await?;
+    let hours = QuietHours::new(22 * 60, 6 * 60);
+    assert!(hours.is_some());
+    for (change, expected) in [(Some(hours), hours), (None, hours), (Some(None), None)] {
+        let change = LibraryChange {
+            quiet_hours: change,
+            ..LibraryChange::default()
+        };
+        database.change_library(id, &change).await?;
+        let saved = database.library(id).await?.ok_or("no library")?;
+        assert_eq!(saved.quiet_hours, expected);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_history_keeps_the_latest_jobs_of_every_library() -> TestResult {
+    let (database, _folder) = database().await?;
+    let busy = database.add_library(&library("/media/busy")).await?;
+    let calm = database.add_library(&library("/media/calm")).await?;
+    let job = |library, started_at, problems| Outcome {
+        library,
+        folder: String::new(),
+        started_at: UnixMillis(started_at),
+        ended_at: UnixMillis(started_at + 1),
+        error: None,
+        counts: ScanCounts {
+            problems,
+            ..ScanCounts::default()
+        },
+    };
+    database.add_job(&job(calm, 0, 1)).await?;
+    for number in 1..=105 {
+        database.add_job(&job(busy, number, 0)).await?;
+    }
+    let mut failed = job(busy, 106, 0);
+    failed.error = Some("folder_empty".into());
+    database.add_job(&failed).await?;
+
+    let filter = JobFilter::default();
+    let all = database.finished_jobs(filter, 1000).await?;
+    assert_eq!(all.len(), 101);
+    assert_eq!(
+        (&all[0].outcome, &all[100].outcome),
+        (&failed, &job(calm, 0, 1))
+    );
+    let next = JobFilter {
+        before: Some(all[0].id),
+        library: Some(busy),
+        ..filter
+    };
+    let next = database.finished_jobs(next, 1).await?;
+    assert_eq!(next[0].outcome, job(busy, 105, 0));
+    let attention = JobFilter {
+        needs_attention: true,
+        ..filter
+    };
+    assert_eq!(database.finished_jobs(attention, 1000).await?.len(), 2);
+
+    database.remove_library(busy).await?;
+    assert_eq!(database.finished_jobs(filter, 1000).await?.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn problems_are_replaced_only_in_the_scanned_folder() -> TestResult {
+    let (database, _folder) = database().await?;
+    let id = database.add_library(&library("/media/manga")).await?;
+    let problem = |path: &str, problem: &str| FileProblem {
+        relative_path: path.into(),
+        problem: problem.into(),
+        detail: None,
+    };
+    let all = ["A/1.cbz", "A/2.cbz", "A 2/1.cbz"].map(|path| problem(path, "unreadable"));
+    assert!(database.save_scan_problems(id, "", &all).await?);
+    assert!(!database.save_scan_problems(id, "", &all).await?);
+    assert!(!database.save_scan_problems(id, "A", &all[..1]).await?);
+    assert_eq!(database.count_file_problems(id, "").await?, 2);
+    assert_eq!(database.count_file_problems(id, "A").await?, 1);
+    let first = database.file_problems(id, None, 1).await?;
+    assert_eq!(first, all[2..]);
+    let after = Some(("A 2/1.cbz", "unreadable"));
+    assert_eq!(database.file_problems(id, after, 10).await?, all[..1]);
     Ok(())
 }

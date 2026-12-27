@@ -12,7 +12,7 @@ use std::{
 };
 
 use bayun_domain::Kind;
-use bayun_scanner::{Notice, ScanError, ScanReport, Scanner};
+use bayun_scanner::{Live, Notice, ScanError, ScanReport, Scanner};
 use bayun_storage::{Database, LibraryId, NewLibrary};
 use tempfile::TempDir;
 use tokio::{
@@ -63,7 +63,9 @@ impl Watched {
             let report = |notice| {
                 let _ = sender.send(notice);
             };
-            let Err(error) = scanner.keep_up_to_date(library, report).await;
+            let Err(error) = scanner
+                .keep_up_to_date(library, &Live::default(), report)
+                .await;
             assert!(matches!(error, ScanError::NoLibrary));
         });
         Ok(Self {

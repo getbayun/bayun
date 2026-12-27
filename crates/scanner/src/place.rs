@@ -42,7 +42,7 @@ pub(crate) async fn place_comics(
     if separate_files(database, &group(&files)).await? {
         files = database.catalogued_files(library).await?;
     }
-    if join_revisions(database, &group(&files), now, problems).await? {
+    if join_revisions(database, &group(&files), now).await? {
         files = database.catalogued_files(library).await?;
     }
     let known = database.series_folders(library).await?;
@@ -65,8 +65,10 @@ pub(crate) async fn place_comics(
         } else {
             Some(new_series(database, library, (folder, label), &group).await?)
         };
-        place_group(database, series, &group, problems).await?;
+        let same_number = place_group(database, series, &group).await?;
         if is_inside(folder, scanned) {
+            problems.extend(same_number);
+            problems.extend(replaced(&group));
             let shown = shown(&group).filter(|(_, comic)| comic.lacks_marker);
             problems.extend(
                 shown.map(|(file, _)| (file.relative_path.clone(), Problem::NoChapterMarker)),
@@ -148,12 +150,7 @@ async fn separate_files(database: &Database, groups: &Groups<'_>) -> Result<bool
 }
 
 /// Joins revisions of one comic. Returns whether there were any new ones.
-async fn join_revisions(
-    database: &Database,
-    groups: &Groups<'_>,
-    now: UnixMillis,
-    problems: &mut Vec<(String, Problem)>,
-) -> Result<bool> {
+async fn join_revisions(database: &Database, groups: &Groups<'_>, now: UnixMillis) -> Result<bool> {
     let mut has_changed = false;
     for group in groups.values() {
         for (older, comic) in group.files.iter().zip(&group.read.comics) {
@@ -166,12 +163,6 @@ async fn join_revisions(
             }
             database.replace_file(older.id, newer.id, now).await?;
             has_changed = true;
-            // When the newest file is gone and the next one is shown, nothing
-            // needs attention.
-            if is_new || !older.is_missing {
-                let by = newer.relative_path.clone();
-                problems.push((older.relative_path.clone(), Problem::Replaced { by }));
-            }
         }
     }
     Ok(has_changed)
@@ -218,14 +209,23 @@ fn shown<'a>(
     files.filter(|(file, comic)| !file.is_missing && comic.replaced_by.is_none())
 }
 
-/// Saves the places that changed. When some did, reports comics with one number.
+/// Older revisions that are still on the disk next to the newer one.
+fn replaced(group: &Group<'_>) -> impl Iterator<Item = (String, Problem)> {
+    let files = group.files.iter().zip(&group.read.comics);
+    files.filter_map(|(older, comic)| {
+        let newer = group.files[comic.replaced_by?];
+        let by = newer.relative_path.clone();
+        (!older.is_missing && !newer.is_missing)
+            .then(|| (older.relative_path.clone(), Problem::Replaced { by }))
+    })
+}
+
+/// Saves the places that changed and returns comics with the same number as another.
 async fn place_group(
     database: &Database,
     series: Option<SeriesId>,
     group: &Group<'_>,
-    problems: &mut Vec<(String, Problem)>,
-) -> Result<()> {
-    let mut has_changed = false;
+) -> Result<Vec<(String, Problem)>> {
     let mut same_number = Vec::new();
     let mut numbers = HashMap::new();
     for (file, comic) in shown(group) {
@@ -234,7 +234,6 @@ async fn place_group(
             database
                 .place_comic(file.work, file.edition, &place)
                 .await?;
-            has_changed = true;
         }
         if let (Some(_), Some(number)) = (series, &comic.number) {
             let key = number
@@ -248,10 +247,7 @@ async fn place_group(
             }
         }
     }
-    if has_changed {
-        problems.extend(same_number);
-    }
-    Ok(())
+    Ok(same_number)
 }
 
 fn place(file: &CataloguedFile, series: Option<SeriesId>, comic: &ComicInFolder) -> ComicPlace {
