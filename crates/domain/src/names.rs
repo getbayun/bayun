@@ -11,6 +11,8 @@ use std::{
     ops::RangeInclusive,
 };
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::CoverageUnit;
 
 /// Numbers in this range are taken for years.
@@ -123,12 +125,16 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
 }
 
 /// Text that sorts titles in natural order when it is compared as plain text:
-/// "Senvar 2" before "Senvar 10".
+/// "Senvar 2" before "Senvar 10", and "Übung" among the titles with "U".
+/// Punctuation at the beginning doesn't count, unless there is nothing else.
 #[must_use]
 pub fn sort_key(title: &str) -> String {
-    let lowercase = title.to_lowercase();
+    let lowercase = without_accents(&title.to_lowercase());
     let mut key = String::with_capacity(lowercase.len() + 10);
-    let mut rest = lowercase.as_str();
+    let mut rest = lowercase.trim_start_matches(|character: char| !character.is_alphanumeric());
+    if rest.is_empty() {
+        rest = &lowercase;
+    }
     while let Some(start) = rest.find(|character: char| character.is_ascii_digit()) {
         let (text, from_digits) = rest.split_at(start);
         let end = from_digits
@@ -717,6 +723,9 @@ fn only_year(tags: &[String]) -> Option<String> {
 /// Brackets inside a word, as in "Borrow-a-(Very Loud!)-Lighthouse", belong to the
 /// title (ADR-0067). A name with a bracket that is never closed stays whole.
 fn split_brackets(name: &str) -> (String, Vec<String>) {
+    // macOS writes "ü" as "u" and a separate mark.
+    let name: String = name.nfc().collect();
+    let name = name.as_str();
     let is_text = |character: Option<char>| {
         character.is_some_and(|character| {
             !character.is_whitespace()
@@ -759,6 +768,29 @@ fn split_brackets(name: &str) -> (String, Vec<String>) {
     (plain, tags)
 }
 
+/// Replaces letters such as "ü" and "ł" with the ones they are sorted with. Marks of
+/// other scripts stay, because there they can change the whole sound.
+fn without_accents(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    for character in text.nfd() {
+        match character {
+            '\u{300}'..='\u{36f}' => {}
+            // These have no decomposition in Unicode.
+            'ł' => plain.push('l'),
+            'ø' => plain.push('o'),
+            'đ' | 'ð' => plain.push('d'),
+            'ħ' => plain.push('h'),
+            'ı' => plain.push('i'),
+            'ß' => plain.push_str("ss"),
+            'æ' => plain.push_str("ae"),
+            'œ' => plain.push_str("oe"),
+            'þ' => plain.push_str("th"),
+            _ => plain.push(straight_quote(character)),
+        }
+    }
+    plain.nfc().collect()
+}
+
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|character: char| character.is_whitespace() || character == '_')
         .filter(|word| !word.is_empty())
@@ -767,8 +799,20 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 /// Words for comparing, without the punctuation that ends them.
 fn lowercase_words(text: &str) -> Vec<String> {
     words(text)
-        .map(|word| word.trim_end_matches([',', ';', ':']).to_lowercase())
+        .map(|word| {
+            let word = word.trim_end_matches([',', ';', ':']).to_lowercase();
+            word.chars().map(straight_quote).collect()
+        })
         .collect()
+}
+
+/// Typographic and straight quotes mean the same in names.
+fn straight_quote(character: char) -> char {
+    match character {
+        '‘' | '’' | 'ʼ' => '\'',
+        '“' | '”' => '"',
+        _ => character,
+    }
 }
 
 #[cfg(test)]
@@ -1314,6 +1358,68 @@ mod tests {
         ];
         let keys: Vec<_> = sorted.iter().map(|title| sort_key(title)).collect();
         assert!(keys.is_sorted(), "{keys:?}");
+    }
+
+    #[test]
+    fn accents_do_not_change_the_order() {
+        let sorted = [
+            "Łąka",
+            "Lama",
+            "Ödland",
+            "Olive",
+            "Øre",
+            "Tom",
+            "Übung 2",
+            "Übung 10",
+            "Ulme",
+            "Zebra",
+        ];
+        let mut keys: Vec<_> = sorted.iter().map(|title| sort_key(title)).collect();
+        assert_eq!(keys[0], "laka");
+        assert_eq!(keys[6], "ubung 0000000002");
+        keys.swap(0, 1);
+        keys.sort();
+        let order = ["laka", "lama", "odland", "olive", "ore", "tom"];
+        assert_eq!(keys[..6], order);
+        assert_eq!(sort_key("U\u{308}bung"), sort_key("Übung"));
+        assert_eq!(sort_key("がく 한글"), "がく 한글");
+    }
+
+    #[test]
+    fn quotes_do_not_matter() {
+        let straight = "'Twas Tea for 'Sailors,' Captain";
+        let curly = "’Twas Tea for ‘Sailors,’ Captain";
+        for (folder, file) in [(straight, curly), (curly, straight), (curly, curly)] {
+            let names = [format!("{file} 9 Lives v01"), format!("{file} 9 Lives v02")];
+            let folder = format!("{folder} 9 Lives");
+            let read = read_folder(&folder, &files(&names.each_ref().map(String::as_str)));
+            assert_eq!(read.title, folder);
+            let numbers = read.comics.into_iter().map(|comic| comic.number);
+            let numbers: Vec<_> = numbers.flatten().map(|number| number.text).collect();
+            assert_eq!(numbers, ["1", "2"]);
+        }
+        assert_eq!(sort_key(straight), sort_key(curly));
+        assert_eq!(sort_key(straight), "twas tea for 'sailors,' captain");
+        assert_eq!(sort_key("...?!"), "...?!");
+        assert_eq!(sort_key("½ Harbor"), "½ harbor");
+    }
+
+    #[test]
+    fn letters_with_a_separate_mark_are_the_same() {
+        // The folder comes from macOS and the files don't, or the other way round.
+        let (joined, separate) = ("Übung 7 II", "U\u{308}bung 7 II");
+        for (folder, file) in [(joined, separate), (separate, joined), (joined, joined)] {
+            let names = [format!("{file} v01"), format!("{file} v02 (2020)")];
+            let names = names.each_ref().map(String::as_str);
+            assert_eq!(
+                numbers(folder, &names),
+                [Some("1".into()), Some("2".into())]
+            );
+            assert_eq!(read_folder(folder, &files(&names)).title, joined);
+        }
+        let names = ["Übung 003", "U\u{308}bung 003 r2"];
+        let read = read_folder("Übung", &files(&names));
+        assert_eq!(read.comics[0].replaced_by, Some(1));
     }
 
     proptest! {

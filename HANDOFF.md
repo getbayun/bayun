@@ -372,7 +372,7 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 - Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by hash.
 - The server runs `Scanner::keep_up_to_date` for every library and shows its notices, such as the one about the limit on watched folders. A manual scan of a library calls `scan_library` and `hash_new_files`.
 - JPEG XL pages: thumbnails need a decoder, and older devices may need the page in another format. The second one changes the rule of sending the original, so it needs an ADR first.
-- Works in a series are sorted like this: volumes, then chapters together with numbers of an unknown unit, then works without a number. Inside each group, by `number_sort` with empty values last, then by `sort_name` (ADR-0067).
+- Works in a series are sorted like this: volumes, then chapters together with numbers of an unknown unit, then works without a number. Inside each group, by `number_sort` with empty values last, then by `sort_name` (ADR-0067). Different titles can have equal sorting keys, such as "Übung" and "Ubung", so every list also needs the identifier at the end.
 - The years of a series are computed from the dates of its editions.
 - Quiet hours: a time of day when the periodic scan may run. Watching and a manual scan work at any time.
 - **Done when** integration tests pass the full path: token, series, page, saving and reading progress. Two profiles don't see each other's progress, someone else's profile is rejected, and content outside a profile's scope returns 404, also for thumbnails and files.
