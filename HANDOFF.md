@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 is in progress: the CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. Nothing starts them yet, because the server comes in stage 2.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. Nothing starts the scanner yet, because the server comes in stage 2.
 
 ## 1. Goal
 
@@ -130,7 +130,7 @@ bayun/
 
 ## 6. Database schema
 
-The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, and the third one adds how often a library is scanned, and the fourth one whether a number is a volume or a chapter. The migrations are the only source of truth for tables that exist.
+The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, and the fourth one whether a number is a volume or a chapter. The migrations are the only source of truth for tables that exist.
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
