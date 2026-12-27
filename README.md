@@ -44,6 +44,23 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
 
+### Docker
+
+The image isn't published yet, so build it from the source code. It is made for amd64, the only platform we test:
+
+```sh
+docker build --tag bayun .
+docker run --detach --name bayun --publish 127.0.0.1:7296:7296 --env TZ=Europe/Warsaw --volume bayun-data:/data --volume /path/to/comics:/library:ro bayun
+docker exec --interactive --tty bayun bayun admin create tavi
+```
+
+- `/library` is the path to give when you add the library. `:ro` mounts it read-only.
+- Without `127.0.0.1:`, every device in your network can reach the server.
+- The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
+- If the proxy also runs in a container, give it a fixed address, because `BAYUN_TRUSTED_PROXIES` takes only single addresses.
+
+### Time zone and HTTPS
+
 Quiet hours of a library, when its periodic scan may start, are in the time zone of the system. In a container, set it with `TZ`, for example `TZ=Europe/Warsaw`.
 
 The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you open it to the internet, and add its address to `BAYUN_TRUSTED_PROXIES`. Otherwise all clients share one limit of sign-in attempts.

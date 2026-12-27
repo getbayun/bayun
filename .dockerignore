@@ -1,0 +1,7 @@
+# Only what the build needs.
+*
+!.sqlx
+!Cargo.lock
+!Cargo.toml
+!crates
+!rust-toolchain.toml
