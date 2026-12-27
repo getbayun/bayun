@@ -6,7 +6,7 @@ use std::error::Error;
 
 use bayun_domain::{FileState, Fraction, Kind, Position};
 use bayun_storage::{
-    Database, FileContents, NewLibrary, PlaceReport, Publication, ReadingSession, UnixMillis,
+    Database, EditionChange, FileContents, NewLibrary, PlaceReport, ReadingSession, UnixMillis,
 };
 
 fn contents() -> FileContents {
@@ -94,11 +94,11 @@ async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
         .await?;
     // A corrected edition isn't deleted, also when nothing is left in it.
     database
-        .correct_publication(
+        .correct_edition(
             second.edition,
-            &Publication {
-                publisher: Some("Right".into()),
-                ..Publication::default()
+            &EditionChange {
+                publisher: Some(Some("Right".into())),
+                ..EditionChange::default()
             },
         )
         .await?;

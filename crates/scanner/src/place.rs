@@ -235,7 +235,11 @@ async fn place_group(
                 .place_comic(file.work, file.edition, &place)
                 .await?;
         }
-        if let (Some(_), Some(number)) = (series, &comic.number) {
+        let number = place
+            .series
+            .as_ref()
+            .and_then(|place| place.number.as_ref());
+        if let Some(number) = number {
             let key = number
                 .sort
                 .map_or_else(|| number.text.clone(), |sort| sort.to_string());
@@ -269,8 +273,8 @@ fn place(file: &CataloguedFile, series: Option<SeriesId>, comic: &ComicInFolder)
         },
         series: series.map(|series| SeriesPlace {
             series,
-            number: comic.number.clone(),
-            unit: comic.unit,
+            number: comic.number.clone().filter(|_| !file.is_collected),
+            unit: comic.unit.filter(|_| !file.is_collected),
             sort_name: sort_key(stem(file)),
         }),
     }

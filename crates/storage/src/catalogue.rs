@@ -4,7 +4,7 @@ use bayun_domain::{Coverage, Format, Kind, SequenceNumber, search_key};
 
 use crate::{
     Database, EditionId, FileId, LibraryId, ProfileId, RenditionId, Result, SeriesId, SeriesLineId,
-    WorkId,
+    WorkId, editions::insert_coverage,
 };
 
 /// What is known about a book, volume, issue or episode.
@@ -261,19 +261,7 @@ impl Database {
         )
         .fetch_one(&mut *transaction)
         .await?;
-        for coverage in &edition.coverage {
-            let (unit, from, to) = (coverage.unit().as_str(), coverage.from(), coverage.to());
-            sqlx::query!(
-                "INSERT INTO edition_coverage (edition_id, unit, from_sort, to_sort)
-                 VALUES (?, ?, ?, ?)",
-                id,
-                unit,
-                from,
-                to,
-            )
-            .execute(&mut *transaction)
-            .await?;
-        }
+        insert_coverage(&mut transaction, id, &edition.coverage).await?;
         transaction.commit().await?;
         Ok(id)
     }
@@ -410,7 +398,7 @@ impl Database {
         Ok(editions)
     }
 
-    async fn coverage(&self, edition: EditionId) -> Result<Vec<Coverage>> {
+    pub(crate) async fn coverage(&self, edition: EditionId) -> Result<Vec<Coverage>> {
         let rows = sqlx::query!(
             "SELECT unit, from_sort, to_sort FROM edition_coverage
              WHERE edition_id = ? ORDER BY unit, from_sort",

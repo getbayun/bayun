@@ -144,6 +144,9 @@ impl From<bayun_storage::Error> for Problem {
             // The same for a library that doesn't exist and one the account can't use
             // (ADR-0033).
             Error::NoLibrary => Self::invalid_request("library_ids: there is no such library"),
+            Error::NotInSeries => {
+                Self::invalid_request("line: the work isn't in the series with this ID")
+            }
             Error::LoginTaken => Self::conflict(
                 "https://getbayun.com/problems/login-taken",
                 "Another account has this login",

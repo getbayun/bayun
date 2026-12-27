@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM series_work JOIN edition ON edition.work_id = series_work.work_id\n               WHERE edition.id = ? AND series_work.series_id = ?) AS \"is_in_series!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_in_series!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "75aca476552e9044635a771f1840d153d18a2ce0a848004be40226394a1980d9"
+}

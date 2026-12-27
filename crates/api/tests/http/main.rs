@@ -5,6 +5,8 @@
 mod access;
 mod catalogue;
 mod devices;
+mod duplicates;
+mod editions;
 mod jobs;
 mod pages;
 mod reading;

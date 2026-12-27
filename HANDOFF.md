@@ -151,6 +151,7 @@ The main schema and the reading history are in the first migration: [`crates/sto
 - Hierarchy: `work` → `edition` → `rendition` → `file`.
 - An edition is an edition in the publishing sense, such as "1st edition". A rendition is that edition in one format, with one position space and its own progress.
 - A Deluxe or omnibus volume is a separate work in the same series. `edition_coverage` says which volumes or chapters it contains (ADR-0026).
+- An edition that contains volumes makes its work a collected volume, which has no number in the series of its folder. Coverage in chapters doesn't (ADR-0067).
 - Volumes covered by a finished collected volume have the computed state "read in …". Don't save progress or history for them (ADR-0026).
 - An account is for signing in, and a profile is a person who reads. Progress, shelf, trackers and annotations belong to the profile (ADR-0032).
 - Library access must be granted. No entry means no access (ADR-0033).
@@ -361,7 +362,8 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | DELETE | `/api/v1/admin/titles/{id}` | delete an added title (admin) |
 | GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
-| PATCH | `/api/v1/editions/{id}` | correct the edition, line and coverage (admin) |
+| PATCH | `/api/v1/admin/editions/{id}` | correct the edition, line and coverage (admin); a scan leaves the sent fields alone |
+| GET | `/api/v1/admin/duplicates?library_id=&cursor=` | groups of identical files, the largest first (admin) |
 | GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities`, `right_to_left`, and `pages` with their dimensions (`null` until known) |
 | GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |

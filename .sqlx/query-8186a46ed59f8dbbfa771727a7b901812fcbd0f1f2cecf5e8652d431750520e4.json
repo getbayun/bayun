@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT file.id AS \"id: FileId\", file.relative_path,\n                      file.missing_since IS NOT NULL AS \"is_missing!: bool\",\n                      file.replaced_by AS \"replaced_by: FileId\", file.metadata_json,\n                      rendition.id AS \"rendition: RenditionId\",\n                      edition.id AS \"edition: EditionId\", work.id AS \"work: WorkId\",\n                      work.title, work.sort_title,\n                      edition.language, edition.publisher, edition.published,\n                      edition.locked_fields,\n                      series_work.series_id AS \"series?: SeriesId\",\n                      series_work.number_text, series_work.number_sort,\n                      series_work.number_unit,\n                      series_work.sort_name AS \"sort_name?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN work ON work.id = edition.work_id\n               LEFT JOIN series_work ON series_work.work_id = work.id\n                                    AND series_work.from_folder = 1\n               WHERE file.library_id = ? AND rendition.format = 'cbz'\n               ORDER BY file.relative_path",
+  "query": "SELECT file.id AS \"id: FileId\", file.relative_path,\n                      file.missing_since IS NOT NULL AS \"is_missing!: bool\",\n                      file.replaced_by AS \"replaced_by: FileId\", file.metadata_json,\n                      rendition.id AS \"rendition: RenditionId\",\n                      edition.id AS \"edition: EditionId\", work.id AS \"work: WorkId\",\n                      work.title, work.sort_title,\n                      edition.language, edition.publisher, edition.published,\n                      edition.locked_fields,\n                      EXISTS (SELECT 1 FROM edition_coverage\n                              WHERE edition_id = edition.id AND unit = 'volume')\n                          AS \"is_collected!: bool\",\n                      series_work.series_id AS \"series?: SeriesId\",\n                      series_work.number_text, series_work.number_sort,\n                      series_work.number_unit,\n                      series_work.sort_name AS \"sort_name?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN work ON work.id = edition.work_id\n               LEFT JOIN series_work ON series_work.work_id = work.id\n                                    AND series_work.from_folder = 1\n               WHERE file.library_id = ? AND rendition.format = 'cbz'\n               ORDER BY file.relative_path",
   "describe": {
     "columns": [
       {
@@ -153,8 +153,14 @@
         }
       },
       {
-        "name": "series?: SeriesId",
+        "name": "is_collected!: bool",
         "ordinal": 14,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "series?: SeriesId",
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -165,7 +171,7 @@
       },
       {
         "name": "number_text",
-        "ordinal": 15,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -176,7 +182,7 @@
       },
       {
         "name": "number_sort",
-        "ordinal": 16,
+        "ordinal": 17,
         "type_info": "Float",
         "origin": {
           "Table": {
@@ -187,7 +193,7 @@
       },
       {
         "name": "number_unit",
-        "ordinal": 17,
+        "ordinal": 18,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -198,7 +204,7 @@
       },
       {
         "name": "sort_name?",
-        "ordinal": 18,
+        "ordinal": 19,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -226,6 +232,7 @@
       true,
       true,
       false,
+      false,
       true,
       true,
       true,
@@ -233,5 +240,5 @@
       true
     ]
   },
-  "hash": "4bf82ed0a4e15f078c9e195e35e316f2b3774da57c024ba0dfb2787307d51d2e"
+  "hash": "8186a46ed59f8dbbfa771727a7b901812fcbd0f1f2cecf5e8652d431750520e4"
 }

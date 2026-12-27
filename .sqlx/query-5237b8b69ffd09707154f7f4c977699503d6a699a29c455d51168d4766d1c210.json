@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT file.library_id AS \"id: LibraryId\"\n           FROM file JOIN rendition ON rendition.id = file.rendition_id\n           WHERE rendition.edition_id = ? AND file.missing_since IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: LibraryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "library_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5237b8b69ffd09707154f7f4c977699503d6a699a29c455d51168d4766d1c210"
+}

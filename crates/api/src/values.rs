@@ -112,7 +112,7 @@ pub fn is_login(login: &str) -> bool {
     login.trim() == login && (1..=100).contains(&login.chars().count())
 }
 
-/// A title of a series.
+/// A title or another short text.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(try_from = "String")]
 #[schema(value_type = String, min_length = 1, max_length = 500, example = "Senvar")]
@@ -125,7 +125,7 @@ impl TryFrom<String> for Title {
         let title = title.trim();
         match title.chars().count() {
             1..=500 => Ok(Self(title.to_owned())),
-            _ => Err("a title has to have from 1 to 500 characters"),
+            _ => Err("has to have from 1 to 500 characters"),
         }
     }
 }
@@ -158,7 +158,7 @@ impl TryFrom<String> for LanguageTag {
 }
 
 /// What a number in a series counts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum NumberUnit {
     Volume,
@@ -170,6 +170,42 @@ impl From<bayun_domain::CoverageUnit> for NumberUnit {
         match unit {
             bayun_domain::CoverageUnit::Volume => Self::Volume,
             bayun_domain::CoverageUnit::Chapter => Self::Chapter,
+        }
+    }
+}
+
+impl From<NumberUnit> for bayun_domain::CoverageUnit {
+    fn from(unit: NumberUnit) -> Self {
+        match unit {
+            NumberUnit::Volume => Self::Volume,
+            NumberUnit::Chapter => Self::Chapter,
+        }
+    }
+}
+
+/// A date of publication, which can be only a year or a month (ADR-0071).
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
+#[schema(value_type = String, pattern = "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$", example = "2026-05")]
+pub(crate) struct PublicationDate(pub(crate) String);
+
+impl TryFrom<String> for PublicationDate {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let has_shape = text.bytes().enumerate().all(|(index, byte)| match index {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        });
+        let whole = match text.len() {
+            4 => format!("{text}-01-01"),
+            7 => format!("{text}-01"),
+            _ => text.clone(),
+        };
+        if has_shape && whole.len() == 10 && whole.parse::<jiff::civil::Date>().is_ok() {
+            Ok(Self(text))
+        } else {
+            Err("a date has to look like 2026, 2026-05 or 2026-05-14")
         }
     }
 }
@@ -345,6 +381,22 @@ mod tests {
         ] {
             let read = serde_json::from_value::<LanguageTag>(json!(tag));
             assert_eq!(read.is_ok(), is_right, "{tag}");
+        }
+
+        for (date, is_right) in [
+            ("2026", true),
+            ("2026-05", true),
+            ("2024-02-29", true),
+            ("2026-02-29", false),
+            ("2026-13", false),
+            ("2026-5", false),
+            ("20260514", false),
+            ("2026/05/14", false),
+            ("May 2026", false),
+            ("", false),
+        ] {
+            let read = serde_json::from_value::<PublicationDate>(json!(date));
+            assert_eq!(read.is_ok(), is_right, "{date}");
         }
 
         let hours = json!({"from": "22:05", "to": "06:00"});

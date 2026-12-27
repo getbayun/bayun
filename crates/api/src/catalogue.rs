@@ -14,6 +14,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     App,
+    editions::EditionDetails,
     list::{Cursor, Limit, Page},
     problem::Problem,
     reading::{ReadingProgress, current},
@@ -188,25 +189,11 @@ pub(crate) struct PlaceInSeries {
     number_unit: Option<NumberUnit>,
 }
 
-/// An edition of a work.
+/// An edition of a work with its formats.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Edition {
-    /// The ID of the edition.
-    id: Id,
-    /// What it is.
-    kind: Kind,
-    /// The title, when it differs from the title of the work.
-    #[schema(required)]
-    title: Option<String>,
-    /// The language.
-    #[schema(required, example = "en")]
-    language: Option<String>,
-    /// The publisher.
-    #[schema(required)]
-    publisher: Option<String>,
-    /// The date of publication, which can be only a year or a month.
-    #[schema(required, example = "2026-05")]
-    published: Option<String>,
+    #[serde(flatten)]
+    details: EditionDetails,
     /// The formats it is available in. Each has its own reading progress.
     renditions: Vec<Rendition>,
 }
@@ -254,12 +241,7 @@ impl From<WorkInSeries> for PlaceInSeries {
 impl From<VisibleEdition> for Edition {
     fn from(edition: VisibleEdition) -> Self {
         Self {
-            id: Id(edition.id.0),
-            kind: edition.kind.into(),
-            title: edition.title,
-            language: edition.language,
-            publisher: edition.publisher,
-            published: edition.published,
+            details: edition.details.into(),
             renditions: edition.renditions.into_iter().map(Into::into).collect(),
         }
     }
