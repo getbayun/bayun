@@ -2,7 +2,7 @@
 
 use bayun_domain::QuietHours;
 use bayun_storage::UnixMillis;
-use jiff::{Timestamp, ToSpan, Zoned, tz::TimeZone};
+use jiff::{Timestamp, ToSpan, ZonedDateTime, tz::TimeZone};
 
 /// The first moment from `due` on when a scan can start. A day when the clock moves
 /// forward over all quiet hours is left out.
@@ -13,7 +13,7 @@ pub(crate) fn next_start(
 ) -> UnixMillis {
     let start = hours.and_then(|hours| {
         let due = Timestamp::from_millisecond(due.0).ok()?;
-        let due = due.to_zoned(time_zone.clone());
+        let due = due.to_zoned_datetime(time_zone.clone());
         if hours.contains(minute(&due)) {
             return None;
         }
@@ -21,14 +21,14 @@ pub(crate) fn next_start(
             let start = i64::from(hours.from());
             let day = due.date().checked_add(days.days()).ok()?;
             let start = day.at(0, 0, 0, 0).checked_add(start.minutes()).ok()?;
-            let start = start.to_zoned(time_zone.clone()).ok()?;
+            let start = start.to_zoned_datetime(time_zone.clone()).ok()?;
             (start >= due && hours.contains(minute(&start))).then_some(start)
         })
     });
     start.map_or(due, |start| UnixMillis(start.timestamp().as_millisecond()))
 }
 
-fn minute(moment: &Zoned) -> u16 {
+fn minute(moment: &ZonedDateTime) -> u16 {
     // Both numbers are small and never negative.
     u16::from(moment.hour().unsigned_abs()) * 60 + u16::from(moment.minute().unsigned_abs())
 }
@@ -59,7 +59,7 @@ mod tests {
         ] {
             let at = |text: &str| {
                 let local: jiff::civil::DateTime = text.parse().unwrap();
-                let moment = local.to_zoned(zone.clone()).unwrap();
+                let moment = local.to_zoned_datetime(zone.clone()).unwrap();
                 UnixMillis(moment.timestamp().as_millisecond())
             };
             let start = next_start(at(due), hours, &zone);

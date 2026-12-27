@@ -233,7 +233,7 @@ async fn quiet_hours_leave_the_first_scan_alone() -> TestResult {
         return Err("nothing is planned".into());
     };
     let local = jiff::Timestamp::from_millisecond(starts_at.0)?;
-    let local = local.to_zoned(jiff::tz::TimeZone::system());
+    let local = local.to_zoned_datetime(jiff::tz::TimeZone::system());
     assert_eq!((local.hour(), local.minute()), (3, 7));
     server.scans.stop().await;
     Ok(())

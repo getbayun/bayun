@@ -7,7 +7,7 @@ use std::sync::Arc;
 use axum::{Json, extract::State, http::StatusCode};
 use bayun_scanner::{ActiveJob, ActiveState};
 use bayun_storage::{FinishedJob, JobFilter, JobId, LibraryId};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -415,7 +415,7 @@ pub(crate) struct Server {
     ),
 )]
 pub(crate) async fn server(_: Administrator) -> Json<Server> {
-    let now = Zoned::now();
+    let now = ZonedDateTime::now();
     Json(Server {
         time_zone: now.time_zone().iana_name().map(Into::into),
         utc_offset: now.strftime("%:z").to_string(),
