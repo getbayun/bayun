@@ -255,6 +255,13 @@ impl Name {
 }
 
 impl Found {
+    fn is_marked(&self) -> bool {
+        matches!(
+            self.meaning,
+            Meaning::Marked(_) | Meaning::Chapter(_) | Meaning::Volume(_)
+        )
+    }
+
     fn number(&self) -> Option<SequenceNumber> {
         match &self.meaning {
             Meaning::Plain(number)
@@ -334,45 +341,74 @@ fn title_with_number(files: &[ComicFile], folder_words: &[String]) -> Vec<String
     let mut checked = HashSet::new();
     let mut longest: &[String] = &[];
     for (words, found) in &names {
-        let Some(marker) = found.iter().find(|found| {
-            matches!(
-                found.meaning,
-                Meaning::Marked(_) | Meaning::Chapter(_) | Meaning::Volume(_)
-            )
-        }) else {
-            continue;
-        };
-        let is_ordinary = |word: &String| word != "of" && word.contains(char::is_alphabetic);
-        let number = found.iter().rev().find(|number| {
-            matches!(number.meaning, Meaning::Plain(_))
-                && number.last_word < marker.first_word
-                && words[number.last_word + 1..marker.first_word]
-                    .iter()
-                    .any(is_ordinary)
-        });
-        let Some(number) = number else {
-            continue;
-        };
-        let title = &words[..=number.last_word];
-        let before = &words[..number.first_word];
-        // Most files share one title, so it is compared with all names only once.
-        if title.len() <= longest.len()
-            || words.starts_with(folder_words) && title.len() <= folder_words.len()
-            || !checked.insert(&words[..marker.first_word])
-        {
-            continue;
-        }
-        let counts_or_revises = names.iter().any(|(other, found)| {
-            let has_other_number = other.starts_with(before)
-                && !other.starts_with(title)
-                && found.iter().any(|found| found.first_word == before.len());
-            has_other_number || other[..] == words[..marker.first_word]
-        });
-        if !counts_or_revises {
-            longest = title;
+        for (index, number) in found.iter().enumerate() {
+            let title = &words[..=number.last_word];
+            let Some(marker) = found[index + 1..].iter().find(|found| found.is_marked()) else {
+                break;
+            };
+            // Most files share one title, so it is compared with all names only once.
+            if title.len() > longest.len()
+                && !(words.starts_with(folder_words) && title.len() <= folder_words.len())
+                && can_be_in_title(words, &found[..=index], marker)
+                && checked.insert((title.len(), &words[..marker.first_word]))
+                && is_shared_title(&names, words, &found[..=index], marker)
+            {
+                longest = title;
+            }
         }
     }
     longest.to_vec()
+}
+
+/// Whether the last of the numbers looks like a part of the title. `marker` is the
+/// marked number or the volume after it.
+fn can_be_in_title(words: &[String], numbers: &[Found], marker: &Found) -> bool {
+    let Some(number) = numbers.last() else {
+        return false;
+    };
+    let is_ordinary = |word: &String| word != "of" && word.contains(char::is_alphabetic);
+    let has_word_after = words[number.last_word + 1..marker.first_word]
+        .iter()
+        .any(is_ordinary);
+    match &number.meaning {
+        // Nothing is numbered with a fraction alone, so "Senvar ½ v01" is a volume.
+        Meaning::Plain(plain) => has_word_after || ["¼", "½", "¾"].contains(&&*plain.text),
+        // Scans mark chapters with `c`. The full word can be in a title.
+        Meaning::Chapter(_) => has_word_after && words[number.first_word] == "chapter",
+        Meaning::Marked(_) | Meaning::Volume(_) | Meaning::Revision(_) => false,
+    }
+}
+
+/// Whether the other names agree that the last of the numbers is in the title.
+fn is_shared_title(
+    names: &[(Vec<String>, Vec<Found>)],
+    words: &[String],
+    numbers: &[Found],
+    marker: &Found,
+) -> bool {
+    let Some(number) = numbers.last() else {
+        return false;
+    };
+    let title = &words[..=number.last_word];
+    let before = &words[..number.first_word];
+    let before_marker = &words[..marker.first_word];
+    let counts_or_revises = names.iter().any(|(other, found)| {
+        let has_other_number = other.starts_with(before)
+            && !other.starts_with(title)
+            && found.iter().any(|found| found.first_word == before.len());
+        has_other_number || other[..] == *before_marker
+    });
+    if counts_or_revises || !numbers.iter().any(Found::is_marked) {
+        return !counts_or_revises;
+    }
+    // "Chapter 2" usually is the number, so every numbered file has to repeat it, and
+    // the volumes or chapters after it have to differ.
+    names
+        .iter()
+        .all(|(other, found)| found.is_empty() || other.starts_with(title))
+        && names.iter().any(|(other, _)| {
+            other.starts_with(before_marker) && !other.starts_with(&words[..=marker.last_word])
+        })
 }
 
 fn find_numbers(original: &[&str], words: &[String]) -> Vec<Found> {
@@ -1035,6 +1071,59 @@ mod tests {
             assert_eq!(replaced_by(names)[0], Some(1), "{names:?}");
             assert_eq!(numbers("Senvar", names)[0].as_deref(), Some("3"));
         }
+    }
+
+    #[test]
+    fn titles_with_numbers_keep_their_volumes() {
+        let volume = Some(CoverageUnit::Volume);
+        let arc = "KeTTLE -Opening a Tea Shop in Another Harbor- Chapter 2 - A Week at the Pier";
+        for (folder, title) in [
+            (arc, arc),
+            ("KeTTLE", arc),
+            ("Tidal ½ (2-in-1 Edition)", "Tidal ½"),
+            ("Tidal", "Tidal ½"),
+            ("Moss-Runner Tavi", "Moss-Runner Tavi"),
+            ("Moss-Runner Tavi 2", "Moss-Runner Tavi 2"),
+        ] {
+            let names = [
+                format!("{title} v01 (2017) (Digital)"),
+                format!("{title} v02 (2017) (Digital)"),
+                format!("{title} v05 (2018) (Digital)"),
+            ];
+            let names = names.each_ref().map(String::as_str);
+            let read = read_folder(&format!("{folder} (2017-2018) (Digital)"), &files(&names));
+            assert!(read.title.starts_with(title), "{folder}: {}", read.title);
+            let mut comics = read.comics.iter();
+            assert!(comics.all(|comic| comic.replaced_by.is_none()), "{folder}");
+            let comics: Vec<_> = read
+                .comics
+                .into_iter()
+                .map(|comic| (comic.number.map(|number| number.text), comic.unit))
+                .collect();
+            let expected = ["1", "2", "5"].map(|number| (Some(number.into()), volume));
+            assert_eq!(comics, expected, "{folder}");
+        }
+    }
+
+    #[test]
+    fn a_chapter_with_a_title_is_still_a_chapter() {
+        for names in [
+            &[
+                "Senvar Chapter 2 - The End v1",
+                "Senvar Chapter 2 - The End v2",
+                "Senvar Chapter 3 - The Start",
+            ][..],
+            &["Senvar c002 - The End v1", "Senvar c002 - The End v2"],
+            &[
+                "Senvar Chapter 2 - The End",
+                "Senvar Chapter 2 - The End v2",
+            ],
+        ] {
+            assert_eq!(replaced_by(names)[0], Some(1), "{names:?}");
+            assert_eq!(numbers("Senvar", names)[0].as_deref(), Some("2"));
+        }
+        let names = ["Senvar Chapter 2 - The End v03"];
+        assert_eq!(numbers("Senvar", &names)[0].as_deref(), Some("2"));
     }
 
     #[test]
