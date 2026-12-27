@@ -34,6 +34,15 @@ impl Drop for Server {
 
 #[test]
 fn it_answers_and_stops_when_asked() -> TestResult {
+    // Ctrl+C and `docker stop`.
+    for signal in ["-INT", "-TERM"] {
+        answers_until(signal)?;
+    }
+    Ok(())
+}
+
+#[cfg_attr(windows, expect(unused_variables, reason = "Windows has no signals"))]
+fn answers_until(signal: &str) -> TestResult {
     let folder = tempfile::tempdir()?;
     let mut server = Server(bayun(folder.path()).spawn()?);
     let mut logs = BufReader::new(server.0.stdout.take().ok_or("no output")?);
@@ -51,16 +60,10 @@ fn it_answers_and_stops_when_asked() -> TestResult {
     assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
     assert!(folder.path().join("bayun.db").is_file());
 
-    // Windows has no signal that a test could send to one program.
     #[cfg(unix)]
     {
         let id = server.0.id().to_string();
-        assert!(
-            Command::new("kill")
-                .args(["-TERM", &id])
-                .status()?
-                .success()
-        );
+        assert!(Command::new("kill").args([signal, &id]).status()?.success());
         assert!(server.0.wait()?.success());
         assert!(!folder.path().join("bayun.db-wal").exists(), "not closed");
     }

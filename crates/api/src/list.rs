@@ -106,7 +106,7 @@ mod tests {
             ("limit=0", "limit"),
             ("limit=201", "limit"),
             ("limit=ten", "limit"),
-            ("limt=10", "limt"),
+            ("colour=10", "colour"),
         ] {
             let (status, content_type, body) =
                 send(router(), Method::GET, &format!("/?{query}")).await;

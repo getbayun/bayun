@@ -89,10 +89,10 @@ mod tests {
 
     #[test]
     fn mistakes_stop_the_start() {
-        let unknown = SettingsError::Unknown("BAYUN_LISTENN".into());
+        let unknown = SettingsError::Unknown("BAYUN_COLOUR".into());
         for (name, value, error) in [
             (DATA_DIR, "", SettingsError::NoDataDir),
-            ("BAYUN_LISTENN", "0.0.0.0:80", unknown),
+            ("BAYUN_COLOUR", "0.0.0.0:80", unknown),
             (LISTEN, "7296", SettingsError::Listen),
             (LOG, "loud", SettingsError::Log),
         ] {

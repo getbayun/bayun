@@ -31,9 +31,11 @@ rules:
   bayun-text-ids:
     message: An ID is text
     severity: error
-    given: $.components.schemas..properties[?(@property == 'id' || @property.match(/_id$/))]
+    # The second path is for an ID that can be null, where the type is a list.
+    given:
+      - $.components.schemas..properties[?(@property == 'id' || @property.match(/_id$/))].type
+      - $.components.schemas..properties[?(@property == 'id' || @property.match(/_id$/))].type[*]
     then:
-      field: type
       function: pattern
       functionOptions:
         notMatch: "integer|number"

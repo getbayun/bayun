@@ -32,6 +32,7 @@
         "properties": {
           "sortTitle": { "type": "string" },
           "library_id": { "type": "integer" },
+          "series_id": { "type": ["integer", "null"] },
           "added_at": { "type": "integer" }
         }
       }
