@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2. In stage 3, a command on the server creates a link that connects a device, and the Mihon extension is being built.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2. In stage 3, a command on the server creates a link that connects a device, and version 0.1.0 of the Mihon extension is published in our own store.
 
 ## 1. Goal
 
@@ -130,6 +130,7 @@ bayun/
 | 0076 | More titles of a series, and search | Accepted |
 | 0077 | How progress becomes a reading | Accepted |
 | 0078 | How the Mihon extension works | Accepted |
+| 0079 | Publishing the Mihon extension | Accepted |
 
 ## 5. MVP scope
 
@@ -407,6 +408,11 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 ### Stage 3: Mihon
 - The trial showed that an extension can't send progress back, so it is only for reading (ADR-0014). ADR-0078 describes how it works.
 - `bayun admin pair` creates the link that connects a device, until the app does it in stage 4.
+- People install the extension from our store, `https://getbayun.com/mihon/index.json`. A version tag in the `mihon` repository builds a release, and the owner approves its signature and publishes it (ADR-0079).
+- Everything on the list of ADR-0078 works on a tablet and a phone, in Mihon 0.21.3. Known limits:
+  - When a series has volumes and chapters, Mihon can show a wrong number of missing chapters, because it also counts works without a number.
+  - A comic with pages in AVIF can be read, but has no cover (ADR-0074).
+  - Mihon keeps the connection after the extension is removed. Only deleting the device on the server disconnects it.
 - **Done when** you can browse, search and read in Mihon.
 
 ### Stage 4: Flutter app
@@ -488,4 +494,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Finish stage 3. Its steps are in the [roadmap](https://github.com/orgs/getbayun/projects/1), and the code of the extension is in the `mihon` repository.
+Finish stage 3: check that Mihon updates the extension from our store, with its next release. Then start stage 4 with the accessibility trial. The steps are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
