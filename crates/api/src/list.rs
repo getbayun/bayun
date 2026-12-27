@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use axum::{extract::FromRequestParts, http::request::Parts};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-
-use crate::problem::Problem;
 
 /// A part of a list. Every list has this shape.
 #[derive(Debug, Serialize, ToSchema)]
@@ -14,6 +11,18 @@ pub(crate) struct Page<T> {
     /// Sent back as `cursor`, it gives the next part. `null` at the end.
     #[schema(required)]
     pub(crate) next_cursor: Option<String>,
+}
+
+impl<T> Page<T> {
+    /// Makes a part from items read with one more than `limit`, which shows whether
+    /// there is a next part.
+    pub(crate) fn new(mut items: Vec<T>, limit: Limit, cursor: impl Fn(&T) -> String) -> Self {
+        let limit = limit.0 as usize;
+        let has_next = items.len() > limit;
+        items.truncate(limit);
+        let next_cursor = items.last().filter(|_| has_next).map(cursor);
+        Self { items, next_cursor }
+    }
 }
 
 /// The largest number of items in one part of a list.
@@ -39,21 +48,6 @@ impl TryFrom<u32> for Limit {
     }
 }
 
-/// The parameters after `?`. A wrong value gives a [`Problem`]. An unknown name does
-/// too when `T` has `#[serde(deny_unknown_fields)]`, which ADR-0071 requires.
-pub(crate) struct Query<T>(pub(crate) T);
-
-impl<T: DeserializeOwned, S: Send + Sync> FromRequestParts<S> for Query<T> {
-    type Rejection = Problem;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Problem> {
-        axum::extract::Query::from_request_parts(parts, state)
-            .await
-            .map(|axum::extract::Query(parameters)| Self(parameters))
-            .map_err(|error| Problem::invalid_request(error.body_text()))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use axum::{
@@ -64,7 +58,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::tests::send;
+    use crate::{request::Query, tests::send};
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]

@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The server starts, but it has no accounts, libraries or comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
+> **Status: early development.** The server starts, but it has only accounts and no libraries or comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 
@@ -29,13 +29,22 @@ BAYUN_DATA_DIR=./data cargo run --release    # PowerShell: $env:BAYUN_DATA_DIR =
 
 The server then answers at <http://127.0.0.1:7296/health>. Ctrl+C stops it.
 
+Create an account in a second terminal. The command asks for a password:
+
+```sh
+BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi
+```
+
+`admin reset-password tavi` sets a new password. It doesn't disconnect devices.
+
 | Variable | Meaning | Default |
 |---|---|---|
 | `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
+| `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
 
-The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you open it to the internet.
+The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you open it to the internet, and add its address to `BAYUN_TRUSTED_PROXIES`. Otherwise all clients share one limit of sign-in attempts.
 
 ## Principles
 

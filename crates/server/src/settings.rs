@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{ffi::OsString, net::SocketAddr, path::PathBuf};
+use std::{
+    ffi::OsString,
+    net::{IpAddr, SocketAddr},
+    path::PathBuf,
+};
 
 use tracing::Level;
 
 const DATA_DIR: &str = "BAYUN_DATA_DIR";
 const LISTEN: &str = "BAYUN_LISTEN";
+const TRUSTED_PROXIES: &str = "BAYUN_TRUSTED_PROXIES";
 const LOG: &str = "BAYUN_LOG";
 
 /// What the server needs before it opens the database (ADR-0072).
@@ -14,6 +19,8 @@ pub(crate) struct Settings {
     /// Holds the database and everything that can't be rebuilt.
     pub(crate) data_dir: PathBuf,
     pub(crate) listen: SocketAddr,
+    /// Proxies whose `X-Forwarded-For` is believed.
+    pub(crate) trusted_proxies: Vec<IpAddr>,
     pub(crate) log: Level,
 }
 
@@ -25,6 +32,8 @@ pub(crate) enum SettingsError {
     Unknown(String),
     #[error("{LISTEN} has to be an IP address with a port, such as 127.0.0.1:7296")]
     Listen,
+    #[error("{TRUSTED_PROXIES} has to be a list of IP addresses with commas between them")]
+    TrustedProxies,
     #[error("{LOG} has to be error, warn, info, debug or trace")]
     Log,
 }
@@ -36,6 +45,7 @@ impl Settings {
     ) -> Result<Self, SettingsError> {
         let mut data_dir = PathBuf::new();
         let mut listen = SocketAddr::from(([127, 0, 0, 1], 7296));
+        let mut trusted_proxies = Vec::new();
         let mut log = Level::INFO;
         for (name, value) in variables {
             let text = value.to_str();
@@ -44,6 +54,14 @@ impl Settings {
                 LISTEN => {
                     let address = text.and_then(|text| text.parse().ok());
                     listen = address.ok_or(SettingsError::Listen)?;
+                }
+                TRUSTED_PROXIES => {
+                    let list = text.ok_or(SettingsError::TrustedProxies)?;
+                    trusted_proxies = list
+                        .split(',')
+                        .map(|address| address.trim().parse())
+                        .collect::<Result<_, _>>()
+                        .map_err(|_| SettingsError::TrustedProxies)?;
                 }
                 LOG => {
                     let level = text.and_then(|text| text.parse().ok());
@@ -61,6 +79,7 @@ impl Settings {
         Ok(Self {
             data_dir,
             listen,
+            trusted_proxies,
             log,
         })
     }
@@ -85,6 +104,9 @@ mod tests {
         let settings = read(&[(DATA_DIR, "/data"), (LISTEN, "[::]:80"), (LOG, "debug")]).unwrap();
         assert_eq!(settings.listen.to_string(), "[::]:80");
         assert_eq!(settings.log, Level::DEBUG);
+
+        let settings = read(&[(DATA_DIR, "/data"), (TRUSTED_PROXIES, "10.0.0.1, ::1")]).unwrap();
+        assert_eq!(settings.trusted_proxies.len(), 2);
     }
 
     #[test]
@@ -94,6 +116,11 @@ mod tests {
             (DATA_DIR, "", SettingsError::NoDataDir),
             ("BAYUN_COLOUR", "0.0.0.0:80", unknown),
             (LISTEN, "7296", SettingsError::Listen),
+            (
+                TRUSTED_PROXIES,
+                "10.0.0.1,proxy",
+                SettingsError::TrustedProxies,
+            ),
             (LOG, "loud", SettingsError::Log),
         ] {
             assert_eq!(read(&[(DATA_DIR, "/data"), (name, value)]), Err(error));

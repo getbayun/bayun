@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts and answers `/health`, but nothing starts the scanner yet.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, and devices can sign in and be disconnected, but nothing starts the scanner yet.
 
 ## 1. Goal
 
@@ -337,8 +337,9 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/v1/tokens` | login and password, or a one-time code, for a device token |
-| POST | `/api/v1/pairing-codes` | one-time link for a device such as Mihon; the code is exchanged for a token at `/tokens` |
+| GET, POST | `/api/v1/tokens` | connected devices; login and password for a device token |
+| POST | `/api/v1/tokens/pair` | a one-time code for a device token |
+| POST | `/api/v1/pairing-codes` | one-time link for a device such as Mihon; the code is exchanged for a token at `/tokens/pair` |
 | DELETE | `/api/v1/tokens/{id}` | revoke |
 | GET, POST, PATCH, DELETE | `/api/v1/profiles/...` | account profiles, library scope, PIN |
 | GET, POST, PATCH, DELETE | `/api/v1/users/...` | accounts, invitations, roles and scope (admin) |

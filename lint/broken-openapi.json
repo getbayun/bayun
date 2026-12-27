@@ -3,10 +3,15 @@
   "info": { "title": "Breaks every rule of ours once, so that CI knows they work", "version": "1" },
   "paths": {
     "/things": {
+      "post": {
+        "operationId": "add_thing",
+        "responses": { "204": { "description": "No body in the description" } }
+      },
       "get": {
         "operationId": "things",
         "parameters": [
-          { "name": "sortBy", "in": "query", "required": false, "schema": { "type": "string" } }
+          { "name": "sortBy", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "series_id", "in": "query", "required": false, "schema": { "type": "integer" } }
         ],
         "responses": {
           "200": {

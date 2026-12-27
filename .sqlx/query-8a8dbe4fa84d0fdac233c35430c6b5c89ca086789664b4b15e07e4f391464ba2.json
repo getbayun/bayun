@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO user (login, password_hash) VALUES (?, ?) RETURNING id AS \"id!: UserId\"",
+  "query": "INSERT INTO user (login, password_hash, is_admin) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: UserId\"",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false
     ]
   },
-  "hash": "03029277c203e24b1d1c5d595f601cfd2c28c083d9931d3f73e95aa3b5208bd5"
+  "hash": "8a8dbe4fa84d0fdac233c35430c6b5c89ca086789664b4b15e07e4f391464ba2"
 }

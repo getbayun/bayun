@@ -19,6 +19,7 @@ pub(crate) struct Health {
     get,
     path = "/health",
     tag = "server",
+    security(()),
     responses((status = 200, description = "The server works", body = Health)),
 )]
 pub(crate) async fn health() -> Json<Health> {

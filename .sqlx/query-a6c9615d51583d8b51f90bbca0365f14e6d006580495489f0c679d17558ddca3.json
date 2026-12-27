@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO api_token (user_id, device_name, token_hash, created_at)\n               VALUES (?, ?, ?, ?)\n               RETURNING id AS \"id!: TokenId\", device_name AS name,\n                         profile_id AS \"profile: ProfileId\", created_at AS \"created_at: UnixMillis\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: TokenId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "api_token",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_token",
+            "name": "device_name"
+          }
+        }
+      },
+      {
+        "name": "profile: ProfileId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "api_token",
+            "name": "profile_id"
+          }
+        }
+      },
+      {
+        "name": "created_at: UnixMillis",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "api_token",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      null,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "a6c9615d51583d8b51f90bbca0365f14e6d006580495489f0c679d17558ddca3"
+}

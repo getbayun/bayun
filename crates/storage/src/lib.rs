@@ -4,6 +4,7 @@
 
 mod accounts;
 mod catalogue;
+mod devices;
 mod ids;
 mod placement;
 mod reading;
@@ -18,8 +19,9 @@ use sqlx::{
 };
 
 pub use catalogue::{Edition, EditionData, File, LinePlace, NewLibrary, Rendition, Work, WorkData};
+pub use devices::{Device, SignedIn};
 pub use ids::{
-    EditionId, FileId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
+    EditionId, FileId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId, TokenId,
     UnixMillis, UserId, WorkId,
 };
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
@@ -80,6 +82,9 @@ pub enum Error {
     /// SQLite refused the operation, for example because of a constraint.
     #[error("database error")]
     Database(#[from] sqlx::Error),
+    /// Another account has this login.
+    #[error("this login is taken")]
+    LoginTaken,
     /// The schema couldn't be updated.
     #[error("migration failed")]
     Migration(#[from] sqlx::migrate::MigrateError),

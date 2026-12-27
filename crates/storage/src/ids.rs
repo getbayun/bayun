@@ -24,6 +24,7 @@ ids! {
     UserId: "an account",
     ProfileId: "a profile",
     RunId: "a reading run",
+    TokenId: "a device token",
 }
 
 /// A moment as Unix time in milliseconds, UTC.
