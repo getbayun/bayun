@@ -460,17 +460,26 @@ async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
 async fn a_file_that_is_still_being_copied_waits_for_the_next_scan() -> TestResult {
     let library = TestLibrary::new().await?;
     let bytes = comic(&["a"], "")?;
-    let half = bytes.len() / 2;
-    library.write("1.cbz", &bytes[..half])?;
+    library.write("1.cbz", &bytes[..1])?;
     let scanner =
         Scanner::new(library.database.clone()).with_settle_time(Duration::from_millis(500));
 
+    // The file grows until the scan ends, so the speed of the machine doesn't matter.
     let copy = async {
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        library.write("1.cbz", &bytes)
+        let mut partial = bytes[..1].to_vec();
+        loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            partial.push(0);
+            if let Err(error) = library.write("1.cbz", &partial) {
+                break error;
+            }
+        }
     };
-    let (report, copied) = tokio::join!(scanner.scan_library(library.id, NOW), copy);
-    copied?;
+    let report = tokio::select! {
+        report = scanner.scan_library(library.id, NOW) => report,
+        error = copy => return Err(error),
+    };
+    library.write("1.cbz", &bytes)?;
     let report = report?;
 
     assert_eq!(report.added, 0);
