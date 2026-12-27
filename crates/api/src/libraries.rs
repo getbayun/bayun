@@ -13,7 +13,7 @@ use crate::{
     list::{Page, Part},
     problem::Problem,
     request::{self, Administrator, PathId, Profile, Query},
-    values::{Id, Kind, Name, not_null},
+    values::{Id, Kind, Name, QuietHours, ScanInterval, not_null, nullable},
 };
 
 /// A library that someone can read.
@@ -46,6 +46,13 @@ pub(crate) struct LibrarySettings {
     root_path: String,
     /// What a file holds when its format doesn't settle it.
     default_kind: Kind,
+    /// Minutes between full scans.
+    #[schema(value_type = ScanInterval)]
+    scan_interval_minutes: u64,
+    /// When a full scan that is due may start. `null` means at any time. New files are
+    /// added at any time.
+    #[schema(required)]
+    quiet_hours: Option<QuietHours>,
 }
 
 impl From<bayun_storage::Library> for LibrarySettings {
@@ -55,6 +62,8 @@ impl From<bayun_storage::Library> for LibrarySettings {
             name: library.name,
             root_path: library.root_path,
             default_kind: library.default_kind.into(),
+            scan_interval_minutes: library.scan_interval.as_secs() / 60,
+            quiet_hours: library.quiet_hours.map(Into::into),
         }
     }
 }
@@ -88,6 +97,15 @@ pub(crate) struct ChangeLibrary {
     #[serde(default, deserialize_with = "not_null")]
     #[schema(nullable = false)]
     default_kind: Option<Kind>,
+    /// Minutes between full scans.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(nullable = false)]
+    scan_interval_minutes: Option<ScanInterval>,
+    /// When a full scan that is due may start. `null` removes the limit.
+    #[serde(default, deserialize_with = "nullable")]
+    #[schema(value_type = Option<QuietHours>)]
+    #[expect(clippy::option_option, reason = "null and a missing field differ")]
+    quiet_hours: Option<Option<QuietHours>>,
 }
 
 /// List libraries of a profile
@@ -160,7 +178,8 @@ pub(crate) async fn all_libraries(
 
 /// Add a library
 ///
-/// Nobody can read it until an account and then a profile get it.
+/// Its first scan starts at once. Nobody can read it until an account and then a profile
+/// get it.
 #[utoipa::path(
     post,
     path = "/api/v1/admin/libraries",
@@ -189,6 +208,7 @@ pub(crate) async fn add_library(
         default_kind: body.default_kind.into(),
     };
     let id = app.database.add_library(&library).await?;
+    app.scans.refresh(id);
     Ok((StatusCode::CREATED, settings(&app, id).await?))
 }
 
@@ -227,9 +247,15 @@ pub(crate) async fn change_library(
         name: body.name.map(|Name(name)| name),
         root_path,
         default_kind: body.default_kind.map(Kind::into),
+        scan_interval_minutes: body.scan_interval_minutes.map(|interval| interval.0),
+        quiet_hours: body
+            .quiet_hours
+            .map(|hours| hours.and_then(QuietHours::stored)),
     };
     // When there is no such library, reading it below says so.
-    app.database.change_library(LibraryId(id), &change).await?;
+    if app.database.change_library(LibraryId(id), &change).await? {
+        app.scans.refresh(LibraryId(id));
+    }
     settings(&app, LibraryId(id)).await
 }
 
@@ -258,6 +284,7 @@ pub(crate) async fn remove_library(
     PathId(id): PathId,
 ) -> Result<StatusCode, Problem> {
     let existed = app.database.remove_library(LibraryId(id)).await?;
+    app.scans.remove(LibraryId(id));
     existed
         .then_some(StatusCode::NO_CONTENT)
         .ok_or_else(Problem::not_found)

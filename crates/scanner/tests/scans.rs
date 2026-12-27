@@ -170,12 +170,21 @@ async fn new_settings_work_without_a_scan_and_a_new_folder_with_one() -> TestRes
     };
     server.database.change_library(library, &change).await?;
     server.scans.refresh(library);
-    server.wait_until(|jobs| !is_planned(jobs[0].state)).await?;
+    let wait = async {
+        while server.full_scans(library).await? < 2 {
+            sleep(Duration::from_millis(20)).await;
+        }
+        TestResult::Ok(())
+    };
+    timeout(Duration::from_secs(30), wait).await??;
     server.wait_until_idle(1).await?;
 
     server.database.remove_library(library).await?;
     server.scans.remove(library);
     assert_eq!(server.scans.active_jobs(), []);
+    // A request that comes too late leaves nothing on the list.
+    server.scans.request(library);
+    server.wait_until(<[_]>::is_empty).await?;
     server.scans.stop().await;
     Ok(())
 }

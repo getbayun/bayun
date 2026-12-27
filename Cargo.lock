@@ -116,6 +116,7 @@ dependencies = [
  "argon2",
  "axum",
  "bayun-domain",
+ "bayun-scanner",
  "bayun-storage",
  "blake3",
  "getrandom",
@@ -175,6 +176,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "bayun-api",
+ "bayun-scanner",
  "bayun-storage",
  "rpassword",
  "tempfile",

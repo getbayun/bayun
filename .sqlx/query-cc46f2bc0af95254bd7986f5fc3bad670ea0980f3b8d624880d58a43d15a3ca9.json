@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM scan_problem\n                 WHERE library_id = ? AND relative_path = ? AND problem = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "cc46f2bc0af95254bd7986f5fc3bad670ea0980f3b8d624880d58a43d15a3ca9"
+}

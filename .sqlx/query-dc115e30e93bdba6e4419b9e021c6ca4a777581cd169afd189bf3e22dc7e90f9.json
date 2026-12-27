@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT relative_path AS \"relative_path!\", problem AS \"problem!\", detail\n               FROM (SELECT relative_path, problem, detail FROM scan_problem\n                     WHERE library_id = ?1\n                     UNION ALL\n                     SELECT relative_path, problem, problem_detail FROM file\n                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL)\n               WHERE (relative_path, problem) > (?2, ?3)\n               ORDER BY relative_path, problem LIMIT ?4",
+  "describe": {
+    "columns": [
+      {
+        "name": "relative_path!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "problem!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "problem"
+          }
+        }
+      },
+      {
+        "name": "detail",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "problem_detail"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "dc115e30e93bdba6e4419b9e021c6ca4a777581cd169afd189bf3e22dc7e90f9"
+}

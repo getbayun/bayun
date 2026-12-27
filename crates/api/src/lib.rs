@@ -5,6 +5,7 @@
 mod accounts;
 mod attempts;
 mod health;
+mod jobs;
 mod libraries;
 mod list;
 mod problem;
@@ -17,6 +18,7 @@ mod values;
 use std::{net::IpAddr, sync::Arc};
 
 use axum::Router;
+use bayun_scanner::Scans;
 use bayun_storage::Database;
 use tokio::{sync::Semaphore, task::spawn_blocking};
 use utoipa::{
@@ -36,6 +38,7 @@ const HASHED_AT_ONCE: usize = 2;
 /// What the handlers share.
 struct App {
     database: Database,
+    scans: Scans,
     trusted_proxies: Vec<IpAddr>,
     attempts: Attempts,
     hashing: Arc<Semaphore>,
@@ -108,6 +111,10 @@ fn routes() -> OpenApiRouter<Arc<App>> {
             libraries::change_library,
             libraries::remove_library
         ))
+        .routes(routes!(jobs::scan))
+        .routes(routes!(jobs::problems))
+        .routes(routes!(jobs::jobs))
+        .routes(routes!(jobs::server))
         .routes(routes!(accounts::accounts, accounts::add_account))
         .routes(routes!(accounts::change_account, accounts::delete_account))
 }
@@ -115,9 +122,10 @@ fn routes() -> OpenApiRouter<Arc<App>> {
 /// All addresses of the server. It has to be served with the address of the client as
 /// [`axum::extract::ConnectInfo`]. Only `trusted_proxies` can name another one in
 /// `X-Forwarded-For`.
-pub fn router(database: Database, trusted_proxies: &[IpAddr]) -> Router {
+pub fn router(database: Database, scans: Scans, trusted_proxies: &[IpAddr]) -> Router {
     let app = App {
         database,
+        scans,
         trusted_proxies: trusted_proxies.iter().map(IpAddr::to_canonical).collect(),
         attempts: Attempts::default(),
         hashing: Arc::new(Semaphore::new(HASHED_AT_ONCE)),
@@ -137,6 +145,7 @@ mod tests {
         body::{Body, to_bytes},
         http::{Method, Request, StatusCode, header},
     };
+    use bayun_scanner::Scanner;
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
@@ -146,7 +155,8 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("bayun.db");
         let database = Database::open(&path).await.unwrap();
-        let answer = send(router(database.clone(), &[]), method, uri).await;
+        let scans = Scans::new(Scanner::new(database.clone()));
+        let answer = send(router(database.clone(), scans, &[]), method, uri).await;
         database.close().await;
         answer
     }

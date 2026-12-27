@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT relative_path, problem, detail FROM scan_problem\n             WHERE library_id = ?1\n               AND (?2 = '' OR relative_path = ?2\n                    OR substr(relative_path, 1, length(?2) + 1) = ?2 || '/')",
+  "describe": {
+    "columns": [
+      {
+        "name": "relative_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scan_problem",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "problem",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scan_problem",
+            "name": "problem"
+          }
+        }
+      },
+      {
+        "name": "detail",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scan_problem",
+            "name": "detail"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "7a24910e64d8e1e9ae42b7bbc501dd20457b03cd646faf1aefe1d93a93d8bd55"
+}

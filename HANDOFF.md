@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, and devices can sign in and be disconnected, but nothing starts the scanner yet.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, but it doesn't send comics yet.
 
 ## 1. Goal
 
@@ -135,7 +135,7 @@ bayun/
 
 ## 6. Database schema
 
-The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, and the fourth one whether a number is a volume or a chapter. The migrations are the only source of truth for tables that exist.
+The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, the fourth one whether a number is a volume or a chapter, and the fifth one quiet hours, finished scans and files that need attention. The migrations are the only source of truth for tables that exist.
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
@@ -346,7 +346,10 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/libraries` | libraries of the profile in `X-Profile-Id` |
 | GET, POST, PATCH, DELETE | `/api/v1/admin/accounts/...` | accounts, roles and scope (admin); invitations from stage 4 |
 | GET, POST, PATCH, DELETE | `/api/v1/admin/libraries/...` | libraries and their folders (admin) |
-| POST | `/api/v1/admin/libraries/{id}/scans` | start a scan (admin) |
+| POST | `/api/v1/admin/libraries/{id}/scans` | ask for a full scan; it joins one that already waits (admin) |
+| GET | `/api/v1/admin/libraries/{id}/problems` | files that need attention (admin) |
+| GET | `/api/v1/admin/jobs?state=&library_id=&needs_attention=&cursor=` | what the server does in the background (admin) |
+| GET | `/api/v1/admin/server` | the time zone of the server (admin) |
 | GET | `/api/v1/series?q=&cursor=` | list and search series |
 | GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
@@ -379,11 +382,11 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 ### Stage 2: comics API
 - Endpoints from section 7, `openapi.json` checked in CI.
 - Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by fingerprint (ADR-0069).
-- The server runs `Scanner::keep_up_to_date` for every library and shows its notices, such as the one about the limit on watched folders. A manual scan of a library calls `scan_library`.
+- `Scans` runs one scan at a time on the whole server, keeps the last finished ones and lists the files that need attention (ADR-0073). The limit on watched folders is only in the log.
 - JPEG XL pages: thumbnails need a decoder, and older devices may need the page in another format. The second one changes the rule of sending the original, so it needs an ADR first.
 - Works in a series are sorted like this: volumes, then chapters together with numbers of an unknown unit, then works without a number. Inside each group, by `number_sort` with empty values last, then by `sort_name` (ADR-0067). Different titles can have equal sorting keys, such as "Übung" and "Ubung", so every list also needs the identifier at the end.
 - The years of a series are computed from the dates of its editions.
-- Quiet hours: a time of day when the periodic scan may run. Watching and a manual scan work at any time.
+- Quiet hours of a library limit only the periodic scan. The first scan after a start, watching and a manual scan work at any time (ADR-0073).
 - **Done when** integration tests pass the full path: token, series, page, saving and reading progress. Two profiles don't see each other's progress, someone else's profile is rejected, and content outside a profile's scope returns 404, also for thumbnails and files.
 
 ### Stage 3: Mihon

@@ -1,0 +1,170 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: JobId\", library_id AS \"library!: LibraryId\",\n                      folder AS \"folder!\", started_at AS \"started_at: UnixMillis\",\n                      ended_at AS \"ended_at: UnixMillis\", error, added, changed, moved,\n                      returned, missing, skipped_cbr, problems\n               FROM job\n               WHERE kind = 'scan' AND (?1 IS NULL OR library_id = ?1)\n                 AND (NOT ?2 OR error IS NOT NULL OR problems > 0)\n                 AND (?3 IS NULL OR id < ?3)\n               ORDER BY id DESC LIMIT ?4",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: JobId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "library!: LibraryId",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "library_id"
+          }
+        }
+      },
+      {
+        "name": "folder!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "folder"
+          }
+        }
+      },
+      {
+        "name": "started_at: UnixMillis",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "ended_at: UnixMillis",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "ended_at"
+          }
+        }
+      },
+      {
+        "name": "error",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "name": "added",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "added"
+          }
+        }
+      },
+      {
+        "name": "changed",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "changed"
+          }
+        }
+      },
+      {
+        "name": "moved",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "moved"
+          }
+        }
+      },
+      {
+        "name": "returned",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "returned"
+          }
+        }
+      },
+      {
+        "name": "missing",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "missing"
+          }
+        }
+      },
+      {
+        "name": "skipped_cbr",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "skipped_cbr"
+          }
+        }
+      },
+      {
+        "name": "problems",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "problems"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "222aee2088a1d98c21c13d32c0c391585ee9d0092eeac9bebf50256745f56c27"
+}

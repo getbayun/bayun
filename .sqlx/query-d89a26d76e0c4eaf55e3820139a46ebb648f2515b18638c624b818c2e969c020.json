@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM job WHERE library_id = ?1 AND id NOT IN (\n               SELECT id FROM job WHERE library_id = ?1 ORDER BY id DESC LIMIT ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d89a26d76e0c4eaf55e3820139a46ebb648f2515b18638c624b818c2e969c020"
+}

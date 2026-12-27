@@ -139,7 +139,14 @@ async fn a_request_names_a_profile_of_its_account() -> TestResult {
         let answer = libraries(&server, &reader, &[other]).await?;
         assert_eq!(kind(&answer), (403, "forbidden"));
     }
-    for uri in ["account", "profiles", "admin/libraries", "admin/accounts"] {
+    for uri in [
+        "account",
+        "profiles",
+        "admin/libraries",
+        "admin/accounts",
+        "admin/jobs",
+        "admin/server",
+    ] {
         let answer = server.get(uri, &reader).await?;
         assert_eq!(kind(&answer), (403, "forbidden"), "{uri}");
     }
@@ -172,6 +179,10 @@ async fn a_reader_shares_only_what_the_account_has() -> TestResult {
         ("POST", "admin/accounts"),
         ("PATCH", "admin/accounts/1"),
         ("DELETE", "admin/accounts/1"),
+        ("POST", "admin/libraries/1/scans"),
+        ("GET", "admin/libraries/1/problems"),
+        ("GET", "admin/jobs"),
+        ("GET", "admin/server"),
     ] {
         let answer = server
             .send(method, uri, &reader, CLIENT, &json!({}))

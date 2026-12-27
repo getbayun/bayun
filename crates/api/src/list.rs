@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde::{Deserialize, Serialize};
-use utoipa::{IntoParams, ToSchema};
+use utoipa::{
+    IntoParams, ToSchema,
+    openapi::{Array, Ref},
+};
 
 use crate::values::Id;
 
 /// A part of a list. Every list has this shape.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct Page<T> {
+pub(crate) struct Page<T: ToSchema> {
     /// The items of this part.
+    #[schema(schema_with = references::<T>)]
     pub(crate) items: Vec<T>,
     /// Sent back as `cursor`, it gives the next part. `null` at the end.
     #[schema(required)]
     pub(crate) next_cursor: Option<String>,
 }
 
-impl<T> Page<T> {
+impl<T: ToSchema> Page<T> {
     /// Makes a part from items read with one more than `limit`, which shows whether
     /// there is a next part.
     pub(crate) fn new(mut items: Vec<T>, limit: Limit, cursor: impl Fn(&T) -> String) -> Self {
@@ -25,6 +29,11 @@ impl<T> Page<T> {
         let next_cursor = items.last().filter(|_| has_next).map(cursor);
         Self { items, next_cursor }
     }
+}
+
+/// Refers to the schema of the items instead of repeating it in every list.
+fn references<T: ToSchema>() -> Array {
+    Array::new(Ref::from_schema_name(T::name()))
 }
 
 /// Which part of a list to send.

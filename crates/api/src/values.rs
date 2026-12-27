@@ -132,6 +132,105 @@ where
     T::deserialize(deserializer).map(Some)
 }
 
+/// Reads a field of `PATCH` where `null` clears the value. The outer nothing means that
+/// it was left out.
+#[expect(clippy::option_option, reason = "null and a missing field differ")]
+pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer).map(Some)
+}
+
+/// A part of every day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields, try_from = "TimesOfDay")]
+pub(crate) struct QuietHours {
+    /// When they start.
+    from: TimeOfDay,
+    /// When they end. An earlier time than `from` is on the next day.
+    to: TimeOfDay,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TimesOfDay {
+    from: TimeOfDay,
+    to: TimeOfDay,
+}
+
+impl TryFrom<TimesOfDay> for QuietHours {
+    type Error = &'static str;
+
+    fn try_from(TimesOfDay { from, to }: TimesOfDay) -> Result<Self, Self::Error> {
+        if from == to {
+            return Err("quiet hours can't start and end at the same time");
+        }
+        Ok(Self { from, to })
+    }
+}
+
+impl From<bayun_domain::QuietHours> for QuietHours {
+    fn from(hours: bayun_domain::QuietHours) -> Self {
+        Self {
+            from: TimeOfDay(hours.from()),
+            to: TimeOfDay(hours.to()),
+        }
+    }
+}
+
+impl QuietHours {
+    pub(crate) fn stored(self) -> Option<bayun_domain::QuietHours> {
+        bayun_domain::QuietHours::new(self.from.0, self.to.0)
+    }
+}
+
+/// A time of day in the time zone of the server, in minutes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
+#[schema(value_type = String, pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$", example = "02:00")]
+pub(crate) struct TimeOfDay(u16);
+
+impl TryFrom<String> for TimeOfDay {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let part = |part: &str, limit| {
+            let is_right = part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_digit());
+            let number = part.parse::<u16>().ok().filter(|_| is_right);
+            number.filter(|number| *number < limit)
+        };
+        let time = text
+            .split_once(':')
+            .and_then(|(hour, minute)| Some(Self(part(hour, 24)? * 60 + part(minute, 60)?)));
+        time.ok_or("a time has to look like 02:00")
+    }
+}
+
+impl Serialize for TimeOfDay {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:02}:{:02}", self.0 / 60, self.0 % 60))
+    }
+}
+
+/// Minutes between full scans of a library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(try_from = "u32")]
+#[schema(value_type = u32, minimum = 1, maximum = 525_600, example = 1440)]
+pub(crate) struct ScanInterval(pub(crate) u32);
+
+impl TryFrom<u32> for ScanInterval {
+    type Error = &'static str;
+
+    fn try_from(minutes: u32) -> Result<Self, Self::Error> {
+        match minutes {
+            1..=525_600 => Ok(Self(minutes)),
+            _ => Err("the interval has to be from a minute to a year"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -146,5 +245,16 @@ mod tests {
         assert_eq!(serde_json::from_value::<Id>(json!("12")).unwrap(), Id(12));
         assert!(serde_json::from_value::<Id>(json!(12)).is_err());
         assert!(serde_json::from_value::<Name>(json!(" ")).is_err());
+
+        let hours = json!({"from": "22:05", "to": "06:00"});
+        let read = serde_json::from_value::<QuietHours>(hours.clone()).unwrap();
+        assert_eq!(json!(read), hours);
+        for wrong in ["24:00", "02:60", "2:00", "+2:00", "0200", "22:05"] {
+            let hours = json!({"from": "22:05", "to": wrong});
+            assert!(
+                serde_json::from_value::<QuietHours>(hours).is_err(),
+                "{wrong}"
+            );
+        }
     }
 }

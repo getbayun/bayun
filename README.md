@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The server starts, but it has only accounts, profiles and libraries, and no comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
+> **Status: early development.** The server scans libraries of comics and has accounts and profiles, but it doesn't send any comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 
@@ -43,6 +43,8 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
+
+Quiet hours of a library, when its periodic scan may start, are in the time zone of the system. In a container, set it with `TZ`, for example `TZ=Europe/Warsaw`.
 
 The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you open it to the internet, and add its address to `BAYUN_TRUSTED_PROXIES`. Otherwise all clients share one limit of sign-in attempts.
 

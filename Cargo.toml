@@ -16,6 +16,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 bayun-api = { path = "crates/api" }
 bayun-domain = { path = "crates/domain" }
 bayun-formats = { path = "crates/formats" }
+bayun-scanner = { path = "crates/scanner" }
 bayun-storage = { path = "crates/storage" }
 blake3 = "1.8"
 getrandom = { version = "0.4", features = ["std"] }

@@ -138,8 +138,17 @@ impl Scans {
 async fn keep(inner: Arc<Inner>, library: LibraryId, live: Arc<Live>) {
     loop {
         let report = |notice| log(library, notice);
-        match inner.scanner.keep_up_to_date(library, &live, report).await {
-            Err(ScanError::Stopped | ScanError::NoLibrary) => return,
+        let result = inner.scanner.keep_up_to_date(library, &live, report).await;
+        live.end();
+        match result {
+            Err(ScanError::Stopped) => return,
+            Err(ScanError::NoLibrary) => {
+                // It was removed at the same moment as someone asked for a scan.
+                let libraries = inner.libraries.lock();
+                let mut libraries = libraries.unwrap_or_else(PoisonError::into_inner);
+                libraries.kept.remove(&library);
+                return;
+            }
             Err(error) => {
                 error!(
                     library = library.0,
