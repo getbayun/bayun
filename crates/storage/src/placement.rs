@@ -31,6 +31,8 @@ pub struct CataloguedFile {
     pub work: WorkId,
     /// The place of the work in the catalogue.
     pub place: ComicPlace,
+    /// Whether the work collects other volumes, so it has no number (ADR-0026).
+    pub is_collected: bool,
     /// Names of the edition's fields that a person corrected.
     pub locked_fields: Vec<String>,
 }
@@ -90,6 +92,9 @@ impl Database {
                       work.title, work.sort_title,
                       edition.language, edition.publisher, edition.published,
                       edition.locked_fields,
+                      EXISTS (SELECT 1 FROM edition_coverage
+                              WHERE edition_id = edition.id AND unit = 'volume')
+                          AS "is_collected!: bool",
                       series_work.series_id AS "series?: SeriesId",
                       series_work.number_text, series_work.number_sort,
                       series_work.number_unit,
@@ -135,6 +140,7 @@ impl Database {
                             sort_name: row.sort_name.unwrap_or_default(),
                         }),
                     },
+                    is_collected: row.is_collected,
                     locked_fields: serde_json::from_str(&row.locked_fields)?,
                 })
             })
@@ -190,17 +196,24 @@ impl Database {
             let text = place.number.as_ref().map(|number| &number.text);
             let sort = place.number.as_ref().and_then(|number| number.sort);
             let unit = place.unit.map(CoverageUnit::as_str);
-            // A person may have put the work in the same series. Their entry stays.
+            // A person may have put the work in the same series. Their entry stays. A volume
+            // that they marked as collected during the scan gets no number either.
             sqlx::query!(
                 "INSERT INTO series_work (series_id, work_id, number_text, number_sort,
                                           number_unit, sort_name, from_folder)
-                 VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING",
+                 SELECT ?1, ?2, CASE WHEN NOT is_collected THEN ?3 END,
+                        CASE WHEN NOT is_collected THEN ?4 END,
+                        CASE WHEN NOT is_collected THEN ?5 END, ?6, 1
+                 FROM (SELECT EXISTS (SELECT 1 FROM edition_coverage
+                                      WHERE edition_id = ?7 AND unit = 'volume') AS is_collected)
+                 WHERE true ON CONFLICT DO NOTHING",
                 place.series,
                 work,
                 text,
                 sort,
                 unit,
                 place.sort_name,
+                edition,
             )
             .execute(&mut *transaction)
             .await?;

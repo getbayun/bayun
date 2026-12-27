@@ -12,11 +12,11 @@ use std::{
     time::Duration,
 };
 
-use bayun_domain::{CbzManifest, CoverageUnit, FileState, Fraction, Kind, Position};
+use bayun_domain::{CbzManifest, Coverage, CoverageUnit, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
-    AccountChange, Database, LibraryId, NewLibrary, PlaceReport, ProfileChange, ProfileId,
-    Progress, Publication, RenditionId, SeriesFolder, UnixMillis, Work,
+    AccountChange, Database, EditionChange, LibraryId, NewLibrary, PlaceReport, ProfileChange,
+    ProfileId, Progress, RenditionId, SeriesFolder, UnixMillis, Work,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -308,14 +308,13 @@ async fn a_corrected_edition_survives_a_rescan() -> TestResult {
     library.write("1.cbz", &comic(&["a"], info)?)?;
     library.scan().await?;
     let edition = library.only_work().await?.editions[0].id;
-    let corrected = Publication {
-        language: Some("en".into()),
-        publisher: Some("Right".into()),
-        published: None,
+    let corrected = EditionChange {
+        publisher: Some(Some("Right".into())),
+        ..EditionChange::default()
     };
     library
         .database
-        .correct_publication(edition, &corrected)
+        .correct_edition(edition, &corrected)
         .await?;
 
     let info = "<LanguageISO>pl</LanguageISO><Publisher>Wrong again</Publisher><Year>2012</Year>";
@@ -850,5 +849,80 @@ async fn a_chapter_without_a_marker_is_reported_in_every_scan() -> TestResult {
         .await?;
     assert_eq!(other.problems.len(), 0);
     assert_eq!(library.places().await?.len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_collected_volume_has_no_number_of_its_own() -> TestResult {
+    let library = TestLibrary::new().await?;
+    for (path, page) in [
+        ("Senvar/Senvar v01.cbz", "a"),
+        ("Senvar/Senvar v02.cbz", "b"),
+        ("Senvar/Senvar Deluxe v01.cbz", "c"),
+    ] {
+        library.write(path, &comic(&[page], "")?)?;
+    }
+    let report = library.scan().await?;
+    let same = |report: &ScanReport| {
+        let problems = report.problems.iter();
+        let same = problems.filter(|(_, problem)| matches!(problem, Problem::SameNumber { .. }));
+        same.count()
+    };
+    assert_eq!(same(&report), 1);
+    let works = library.works().await?;
+    let edition = |title: &str| {
+        let work = works.iter().find(|work| work.data.title == title);
+        work.map(|work| (work.id, work.editions[0].id))
+            .ok_or("no work")
+    };
+    let covers = |unit, from, to| -> TestResult<_> {
+        Ok(EditionChange {
+            coverage: Some(vec![Coverage::new(unit, from, to)?]),
+            ..EditionChange::default()
+        })
+    };
+    let (deluxe, deluxe_edition) = edition("Senvar Deluxe v01")?;
+    let (regular, regular_edition) = edition("Senvar v01")?;
+    let volumes = covers(CoverageUnit::Volume, 1.0, 3.0)?;
+    let chapters = covers(CoverageUnit::Chapter, 1.0, 8.0)?;
+    let database = &library.database;
+    // A scan that began before the correction still has the number.
+    let files = database.catalogued_files(library.id).await?;
+    let old = files
+        .iter()
+        .find(|file| file.work == deluxe)
+        .ok_or("no file")?;
+    assert!(
+        old.place
+            .series
+            .as_ref()
+            .is_some_and(|place| place.number.is_some())
+    );
+    database.correct_edition(deluxe_edition, &volumes).await?;
+    database.correct_edition(regular_edition, &chapters).await?;
+    let has_number = async |work| -> TestResult<bool> {
+        Ok(database.series_of_work(work).await?[0].1.is_some())
+    };
+    assert!(!has_number(deluxe).await?);
+    database
+        .place_comic(deluxe, deluxe_edition, &old.place)
+        .await?;
+    assert!(!has_number(deluxe).await?, "an old number came back");
+    assert!(
+        has_number(regular).await?,
+        "chapters don't make it collected"
+    );
+
+    assert_eq!(same(&library.scan().await?), 0);
+    assert!(!has_number(deluxe).await? && has_number(regular).await?);
+
+    let nothing = EditionChange {
+        coverage: Some(Vec::new()),
+        ..EditionChange::default()
+    };
+    let to_scan = database.correct_edition(deluxe_edition, &nothing).await?;
+    assert_eq!(to_scan, Some(vec![library.id]));
+    assert_eq!(same(&library.scan().await?), 1);
+    assert!(has_number(deluxe).await?);
     Ok(())
 }

@@ -8,6 +8,8 @@ mod browse;
 mod catalogue;
 mod covers;
 mod devices;
+mod duplicates;
+mod editions;
 mod ids;
 mod jobs;
 mod libraries;
@@ -37,6 +39,8 @@ pub use browse::{
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use covers::{CoverAddress, CoverResult, WantedCover};
 pub use devices::{Device, SignedIn};
+pub use duplicates::{DuplicateFile, Duplicates};
+pub use editions::{EditionChange, EditionDetails, PlaceInLine};
 pub use ids::{
     EditionId, FileId, JobId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
     TitleId, TokenId, UnixMillis, UserId, WorkId,
@@ -118,6 +122,9 @@ pub enum Error {
     /// The series already has this title.
     #[error("the series already has this title")]
     SeriesTitleTaken,
+    /// The work of an edition isn't in the series of the line.
+    #[error("the work isn't in this series")]
+    NotInSeries,
     /// The library doesn't exist, or the account can't use it.
     #[error("there is no such library")]
     NoLibrary,

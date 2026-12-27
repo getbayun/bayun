@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH listed AS (\n                   SELECT fingerprint, size FROM file\n                   WHERE missing_since IS NULL AND fingerprint IS NOT NULL\n                     AND (size < ?1 OR (size = ?1 AND fingerprint > ?2))\n                   GROUP BY fingerprint, size\n                   HAVING count(*) > 1 AND (?3 IS NULL OR max(library_id = ?3))\n                   ORDER BY size DESC, fingerprint LIMIT ?4)\n               SELECT listed.size AS \"size!\", listed.fingerprint AS \"fingerprint!\",\n                      file.library_id AS \"library: LibraryId\", file.relative_path,\n                      edition.work_id AS \"work: WorkId\"\n               FROM listed\n               JOIN file ON file.fingerprint = listed.fingerprint AND file.size = listed.size\n                        AND file.missing_since IS NULL\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               ORDER BY listed.size DESC, listed.fingerprint, file.library_id,\n                        file.relative_path",
+  "describe": {
+    "columns": [
+      {
+        "name": "size!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "size"
+          }
+        }
+      },
+      {
+        "name": "fingerprint!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "fingerprint"
+          }
+        }
+      },
+      {
+        "name": "library: LibraryId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "library_id"
+          }
+        }
+      },
+      {
+        "name": "relative_path",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "work: WorkId",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "work_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "898544aa46af739af82984e8b592eb9ba187b50704d8a84157fd5ab7caeed366"
+}

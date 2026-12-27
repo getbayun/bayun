@@ -49,7 +49,7 @@ impl Reader {
     }
 
     /// The same list read one item at a time.
-    async fn one_by_one(&self, uri: &str, field: &str) -> TestResult<Vec<Value>> {
+    pub(crate) async fn one_by_one(&self, uri: &str, field: &str) -> TestResult<Vec<Value>> {
         let mut read = Vec::new();
         let mut next = format!("{uri}limit=1");
         loop {
@@ -62,6 +62,13 @@ impl Reader {
         }
     }
 
+    pub(crate) async fn patch(&self, uri: &str, body: &Value) -> TestResult<Answer> {
+        let client = "203.0.113.1";
+        self.server
+            .send("PATCH", uri, &self.token, client, body)
+            .await
+    }
+
     async fn delete(&self, uri: &str) -> TestResult<Answer> {
         let client = "203.0.113.1";
         self.server
@@ -70,7 +77,7 @@ impl Reader {
     }
 }
 
-fn encoded(text: &str) -> String {
+pub(crate) fn encoded(text: &str) -> String {
     let bytes: Vec<_> = text.bytes().map(|byte| format!("%{byte:02X}")).collect();
     bytes.concat()
 }

@@ -310,36 +310,6 @@ impl Database {
         });
         Ok(Some((file.state.parse()?, manifest)))
     }
-
-    /// Saves a correction made by a person. The fields that change are locked,
-    /// so a scan won't overwrite them (ADR-0026).
-    ///
-    /// # Errors
-    ///
-    /// When the database fails.
-    pub async fn correct_publication(
-        &self,
-        edition: EditionId,
-        publication: &Publication,
-    ) -> Result<()> {
-        sqlx::query!(
-            "UPDATE edition SET
-                 language = ?1, publisher = ?2, published = ?3,
-                 locked_fields = (SELECT json_group_array(value) FROM (
-                     SELECT value FROM json_each(edition.locked_fields)
-                     UNION SELECT 'language' WHERE edition.language IS NOT ?1
-                     UNION SELECT 'publisher' WHERE edition.publisher IS NOT ?2
-                     UNION SELECT 'published' WHERE edition.published IS NOT ?3))
-             WHERE id = ?4",
-            publication.language,
-            publication.publisher,
-            publication.published,
-            edition,
-        )
-        .execute(&self.writer)
-        .await?;
-        Ok(())
-    }
 }
 
 fn json(value: Option<&impl Serialize>) -> Result<Option<String>> {

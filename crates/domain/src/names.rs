@@ -41,6 +41,18 @@ pub struct SequenceNumber {
     pub sort: Option<f64>,
 }
 
+impl SequenceNumber {
+    /// Reads a number that a person or a file states. Text that isn't one is kept, such as
+    /// "Special".
+    #[must_use]
+    pub fn read(text: &str) -> Self {
+        parse_signed_number(text).unwrap_or_else(|| Self {
+            text: text.to_owned(),
+            sort: None,
+        })
+    }
+}
+
 /// A comic in a folder: its name and what its metadata says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ComicFile {
@@ -681,13 +693,7 @@ fn number_with_unit(
 }
 
 fn metadata_number(file: &ComicFile) -> Option<SequenceNumber> {
-    let number = file.number.as_ref()?;
-    Some(
-        parse_signed_number(number).unwrap_or_else(|| SequenceNumber {
-            text: number.clone(),
-            sort: None,
-        }),
-    )
+    Some(SequenceNumber::read(file.number.as_ref()?))
 }
 
 fn metadata_volume(file: &ComicFile) -> Option<SequenceNumber> {

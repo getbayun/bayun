@@ -1,0 +1,57 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT line_id AS \"line: SeriesLineId\", line_number_text, line_number_sort,\n                      EXISTS (SELECT 1 FROM edition_coverage\n                              WHERE edition_id = edition.id AND unit = 'volume')\n                          AS \"is_collected!: bool\"\n               FROM edition WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "line: SeriesLineId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "line_id"
+          }
+        }
+      },
+      {
+        "name": "line_number_text",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "line_number_text"
+          }
+        }
+      },
+      {
+        "name": "line_number_sort",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "line_number_sort"
+          }
+        }
+      },
+      {
+        "name": "is_collected!: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "5e5d9324c6a06d2251fabfd706d6cc7793c76d9a51799ed9b9b1969d30964280"
+}

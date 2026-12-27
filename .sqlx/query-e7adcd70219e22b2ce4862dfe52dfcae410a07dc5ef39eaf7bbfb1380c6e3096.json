@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_work (series_id, work_id, number_text, number_sort,\n                                          number_unit, sort_name, from_folder)\n                 SELECT ?1, ?2, CASE WHEN NOT is_collected THEN ?3 END,\n                        CASE WHEN NOT is_collected THEN ?4 END,\n                        CASE WHEN NOT is_collected THEN ?5 END, ?6, 1\n                 FROM (SELECT EXISTS (SELECT 1 FROM edition_coverage\n                                      WHERE edition_id = ?7 AND unit = 'volume') AS is_collected)\n                 WHERE true ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "e7adcd70219e22b2ce4862dfe52dfcae410a07dc5ef39eaf7bbfb1380c6e3096"
+}

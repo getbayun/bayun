@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT edition.kind, edition.title, edition.statement,\n                      edition.edition_number AS \"number: u32\", edition.line_number_text,\n                      edition.line_number_sort, edition.language, edition.publisher,\n                      edition.published, line.series_id AS \"series?: SeriesId\",\n                      line.name AS \"line_name?\"\n               FROM edition LEFT JOIN series_line AS line ON line.id = edition.line_id\n               WHERE edition.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "statement",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "statement"
+          }
+        }
+      },
+      {
+        "name": "number: u32",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "edition_number"
+          }
+        }
+      },
+      {
+        "name": "line_number_text",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "line_number_text"
+          }
+        }
+      },
+      {
+        "name": "line_number_sort",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "line_number_sort"
+          }
+        }
+      },
+      {
+        "name": "language",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "name": "publisher",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "publisher"
+          }
+        }
+      },
+      {
+        "name": "published",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "name": "series?: SeriesId",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_line",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "line_name?",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_line",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e40428af5b3ed7a24c8524058b49c3daa735ee433b17b0a8141bb6126b52c85c"
+}

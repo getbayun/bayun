@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO edition_coverage (edition_id, unit, from_sort, to_sort)\n             VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "868888f3a46f96b81debc88abd8841a2a1cd2e5eb7b8ae6ffd4c1d0f35201993"
+}

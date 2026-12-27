@@ -5,6 +5,8 @@
 mod accounts;
 mod attempts;
 mod catalogue;
+mod duplicates;
+mod editions;
 mod health;
 mod jobs;
 mod libraries;
@@ -141,6 +143,8 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(reading::delete_history))
         .routes(routes!(catalogue::add_title))
         .routes(routes!(catalogue::delete_title))
+        .routes(routes!(editions::correct_edition))
+        .routes(routes!(duplicates::duplicates))
         .routes(routes!(libraries::all_libraries, libraries::add_library))
         .routes(routes!(
             libraries::change_library,

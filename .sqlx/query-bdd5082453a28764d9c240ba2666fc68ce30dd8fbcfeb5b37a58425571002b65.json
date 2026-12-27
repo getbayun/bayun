@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM edition_coverage WHERE edition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bdd5082453a28764d9c240ba2666fc68ce30dd8fbcfeb5b37a58425571002b65"
+}

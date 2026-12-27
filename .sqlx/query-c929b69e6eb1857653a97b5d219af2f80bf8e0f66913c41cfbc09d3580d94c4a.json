@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE edition SET\n                 title = CASE WHEN ? THEN ? ELSE title END,\n                 statement = CASE WHEN ? THEN ? ELSE statement END,\n                 edition_number = CASE WHEN ? THEN ? ELSE edition_number END,\n                 language = CASE WHEN ? THEN ? ELSE language END,\n                 publisher = CASE WHEN ? THEN ? ELSE publisher END,\n                 published = CASE WHEN ? THEN ? ELSE published END,\n                 line_id = ?, line_number_text = ?, line_number_sort = ?,\n                 locked_fields = (SELECT json_group_array(value) FROM (\n                     SELECT value FROM json_each(edition.locked_fields)\n                     UNION SELECT value FROM json_each(?)))\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "c929b69e6eb1857653a97b5d219af2f80bf8e0f66913c41cfbc09d3580d94c4a"
+}

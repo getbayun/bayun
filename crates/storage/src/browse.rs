@@ -10,8 +10,8 @@
 use bayun_domain::{CoverageUnit, Format, Kind, search_key};
 
 use crate::{
-    CoverAddress, Database, EditionId, Error, FileId, LibraryId, ProfileId, RenditionId, Result,
-    SeriesId, TitleId, WorkId, when_taken,
+    CoverAddress, Database, EditionDetails, EditionId, Error, FileId, LibraryId, ProfileId,
+    RenditionId, Result, SeriesId, TitleId, WorkId, when_taken,
 };
 
 /// The source of titles that an administrator added.
@@ -122,7 +122,7 @@ impl WorkOrder {
 }
 
 /// A work with everything in it that a profile may open.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WorkDetails {
     /// The identifier.
     pub id: WorkId,
@@ -166,20 +166,10 @@ pub struct PagePlace {
 }
 
 /// An edition with the formats that a profile may open.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct VisibleEdition {
-    /// The identifier.
-    pub id: EditionId,
-    /// What it is.
-    pub kind: Kind,
-    /// The title, when it differs from the title of the work.
-    pub title: Option<String>,
-    /// The language.
-    pub language: Option<String>,
-    /// The publisher.
-    pub publisher: Option<String>,
-    /// When it was published.
-    pub published: Option<String>,
+    /// What is known about it.
+    pub details: EditionDetails,
     /// The formats.
     pub renditions: Vec<VisibleRendition>,
 }
@@ -686,8 +676,7 @@ impl Database {
     ) -> Result<Option<WorkDetails>> {
         let rows = sqlx::query!(
             r#"SELECT work.title AS work_title, work.first_published,
-                      edition.id AS "edition: EditionId", edition.kind, edition.title,
-                      edition.language, edition.publisher, edition.published,
+                      edition.id AS "edition: EditionId",
                       rendition.id AS "rendition: RenditionId", rendition.format,
                       (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32",
                       cover.version AS "cover?"
@@ -723,16 +712,19 @@ impl Database {
                 cover: CoverAddress::new(Some(row.rendition), row.cover),
             };
             match editions.last_mut() {
-                Some(edition) if edition.id == row.edition => edition.renditions.push(rendition),
-                _ => editions.push(VisibleEdition {
-                    id: row.edition,
-                    kind: row.kind.parse()?,
-                    title: row.title,
-                    language: row.language,
-                    publisher: row.publisher,
-                    published: row.published,
-                    renditions: vec![rendition],
-                }),
+                Some(edition) if edition.details.id == row.edition => {
+                    edition.renditions.push(rendition);
+                }
+                _ => {
+                    // Nothing when the edition was deleted a moment ago.
+                    let Some(details) = self.edition(row.edition).await? else {
+                        continue;
+                    };
+                    editions.push(VisibleEdition {
+                        details,
+                        renditions: vec![rendition],
+                    });
+                }
             }
         }
 
