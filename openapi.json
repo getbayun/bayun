@@ -3847,7 +3847,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/JobResult",
-                "description": "What a finished job did."
+                "description": "What a finished job did. A backup has no files, so all its numbers are 0."
               },
               {
                 "type": "null"
@@ -3880,7 +3880,8 @@
         "type": "string",
         "description": "What a job does.",
         "enum": [
-          "scan"
+          "scan",
+          "backup"
         ]
       },
       "JobResult": {
@@ -3902,7 +3903,7 @@
               "string",
               "null"
             ],
-            "description": "Why it failed: `folder_unavailable`, `folder_empty` or `internal`. `null` means\nthat it succeeded."
+            "description": "Why it failed: `folder_unavailable`, `folder_empty` or `internal`, and for\na backup also `disk_full`. New ones can come later. `null` means that it succeeded."
           },
           "files_added": {
             "type": "integer",

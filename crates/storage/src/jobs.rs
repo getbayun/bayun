@@ -41,13 +41,33 @@ pub struct Outcome {
     pub counts: ScanCounts,
 }
 
+/// A finished daily backup to save.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupOutcome {
+    /// When it started.
+    pub started_at: UnixMillis,
+    /// When it ended.
+    pub ended_at: UnixMillis,
+    /// The short name of what stopped it, if it failed.
+    pub error: Option<String>,
+}
+
 /// A finished job from the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinishedJob {
     /// Its identifier. A later job has a larger one.
     pub id: JobId,
     /// What it did.
-    pub outcome: Outcome,
+    pub work: FinishedWork,
+}
+
+/// What a finished job did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FinishedWork {
+    /// It scanned a library.
+    Scan(Outcome),
+    /// It copied the database.
+    Backup(BackupOutcome),
 }
 
 /// Which finished jobs to read.
@@ -100,19 +120,47 @@ impl Database {
         Ok(())
     }
 
-    /// At most `limit` finished scans, the latest first.
+    /// Adds a daily backup to the history and deletes the oldest ones.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails. Nothing is saved then.
+    pub async fn add_backup_job(&self, job: &BackupOutcome) -> Result<()> {
+        let mut transaction = self.writer.begin().await?;
+        sqlx::query!(
+            "INSERT INTO job (kind, started_at, ended_at, error, added, changed, moved, returned,
+                              missing, skipped_cbr, problems)
+             VALUES ('backup', ?, ?, ?, 0, 0, 0, 0, 0, 0, 0)",
+            job.started_at,
+            job.ended_at,
+            job.error,
+        )
+        .execute(&mut *transaction)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM job WHERE kind = 'backup' AND id NOT IN (
+               SELECT id FROM job WHERE kind = 'backup' ORDER BY id DESC LIMIT ?)",
+            KEPT_JOBS,
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// At most `limit` finished jobs, the latest first.
     ///
     /// # Errors
     ///
     /// When the database fails.
     pub async fn finished_jobs(&self, filter: JobFilter, limit: u32) -> Result<Vec<FinishedJob>> {
         let rows = sqlx::query!(
-            r#"SELECT id AS "id: JobId", library_id AS "library!: LibraryId",
-                      folder AS "folder!", started_at AS "started_at: UnixMillis",
+            r#"SELECT id AS "id: JobId", library_id AS "library: LibraryId", folder,
+                      started_at AS "started_at: UnixMillis",
                       ended_at AS "ended_at: UnixMillis", error, added, changed, moved,
                       returned, missing, skipped_cbr, problems
                FROM job
-               WHERE kind = 'scan' AND (?1 IS NULL OR library_id = ?1)
+               WHERE kind IN ('scan', 'backup') AND (?1 IS NULL OR library_id = ?1)
                  AND (NOT ?2 OR error IS NOT NULL OR problems > 0)
                  AND (?3 IS NULL OR id < ?3)
                ORDER BY id DESC LIMIT ?4"#,
@@ -123,24 +171,32 @@ impl Database {
         )
         .fetch_all(&self.reader)
         .await?;
-        let jobs = rows.into_iter().map(|row| FinishedJob {
-            id: row.id,
-            outcome: Outcome {
-                library: row.library,
-                folder: row.folder,
-                started_at: row.started_at,
-                ended_at: row.ended_at,
-                error: row.error,
-                counts: ScanCounts {
-                    added: row.added,
-                    changed: row.changed,
-                    moved: row.moved,
-                    returned: row.returned,
-                    missing: row.missing,
-                    skipped_cbr: row.skipped_cbr,
-                    problems: row.problems,
-                },
-            },
+        let jobs = rows.into_iter().map(|row| {
+            // Only a backup has no library.
+            let work = match row.library {
+                None => FinishedWork::Backup(BackupOutcome {
+                    started_at: row.started_at,
+                    ended_at: row.ended_at,
+                    error: row.error,
+                }),
+                Some(library) => FinishedWork::Scan(Outcome {
+                    library,
+                    folder: row.folder.unwrap_or_default(),
+                    started_at: row.started_at,
+                    ended_at: row.ended_at,
+                    error: row.error,
+                    counts: ScanCounts {
+                        added: row.added,
+                        changed: row.changed,
+                        moved: row.moved,
+                        returned: row.returned,
+                        missing: row.missing,
+                        skipped_cbr: row.skipped_cbr,
+                        problems: row.problems,
+                    },
+                }),
+            };
+            FinishedJob { id: row.id, work }
         });
         Ok(jobs.collect())
     }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use axum::{Json, extract::State, http::StatusCode};
 use bayun_scanner::{ActiveJob, ActiveState};
-use bayun_storage::{FinishedJob, JobFilter, JobId, LibraryId};
+use bayun_storage::{FinishedJob, FinishedWork, JobFilter, JobId, LibraryId, ScanCounts};
 use jiff::ZonedDateTime;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -23,7 +23,10 @@ use crate::{
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum JobKind {
+    /// Looks for changes in a library.
     Scan,
+    /// Makes the daily copy of the database.
+    Backup,
 }
 
 /// How far a job is.
@@ -64,7 +67,7 @@ pub(crate) struct Job {
     /// How much a running job has done.
     #[schema(required)]
     progress: Option<Progress>,
-    /// What a finished job did.
+    /// What a finished job did. A backup has no files, so all its numbers are 0.
     #[schema(required)]
     result: Option<JobResult>,
 }
@@ -82,8 +85,8 @@ pub(crate) struct Progress {
 /// What a finished job did.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct JobResult {
-    /// Why it failed: `folder_unavailable`, `folder_empty` or `internal`. `null` means
-    /// that it succeeded.
+    /// Why it failed: `folder_unavailable`, `folder_empty` or `internal`, and for
+    /// a backup also `disk_full`. New ones can come later. `null` means that it succeeded.
     #[schema(required)]
     error: Option<String>,
     /// New files.
@@ -140,27 +143,42 @@ impl From<ActiveJob> for Job {
 }
 
 impl From<FinishedJob> for Job {
-    fn from(job: FinishedJob) -> Self {
-        let (id, job) = (job.id, job.outcome);
+    fn from(FinishedJob { id, work }: FinishedJob) -> Self {
+        let (kind, library, folder) = match &work {
+            FinishedWork::Scan(scan) => {
+                let folder = Some(scan.folder.clone());
+                (JobKind::Scan, Some(Id(scan.library.0)), folder)
+            }
+            FinishedWork::Backup(_) => (JobKind::Backup, None, None),
+        };
+        let (started_at, ended_at, error, counts) = match work {
+            FinishedWork::Scan(scan) => (scan.started_at, scan.ended_at, scan.error, scan.counts),
+            FinishedWork::Backup(backup) => (
+                backup.started_at,
+                backup.ended_at,
+                backup.error,
+                ScanCounts::default(),
+            ),
+        };
         Self {
             id: Some(Id(id.0)),
-            kind: JobKind::Scan,
+            kind,
             state: JobState::Finished,
-            library_id: Some(Id(job.library.0)),
-            folder: Some(job.folder),
+            library_id: library,
+            folder,
             starts_at: None,
-            started_at: Some(Moment(job.started_at)),
-            ended_at: Some(Moment(job.ended_at)),
+            started_at: Some(Moment(started_at)),
+            ended_at: Some(Moment(ended_at)),
             progress: None,
             result: Some(JobResult {
-                error: job.error,
-                files_added: job.counts.added,
-                files_changed: job.counts.changed,
-                files_moved: job.counts.moved,
-                files_returned: job.counts.returned,
-                files_missing: job.counts.missing,
-                files_skipped: job.counts.skipped_cbr,
-                needs_attention: job.counts.problems,
+                error,
+                files_added: counts.added,
+                files_changed: counts.changed,
+                files_moved: counts.moved,
+                files_returned: counts.returned,
+                files_missing: counts.missing,
+                files_skipped: counts.skipped_cbr,
+                needs_attention: counts.problems,
             }),
         }
     }

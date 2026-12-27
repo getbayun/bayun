@@ -4,6 +4,7 @@
 
 use std::{fs, time::Duration};
 
+use bayun_storage::{BackupOutcome, UnixMillis};
 use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
 
@@ -187,5 +188,33 @@ async fn the_schedule_can_be_changed() -> TestResult {
     let settings = server.get("admin/server", &admin).await?.body;
     let offset = settings["utc_offset"].as_str().ok_or("no offset")?;
     assert_eq!(offset.len(), 6, "{offset}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_backup_is_on_the_list_of_jobs() -> TestResult {
+    let server = Server::new().await?;
+    let (admin, _) = server.sign_in("tavi").await?;
+    let backup = BackupOutcome {
+        started_at: UnixMillis(0),
+        ended_at: UnixMillis(1_000),
+        error: Some("disk_full".into()),
+    };
+    server.database.add_backup_job(&backup).await?;
+    let jobs = server
+        .get("admin/jobs?needs_attention=true", &admin)
+        .await?
+        .body;
+    let job = &jobs["items"][0];
+    assert_eq!(
+        (&job["kind"], &job["state"]),
+        (&json!("backup"), &json!("finished"))
+    );
+    assert_eq!(
+        (&job["library_id"], &job["folder"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(job["ended_at"], "1970-01-01T00:00:01.000Z");
+    assert_eq!(job["result"]["error"], "disk_full");
     Ok(())
 }

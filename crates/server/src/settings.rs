@@ -10,6 +10,7 @@ use tracing::Level;
 
 const DATA_DIR: &str = "BAYUN_DATA_DIR";
 const CACHE_DIR: &str = "BAYUN_CACHE_DIR";
+const BACKUP_DIR: &str = "BAYUN_BACKUP_DIR";
 const LISTEN: &str = "BAYUN_LISTEN";
 const TRUSTED_PROXIES: &str = "BAYUN_TRUSTED_PROXIES";
 const LOG: &str = "BAYUN_LOG";
@@ -21,6 +22,8 @@ pub(crate) struct Settings {
     pub(crate) data_dir: PathBuf,
     /// Holds thumbnails and can be deleted.
     pub(crate) cache_dir: PathBuf,
+    /// Holds copies of the database, best on another disk.
+    pub(crate) backup_dir: PathBuf,
     pub(crate) listen: SocketAddr,
     /// Proxies whose `X-Forwarded-For` is believed.
     pub(crate) trusted_proxies: Vec<IpAddr>,
@@ -48,6 +51,7 @@ impl Settings {
     ) -> Result<Self, SettingsError> {
         let mut data_dir = PathBuf::new();
         let mut cache_dir = PathBuf::new();
+        let mut backup_dir = PathBuf::new();
         let mut listen = SocketAddr::from(([127, 0, 0, 1], 7296));
         let mut trusted_proxies = Vec::new();
         let mut log = Level::INFO;
@@ -56,6 +60,7 @@ impl Settings {
             match &*name.to_string_lossy() {
                 DATA_DIR => data_dir = value.into(),
                 CACHE_DIR => cache_dir = value.into(),
+                BACKUP_DIR => backup_dir = value.into(),
                 LISTEN => {
                     let address = text.and_then(|text| text.parse().ok());
                     listen = address.ok_or(SettingsError::Listen)?;
@@ -84,9 +89,13 @@ impl Settings {
         if cache_dir.as_os_str().is_empty() {
             cache_dir = data_dir.join("cache");
         }
+        if backup_dir.as_os_str().is_empty() {
+            backup_dir = data_dir.join("backups");
+        }
         Ok(Self {
             data_dir,
             cache_dir,
+            backup_dir,
             listen,
             trusted_proxies,
             log,
@@ -108,6 +117,7 @@ mod tests {
         let settings = read(&[("PATH", "/bin"), (DATA_DIR, "/data")]).unwrap();
         assert_eq!(settings.data_dir, PathBuf::from("/data"));
         assert_eq!(settings.cache_dir, PathBuf::from("/data").join("cache"));
+        assert_eq!(settings.backup_dir, PathBuf::from("/data").join("backups"));
         assert_eq!(settings.listen.to_string(), "127.0.0.1:7296");
         assert_eq!(settings.log, Level::INFO);
 
@@ -118,8 +128,14 @@ mod tests {
         let settings = read(&[(DATA_DIR, "/data"), (TRUSTED_PROXIES, "10.0.0.1, ::1")]).unwrap();
         assert_eq!(settings.trusted_proxies.len(), 2);
 
-        let settings = read(&[(CACHE_DIR, "/cache"), (DATA_DIR, "/data")]).unwrap();
+        let folders = [
+            (CACHE_DIR, "/cache"),
+            (BACKUP_DIR, "/b"),
+            (DATA_DIR, "/data"),
+        ];
+        let settings = read(&folders).unwrap();
         assert_eq!(settings.cache_dir, PathBuf::from("/cache"));
+        assert_eq!(settings.backup_dir, PathBuf::from("/b"));
     }
 
     #[test]

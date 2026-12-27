@@ -41,6 +41,7 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 |---|---|---|
 | `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |
 | `BAYUN_CACHE_DIR` | folder for thumbnails, which can be deleted | `cache` in the data folder |
+| `BAYUN_BACKUP_DIR` | folder for backups, has to exist when you set it | `backups` in the data folder |
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
@@ -61,6 +62,30 @@ docker exec --interactive --tty bayun bayun admin create tavi
 - Without `127.0.0.1:`, every device in your network can reach the server.
 - The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` or `/cache` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
 - `BAYUN_TRUSTED_PROXIES` needs the address that the container sees. A proxy on the same computer, outside Docker, comes from the gateway of the Docker network, often `172.17.0.1`, and not from `127.0.0.1`. `docker network inspect bridge` shows it. A proxy in another container needs a fixed address.
+
+### Backups
+
+The server copies its database every day while it works, and keeps the last 7 copies. It also makes a copy before a new version changes the database, and keeps the last 3 of these. If that copy fails, the server doesn't start and the database stays as it was. The list of jobs shows the daily copies and why one failed.
+
+A disk can fail as a whole, so set `BAYUN_BACKUP_DIR` to a folder on another disk. In Docker, add `--volume /path/to/backups:/backups --env BAYUN_BACKUP_DIR=/backups`. The user of the server has to be able to write there.
+
+```sh
+bayun backup create            # also while the server works, never deleted by the server
+bayun backup list
+bayun backup restore <name>    # only when the server is stopped
+```
+
+The commands need the same variables as the server. In Docker, create and list with `docker exec bayun bayun backup list`, and restore with a container that lives only for that command:
+
+```sh
+docker stop bayun
+docker run --rm --volumes-from bayun bayun backup restore <name>
+docker start bayun
+```
+
+Add `--env` and `--user` if the server's container has its own. The replaced database stays in the data folder as `bayun-replaced-<time>.db`. Delete it when you don't need it.
+
+A backup has everything from the database: accounts, libraries, details of comics and reading history. Passwords and tokens are in it only as hashes, but logins, titles and history can be read, so keep it private. It doesn't have your comics or thumbnails. The server makes thumbnails again.
 
 ### Time zone and HTTPS
 

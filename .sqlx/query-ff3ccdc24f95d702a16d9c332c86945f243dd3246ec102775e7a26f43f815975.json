@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: JobId\", library_id AS \"library!: LibraryId\",\n                      folder AS \"folder!\", started_at AS \"started_at: UnixMillis\",\n                      ended_at AS \"ended_at: UnixMillis\", error, added, changed, moved,\n                      returned, missing, skipped_cbr, problems\n               FROM job\n               WHERE kind = 'scan' AND (?1 IS NULL OR library_id = ?1)\n                 AND (NOT ?2 OR error IS NOT NULL OR problems > 0)\n                 AND (?3 IS NULL OR id < ?3)\n               ORDER BY id DESC LIMIT ?4",
+  "query": "SELECT id AS \"id: JobId\", library_id AS \"library: LibraryId\", folder,\n                      started_at AS \"started_at: UnixMillis\",\n                      ended_at AS \"ended_at: UnixMillis\", error, added, changed, moved,\n                      returned, missing, skipped_cbr, problems\n               FROM job\n               WHERE kind IN ('scan', 'backup') AND (?1 IS NULL OR library_id = ?1)\n                 AND (NOT ?2 OR error IS NOT NULL OR problems > 0)\n                 AND (?3 IS NULL OR id < ?3)\n               ORDER BY id DESC LIMIT ?4",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "library!: LibraryId",
+        "name": "library: LibraryId",
         "ordinal": 1,
         "type_info": "Integer",
         "origin": {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "folder!",
+        "name": "folder",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -166,5 +166,5 @@
       false
     ]
   },
-  "hash": "222aee2088a1d98c21c13d32c0c391585ee9d0092eeac9bebf50256745f56c27"
+  "hash": "ff3ccdc24f95d702a16d9c332c86945f243dd3246ec102775e7a26f43f815975"
 }

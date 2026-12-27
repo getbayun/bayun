@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM job WHERE kind = 'backup' AND id NOT IN (\n               SELECT id FROM job WHERE kind = 'backup' ORDER BY id DESC LIMIT ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7518256b1d5941b13a52017b5eb1f7b8b27b436408c5abb2f2323ddd5497b2f3"
+}

@@ -94,7 +94,7 @@ bayun/
 | 0040 | Saved filters | Open |
 | 0041 | Reading history | Accepted |
 | 0042 | Detecting file changes | Accepted |
-| 0043 | Backups | Proposed |
+| 0043 | Backups | Accepted |
 | 0044 | Reader settings | Proposed |
 | 0045 | Online metadata | Proposed |
 | 0046 | Review queue for new files | Proposed |

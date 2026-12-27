@@ -52,6 +52,12 @@ fn answers_until(signal: &str) -> TestResult {
         assert_ne!(logs.read_line(&mut line)?, 0, "the server stopped");
     }
     let (_, address) = line.trim_end().split_once("http://").ok_or("no address")?;
+    // A copy that is still being made could keep the second file of the database.
+    let mut line = String::new();
+    while !line.contains("made a backup") {
+        line.clear();
+        assert_ne!(logs.read_line(&mut line)?, 0, "the server stopped");
+    }
 
     let mut connection = TcpStream::connect(address)?;
     connection.write_all(b"GET /health HTTP/1.1\r\nHost: bayun\r\nConnection: close\r\n\r\n")?;
@@ -99,6 +105,48 @@ fn administrators_are_managed_with_commands() -> TestResult {
     assert_eq!(changed, (true, String::new()));
     let (_, error) = admin(["delete", "tavi"], "")?;
     assert!(error.contains("unknown arguments"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn backups_are_made_and_restored_with_commands() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let run = |arguments: &[&str]| -> Result<_, Box<dyn Error>> {
+        let output = bayun(folder.path()).args(arguments).output()?;
+        let error = String::from_utf8(output.stderr)?;
+        Ok((String::from_utf8(output.stdout)?, error))
+    };
+    let (_, error) = run(&["backup", "create"])?;
+    assert!(error.contains("there is no database"), "{error}");
+    assert!(!folder.path().join("bayun.db").exists());
+
+    let mut server = Server(bayun(folder.path()).spawn()?);
+    let mut logs = BufReader::new(server.0.stdout.take().ok_or("no output")?);
+    let mut line = String::new();
+    while !line.contains("made a backup") {
+        line.clear();
+        assert_ne!(logs.read_line(&mut line)?, 0, "the server stopped");
+    }
+    let (made, error) = run(&["backup", "create"])?;
+    let name = made.trim_end().rsplit(' ').next().ok_or("no name")?;
+    assert!(name.ends_with("-manual.db"), "{made}{error}");
+    let (list, _) = run(&["backup", "list"])?;
+    assert_eq!(list.lines().count(), 2, "{list}");
+    assert!(
+        list.contains(name) && list.contains("-daily.db  "),
+        "{list}"
+    );
+    let (_, error) = run(&["backup", "restore", name])?;
+    assert!(error.contains("stop it first"), "{error}");
+
+    drop(server);
+    let (restored, error) = run(&["backup", "restore", name])?;
+    assert!(
+        restored.contains("is now bayun-replaced-"),
+        "{restored}{error}"
+    );
+    let (_, error) = run(&["backup", "restore", "bayun.db"])?;
+    assert!(error.contains("there is no backup bayun.db"), "{error}");
     Ok(())
 }
 

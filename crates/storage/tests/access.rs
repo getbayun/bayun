@@ -4,8 +4,8 @@
 
 use bayun_domain::{Kind, QuietHours};
 use bayun_storage::{
-    AccountChange, Database, Error, FileProblem, JobFilter, LibraryChange, LibraryId, NewLibrary,
-    Outcome, ProfileChange, ScanCounts, UnixMillis,
+    AccountChange, BackupOutcome, Database, Error, FileProblem, FinishedWork, JobFilter,
+    LibraryChange, LibraryId, NewLibrary, Outcome, ProfileChange, ScanCounts, UnixMillis,
 };
 use tempfile::TempDir;
 
@@ -181,17 +181,15 @@ async fn the_history_keeps_the_latest_jobs_of_every_library() -> TestResult {
     let filter = JobFilter::default();
     let all = database.finished_jobs(filter, 1000).await?;
     assert_eq!(all.len(), 101);
-    assert_eq!(
-        (&all[0].outcome, &all[100].outcome),
-        (&failed, &job(calm, 0, 1))
-    );
+    assert_eq!(all[0].work, FinishedWork::Scan(failed));
+    assert_eq!(all[100].work, FinishedWork::Scan(job(calm, 0, 1)));
     let next = JobFilter {
         before: Some(all[0].id),
         library: Some(busy),
         ..filter
     };
     let next = database.finished_jobs(next, 1).await?;
-    assert_eq!(next[0].outcome, job(busy, 105, 0));
+    assert_eq!(next[0].work, FinishedWork::Scan(job(busy, 105, 0)));
     let attention = JobFilter {
         needs_attention: true,
         ..filter
@@ -200,6 +198,23 @@ async fn the_history_keeps_the_latest_jobs_of_every_library() -> TestResult {
 
     database.remove_library(busy).await?;
     assert_eq!(database.finished_jobs(filter, 1000).await?.len(), 1);
+
+    let backup = |started_at, error: Option<&str>| BackupOutcome {
+        started_at: UnixMillis(started_at),
+        ended_at: UnixMillis(started_at + 1),
+        error: error.map(Into::into),
+    };
+    database
+        .add_backup_job(&backup(1, Some("disk_full")))
+        .await?;
+    for number in 2..=101 {
+        database.add_backup_job(&backup(number, None)).await?;
+    }
+    let all = database.finished_jobs(filter, 1000).await?;
+    assert_eq!(all.len(), 101, "100 backups and one scan");
+    assert_eq!(all[0].work, FinishedWork::Backup(backup(101, None)));
+    assert_eq!(all[99].work, FinishedWork::Backup(backup(2, None)));
+    assert_eq!(database.finished_jobs(attention, 1000).await?.len(), 1);
     Ok(())
 }
 
