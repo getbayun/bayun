@@ -20,14 +20,14 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 use crate::server::{Answer, Server, TestResult, kind};
 
 /// A signed-in administrator with one profile.
-struct Reader {
-    server: Server,
-    token: String,
+pub(crate) struct Reader {
+    pub(crate) server: Server,
+    pub(crate) token: String,
 }
 
 impl Reader {
     /// Reads as the profile. Every request of the catalogue names one.
-    async fn get(&self, uri: &str) -> TestResult<Answer> {
+    pub(crate) async fn get(&self, uri: &str) -> TestResult<Answer> {
         let request = Request::builder()
             .uri(format!("/api/v1/{uri}"))
             .header(header::AUTHORIZATION, format!("Bearer {}", self.token))
@@ -36,7 +36,7 @@ impl Reader {
     }
 
     /// The field of every item in a list.
-    async fn list(&self, uri: &str, field: &str) -> TestResult<Vec<Value>> {
+    pub(crate) async fn list(&self, uri: &str, field: &str) -> TestResult<Vec<Value>> {
         let answer = self.get(uri).await?;
         assert_eq!(answer.status, 200, "{uri}: {}", answer.body);
         let items = answer.body["items"].as_array().ok_or("no items")?;
@@ -89,7 +89,9 @@ fn comic(path: &Path, pages: usize) -> TestResult {
 
 /// Adds libraries with comics and waits for their scans. The profile can read only the
 /// first one.
-async fn with_comics(libraries: [(&str, &[&str]); 2]) -> TestResult<(Reader, [String; 2])> {
+pub(crate) async fn with_comics(
+    libraries: [(&str, &[&str]); 2],
+) -> TestResult<(Reader, [String; 2])> {
     let server = Server::new().await?;
     let (token, _) = server.sign_in("tavi").await?;
     let mut ids = Vec::new();
@@ -129,7 +131,7 @@ async fn with_comics(libraries: [(&str, &[&str]); 2]) -> TestResult<(Reader, [St
     Ok((Reader { server, token }, ids))
 }
 
-const COMICS: [(&str, &[&str]); 2] = [
+pub(crate) const COMICS: [(&str, &[&str]); 2] = [
     (
         "Comics",
         &[

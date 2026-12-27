@@ -9,6 +9,7 @@ mod health;
 mod jobs;
 mod libraries;
 mod list;
+mod pages;
 mod problem;
 mod profiles;
 mod request;
@@ -36,6 +37,9 @@ pub use values::is_login;
 /// Hashing a password takes 19 MiB of memory on purpose, and a home server can be small.
 const HASHED_AT_ONCE: usize = 2;
 
+/// Each page takes up to 100 MiB of memory, although a usual one has under 1 MiB.
+const PAGES_READ_AT_ONCE: usize = 4;
+
 /// What the handlers share.
 struct App {
     database: Database,
@@ -43,6 +47,7 @@ struct App {
     trusted_proxies: Vec<IpAddr>,
     attempts: Attempts,
     hashing: Arc<Semaphore>,
+    reading: Arc<Semaphore>,
 }
 
 impl App {
@@ -51,16 +56,24 @@ impl App {
         &self,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, Problem> {
-        // Kept by the thread that hashes, because it goes on when the client disconnects.
-        let turn = Arc::clone(&self.hashing).acquire_owned().await;
-        let turn = turn.map_err(|error| Problem::internal(&error))?;
-        spawn_blocking(move || {
-            let _turn = turn;
-            work()
-        })
-        .await
-        .map_err(|error| Problem::internal(&error))
+        in_turn(&self.hashing, work).await
     }
+}
+
+/// Runs work on a thread that may wait, when it is its turn.
+async fn in_turn<T: Send + 'static>(
+    turns: &Arc<Semaphore>,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Problem> {
+    // Kept by the thread that works, because it goes on when the client disconnects.
+    let turn = Arc::clone(turns).acquire_owned().await;
+    let turn = turn.map_err(|error| Problem::internal(&error))?;
+    spawn_blocking(move || {
+        let _turn = turn;
+        work()
+    })
+    .await
+    .map_err(|error| Problem::internal(&error))
 }
 
 #[derive(OpenApi)]
@@ -111,6 +124,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(catalogue::one_series))
         .routes(routes!(catalogue::list_works))
         .routes(routes!(catalogue::one_work))
+        .routes(routes!(pages::page))
         .routes(routes!(catalogue::add_title))
         .routes(routes!(catalogue::delete_title))
         .routes(routes!(libraries::all_libraries, libraries::add_library))
@@ -136,6 +150,7 @@ pub fn router(database: Database, scans: Scans, trusted_proxies: &[IpAddr]) -> R
         trusted_proxies: trusted_proxies.iter().map(IpAddr::to_canonical).collect(),
         attempts: Attempts::default(),
         hashing: Arc::new(Semaphore::new(HASHED_AT_ONCE)),
+        reading: Arc::new(Semaphore::new(PAGES_READ_AT_ONCE)),
     };
     let (router, _) = routes().split_for_parts();
     router

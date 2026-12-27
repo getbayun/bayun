@@ -145,6 +145,22 @@ pub struct WorkInSeries {
     pub unit: Option<CoverageUnit>,
 }
 
+/// Where the image of a page is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PagePlace {
+    /// The folder of the library.
+    pub root_path: String,
+    /// The path of the archive in that folder.
+    pub relative_path: String,
+    /// Recognises the archive that `entry` is about (ADR-0069). Nothing when the last
+    /// scan couldn't open the file.
+    pub fingerprint: Option<String>,
+    /// The place in the archive's list of files.
+    pub entry: u32,
+    /// The path inside the archive.
+    pub name: String,
+}
+
 /// An edition with the formats that a profile may open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VisibleEdition {
@@ -473,6 +489,42 @@ impl Database {
             .await?
         };
         rows.into_iter().map(WorkSummary::try_from).collect()
+    }
+
+    /// The page with this number, from 0, in the file that [`Self::work_visible_to`]
+    /// counts the pages of. Nothing when the profile can't read it.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn page_visible_to(
+        &self,
+        profile: ProfileId,
+        rendition: RenditionId,
+        number: u32,
+    ) -> Result<Option<PagePlace>> {
+        // The pages of a file that can't be opened any more stay for its progress.
+        let place = sqlx::query_as!(
+            PagePlace,
+            r#"SELECT library.root_path, file.relative_path,
+                      CASE file.state WHEN 'ok' THEN file.fingerprint END AS "fingerprint: String",
+                      page.entry AS "entry: u32", page.name
+               FROM file
+               JOIN library ON library.id = file.library_id
+               JOIN page ON page.file_id = file.id AND page.number = ?3
+               WHERE file.id = (
+                   SELECT file.id FROM file
+                   WHERE file.rendition_id = ?2 AND file.missing_since IS NULL
+                     AND +file.library_id IN (
+                         SELECT library_id FROM visible_library WHERE profile_id = ?1)
+                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)"#,
+            profile,
+            rendition,
+            number,
+        )
+        .fetch_optional(&self.reader)
+        .await?;
+        Ok(place)
     }
 
     /// A work with its series and the editions that a profile can read. Nothing when it

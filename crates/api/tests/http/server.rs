@@ -6,7 +6,7 @@ use std::{error::Error, net::SocketAddr, time::Duration};
 
 use axum::{
     Router,
-    body::{Body, to_bytes},
+    body::{Body, Bytes, to_bytes},
     extract::ConnectInfo,
     http::{HeaderMap, Request, header},
 };
@@ -24,6 +24,7 @@ pub(crate) const PASSWORD: &str = "correct horse";
 pub(crate) struct Server {
     router: Router,
     pub(crate) database: Database,
+    pub(crate) scans: Scans,
     pub(crate) profile: ProfileId,
     pub(crate) folder: TempDir,
 }
@@ -45,8 +46,9 @@ impl Server {
         let scanner = Scanner::new(database.clone());
         let scans = Scans::new(scanner.with_settle_time(Duration::from_millis(100)));
         Ok(Self {
-            router: router(database.clone(), scans, &["10.0.0.1".parse()?]),
+            router: router(database.clone(), scans.clone(), &["10.0.0.1".parse()?]),
             database,
+            scans,
             profile,
             folder,
         })
@@ -75,9 +77,7 @@ impl Server {
     }
 
     pub(crate) async fn answer(&self, request: Request<Body>) -> TestResult<Answer> {
-        let response = self.router.clone().oneshot(request).await?;
-        let (status, headers) = (response.status().as_u16(), response.headers().clone());
-        let bytes = to_bytes(response.into_body(), usize::MAX).await?;
+        let (status, headers, bytes) = self.raw(request).await?;
         let body = match &*bytes {
             [] => Value::Null,
             bytes => serde_json::from_slice(bytes)?,
@@ -90,6 +90,14 @@ impl Server {
             headers,
             body,
         })
+    }
+
+    /// Sends a request and returns the body as it is.
+    pub(crate) async fn raw(&self, request: Request<Body>) -> TestResult<(u16, HeaderMap, Bytes)> {
+        let response = self.router.clone().oneshot(request).await?;
+        let (status, headers) = (response.status().as_u16(), response.headers().clone());
+        let bytes = to_bytes(response.into_body(), usize::MAX).await?;
+        Ok((status, headers, bytes))
     }
 
     pub(crate) async fn post(&self, uri: &str, token: &str, body: &Value) -> TestResult<Answer> {

@@ -25,8 +25,8 @@ use sqlx::{
 
 pub use accounts::{Account, AccountChange};
 pub use browse::{
-    CatalogueFilter, SeriesSummary, SeriesTitle, VisibleEdition, VisibleRendition, WorkDetails,
-    WorkInSeries, WorkOrder, WorkSummary,
+    CatalogueFilter, PagePlace, SeriesSummary, SeriesTitle, VisibleEdition, VisibleRendition,
+    WorkDetails, WorkInSeries, WorkOrder, WorkSummary,
 };
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use devices::{Device, SignedIn};

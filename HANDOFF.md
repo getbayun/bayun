@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, but the server doesn't send pages yet.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, and get the pages of comics.
 
 ## 1. Goal
 
@@ -360,7 +360,7 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
 | PATCH | `/api/v1/editions/{id}` | correct the edition, line and coverage (admin) |
 | GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities` |
-| GET | `/api/v1/renditions/{id}/pages/{n}` | page image, `n` from 0 (`pages` capability) |
+| GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |
 | GET | `/api/v1/renditions/{id}/thumbnail` | thumbnail |
 | GET, PUT | `/api/v1/renditions/{id}/progress` | position, `fraction`, event time |
