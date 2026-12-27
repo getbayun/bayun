@@ -1,0 +1,43 @@
+name: Bug
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security problem, use the [private form](https://github.com/getbayun/bayun/security/advisories/new) instead.
+
+        Issues are public. Remove passwords, tokens and private paths, and don't attach books, comics or recordings.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit
+      description: There are no releases yet. `git rev-parse HEAD` shows the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: The operating system, and whether you use Docker.
+      placeholder: Debian 13, Docker
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`BAYUN_LOG=debug` shows more."
+      render: text
