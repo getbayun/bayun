@@ -20,11 +20,13 @@ use crate::{Error, MIGRATIONS, Result};
 pub async fn copy_database(from: &Path, to: &Path) -> Result<()> {
     let mut connection = open(from).await?;
     let to = to.to_str().ok_or(Error::PathNotUnicode)?;
-    sqlx::query("VACUUM INTO ?")
+    let copied = sqlx::query("VACUUM INTO ?")
         .bind(to)
         .execute(&mut connection)
-        .await?;
+        .await;
+    // Also after a failure, because Windows can't delete an open file.
     connection.close().await?;
+    copied?;
     Ok(())
 }
 
@@ -35,17 +37,23 @@ pub async fn copy_database(from: &Path, to: &Path) -> Result<()> {
 /// When it is damaged, isn't from Bayun, is from a newer version or can't be read.
 pub async fn check_copy(path: &Path) -> Result<()> {
     let mut connection = open(path).await?;
-    let version = version(&mut connection).await?.ok_or(Error::NotBayun)?;
+    let checked = check(&mut connection).await;
+    // Also after a failure, because Windows can't delete an open file.
+    connection.close().await?;
+    checked
+}
+
+async fn check(connection: &mut SqliteConnection) -> Result<()> {
+    let version = version(&mut *connection).await?.ok_or(Error::NotBayun)?;
     if version > newest() {
         return Err(Error::Newer);
     }
     let problems: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check(1)")
-        .fetch_all(&mut connection)
+        .fetch_all(connection)
         .await?;
     if problems != ["ok"] {
         return Err(Error::Damaged);
     }
-    connection.close().await?;
     Ok(())
 }
 
