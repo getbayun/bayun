@@ -3,7 +3,7 @@
 //! What the scanner reads and saves. Every change is one short transaction, so
 //! an interrupted scan leaves nothing half-saved and can start again (ADR-0015).
 
-use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind, ManifestPage};
+use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind, ManifestPage, search_key};
 use serde::Serialize;
 use sqlx::SqliteConnection;
 
@@ -369,10 +369,13 @@ pub(crate) async fn insert_cbz_work(
     kind: &str,
     title: &str,
 ) -> Result<RenditionId> {
+    let key = search_key(title);
     let work = sqlx::query_scalar!(
-        r#"INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: WorkId""#,
+        r#"INSERT INTO work (title, sort_title, search_title) VALUES (?, ?, ?)
+           RETURNING id AS "id!: WorkId""#,
         title,
         title,
+        key,
     )
     .fetch_one(&mut *connection)
     .await?;

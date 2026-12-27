@@ -76,3 +76,11 @@ Result: ADR-0071, ADR-0072 and `lint/openapi-rules.yaml`.
 - The owner's experience as a user of Kavita, and a screenshot of its running app: an administrator sees in one place what the server did, how long it took, what needs attention and what comes next. We took only this need, not the look, the texts or the code.
 
 Result: ADR-0073.
+
+## Titles and search, 2026-12-27
+
+- The owner's need: a manga has an English, a Japanese and a romanised title, and search has to find it by any of them.
+- https://www.rfc-editor.org/info/bcp47: how a tag names a language and its script.
+- https://www.sqlite.org/fts5.html: its index for fragments doesn't help with one or two characters.
+
+Result: ADR-0076.

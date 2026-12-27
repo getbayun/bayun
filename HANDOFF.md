@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet, but it doesn't send comics yet.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, but the server doesn't send pages yet.
 
 ## 1. Goal
 
@@ -125,6 +125,7 @@ bayun/
 | 0071 | Rules of the API | Accepted |
 | 0072 | Running the server | Accepted |
 | 0073 | Scan queue, quiet hours and the list of jobs | Accepted |
+| 0076 | More titles of a series, and search | Accepted |
 
 ## 5. MVP scope
 
@@ -136,7 +137,7 @@ bayun/
 
 ## 6. Database schema
 
-The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, the fourth one whether a number is a volume or a chapter, and the fifth one quiet hours, finished scans and files that need attention. The migrations are the only source of truth for tables that exist.
+The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, the fourth one whether a number is a volume or a chapter, the fifth one quiet hours, finished scans and files that need attention, and the sixth one more titles of a series and titles for search. The migrations are the only source of truth for tables that exist.
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
@@ -351,7 +352,10 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/admin/libraries/{id}/problems` | files that need attention (admin) |
 | GET | `/api/v1/admin/jobs?state=&library_id=&needs_attention=&cursor=` | what the server does in the background (admin) |
 | GET | `/api/v1/admin/server` | the time zone of the server (admin) |
-| GET | `/api/v1/series?q=&cursor=` | list and search series |
+| GET | `/api/v1/series?q=&library_id=&cursor=` | list and search series |
+| GET | `/api/v1/series/{id}` | a series with all its titles |
+| POST | `/api/v1/admin/series/{id}/titles` | add a title to a series (admin) |
+| DELETE | `/api/v1/admin/titles/{id}` | delete an added title (admin) |
 | GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
 | PATCH | `/api/v1/editions/{id}` | correct the edition, line and coverage (admin) |

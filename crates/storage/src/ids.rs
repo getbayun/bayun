@@ -16,6 +16,7 @@ macro_rules! ids {
 ids! {
     LibraryId: "a library",
     SeriesId: "a series",
+    TitleId: "an additional title of a series",
     SeriesLineId: "a publication line of a series",
     WorkId: "a work",
     EditionId: "an edition",

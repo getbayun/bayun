@@ -4,6 +4,7 @@
 
 mod accounts;
 mod attempts;
+mod catalogue;
 mod health;
 mod jobs;
 mod libraries;
@@ -106,6 +107,12 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(profiles::profiles, profiles::add_profile))
         .routes(routes!(profiles::change_profile, profiles::delete_profile))
         .routes(routes!(libraries::libraries))
+        .routes(routes!(catalogue::list_series))
+        .routes(routes!(catalogue::one_series))
+        .routes(routes!(catalogue::list_works))
+        .routes(routes!(catalogue::one_work))
+        .routes(routes!(catalogue::add_title))
+        .routes(routes!(catalogue::delete_title))
         .routes(routes!(libraries::all_libraries, libraries::add_library))
         .routes(routes!(
             libraries::change_library,

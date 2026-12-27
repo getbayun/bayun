@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT library.id AS \"id: LibraryId\", library.name, root_path, default_kind,\n                      scan_interval_minutes, quiet_from AS \"quiet_from: u16\",\n                      quiet_to AS \"quiet_to: u16\"\n               FROM library\n               JOIN profile_library ON profile_library.library_id = library.id\n               JOIN profile ON profile.id = profile_library.profile_id\n               JOIN user_library ON user_library.user_id = profile.user_id\n                                AND user_library.library_id = library.id\n               WHERE profile.id = ? AND library.id > ?\n               ORDER BY library.id LIMIT ?",
+  "query": "SELECT library.id AS \"id: LibraryId\", library.name, root_path, default_kind,\n                      scan_interval_minutes, quiet_from AS \"quiet_from: u16\",\n                      quiet_to AS \"quiet_to: u16\"\n               FROM library\n               JOIN visible_library ON visible_library.library_id = library.id\n               WHERE visible_library.profile_id = ? AND library.id > ?\n               ORDER BY library.id LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -94,5 +94,5 @@
       true
     ]
   },
-  "hash": "ba0fc3fc188604865c83bd6bde11366e199978e919883003dfb377f3d8c3b2e1"
+  "hash": "bc771bd39105db27a2bdc5fc494160fc75830a61d780bd1f6a77e3b6972c304f"
 }

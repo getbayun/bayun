@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE series SET title = ?, sort_title = ?, search_title = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "25c913de721143a0cc4e812cd85d3b26f3095fa877232f8a2bb63903140d025a"
+}

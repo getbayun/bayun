@@ -3,6 +3,7 @@
 //! The SQLite database: migrations and queries (ADR-0006).
 
 mod accounts;
+mod browse;
 mod catalogue;
 mod devices;
 mod ids;
@@ -23,11 +24,15 @@ use sqlx::{
 };
 
 pub use accounts::{Account, AccountChange};
+pub use browse::{
+    CatalogueFilter, SeriesSummary, SeriesTitle, VisibleEdition, VisibleRendition, WorkDetails,
+    WorkInSeries, WorkOrder, WorkSummary,
+};
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use devices::{Device, SignedIn};
 pub use ids::{
     EditionId, FileId, JobId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
-    TokenId, UnixMillis, UserId, WorkId,
+    TitleId, TokenId, UnixMillis, UserId, WorkId,
 };
 pub use jobs::{FinishedJob, JobFilter, Outcome, ScanCounts};
 pub use libraries::{Library, LibraryChange, NewLibrary};
@@ -100,6 +105,9 @@ pub enum Error {
     /// Another library has this folder, one inside it or one around it.
     #[error("another library has this folder, one inside it or one around it")]
     FolderTaken,
+    /// The series already has this title.
+    #[error("the series already has this title")]
+    SeriesTitleTaken,
     /// The library doesn't exist, or the account can't use it.
     #[error("there is no such library")]
     NoLibrary,

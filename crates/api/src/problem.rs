@@ -136,6 +136,10 @@ impl From<bayun_storage::Error> for Problem {
                 "https://getbayun.com/problems/folder-taken",
                 "Another library has this folder, one inside it or one around it",
             ),
+            Error::SeriesTitleTaken => Self::conflict(
+                "https://getbayun.com/problems/title-taken",
+                "The series already has this title",
+            ),
             Error::LastAdmin => Self::conflict(
                 "https://getbayun.com/problems/last-administrator",
                 "The last administrator has to stay",

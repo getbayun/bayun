@@ -1,0 +1,561 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The catalogue as a profile sees it: only what has a file in one of its libraries
+//! (ADR-0033).
+//!
+//! The `+` before `file.library_id` keeps SQLite from using its index. Otherwise it goes
+//! through every file of the library for each series or work, which takes minutes when
+//! there are 60,000 files.
+
+use bayun_domain::{CoverageUnit, Format, Kind, search_key};
+
+use crate::{
+    Database, EditionId, Error, LibraryId, ProfileId, RenditionId, Result, SeriesId, TitleId,
+    WorkId, when_taken,
+};
+
+/// The source of titles that an administrator added.
+const MANUAL: &str = "manual";
+
+/// Which series or works to list.
+#[derive(Debug, Clone, Default)]
+pub struct CatalogueFilter {
+    /// Only with this text in a title (ADR-0076).
+    pub text: Option<String>,
+    /// Only with a file in this library.
+    pub library: Option<LibraryId>,
+    /// Only works with an edition of this kind. Series ignore it.
+    pub kind: Option<Kind>,
+}
+
+impl CatalogueFilter {
+    /// The text as titles are compared. Nothing when it is empty.
+    fn search_text(&self) -> Option<String> {
+        let text = self.text.as_deref().map(search_key);
+        text.filter(|text| !text.is_empty())
+    }
+}
+
+/// A series with what it holds for a profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeriesSummary {
+    /// The identifier.
+    pub id: SeriesId,
+    /// The main title.
+    pub title: String,
+    /// The title to sort by.
+    pub sort_title: String,
+    /// How many works it has.
+    pub works: u32,
+    /// How many of them are volumes.
+    pub volumes: u32,
+    /// How many of them are chapters.
+    pub chapters: u32,
+    /// The year of its oldest edition.
+    pub first_year: Option<u32>,
+    /// The year of its newest edition.
+    pub last_year: Option<u32>,
+}
+
+/// A title of a series next to the main one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeriesTitle {
+    /// The identifier.
+    pub id: TitleId,
+    /// The title.
+    pub title: String,
+    /// The language as a BCP 47 tag, if known.
+    pub language: Option<String>,
+    /// Who added it: `manual` or the name of a service.
+    pub source: String,
+}
+
+/// A work with the first of its files that a profile may open.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkSummary {
+    /// The identifier.
+    pub id: WorkId,
+    /// The title.
+    pub title: String,
+    /// The place in the order of the list.
+    pub order: WorkOrder,
+    /// The number in the listed series.
+    pub number: Option<String>,
+    /// What the number counts.
+    pub unit: Option<CoverageUnit>,
+    /// What the edition is.
+    pub kind: Kind,
+    /// The language of the edition.
+    pub language: Option<String>,
+    /// When the edition was published.
+    pub published: Option<String>,
+    /// How many pages the file has.
+    pub pages: u32,
+}
+
+/// What works are sorted by. In a series, volumes come first, then chapters with numbers
+/// of an unknown unit, then works without a number (ADR-0067).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkOrder {
+    /// The group in a series. Outside a series all works are in one.
+    pub rank: i64,
+    /// The number in a series.
+    pub number: f64,
+    /// The title or the file name to sort by.
+    pub name: String,
+    /// Tells works with the same name apart.
+    pub id: WorkId,
+}
+
+impl WorkOrder {
+    /// Before every work.
+    const START: Self = Self {
+        rank: -1,
+        number: 0.0,
+        name: String::new(),
+        id: WorkId(0),
+    };
+}
+
+/// A work with everything in it that a profile may open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkDetails {
+    /// The identifier.
+    pub id: WorkId,
+    /// The title.
+    pub title: String,
+    /// When the work, not an edition, was first published.
+    pub first_published: Option<String>,
+    /// The series it belongs to.
+    pub series: Vec<WorkInSeries>,
+    /// Its editions, in the order they were added.
+    pub editions: Vec<VisibleEdition>,
+}
+
+/// The place of a work in a series.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkInSeries {
+    /// The series.
+    pub series: SeriesId,
+    /// Its main title.
+    pub title: String,
+    /// The number, if it is known.
+    pub number: Option<String>,
+    /// What the number counts.
+    pub unit: Option<CoverageUnit>,
+}
+
+/// An edition with the formats that a profile may open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VisibleEdition {
+    /// The identifier.
+    pub id: EditionId,
+    /// What it is.
+    pub kind: Kind,
+    /// The title, when it differs from the title of the work.
+    pub title: Option<String>,
+    /// The language.
+    pub language: Option<String>,
+    /// The publisher.
+    pub publisher: Option<String>,
+    /// When it was published.
+    pub published: Option<String>,
+    /// The formats.
+    pub renditions: Vec<VisibleRendition>,
+}
+
+/// An edition in one format.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VisibleRendition {
+    /// The identifier.
+    pub id: RenditionId,
+    /// How it is opened.
+    pub format: Format,
+    /// How many pages it has.
+    pub pages: u32,
+}
+
+/// The columns of [`WorkSummary`] as the database keeps them.
+struct WorkRow {
+    id: WorkId,
+    title: String,
+    rank: i64,
+    number_sort: f64,
+    name: String,
+    number: Option<String>,
+    unit: Option<String>,
+    kind: String,
+    language: Option<String>,
+    published: Option<String>,
+    pages: u32,
+}
+
+impl TryFrom<WorkRow> for WorkSummary {
+    type Error = Error;
+
+    fn try_from(row: WorkRow) -> Result<Self> {
+        Ok(Self {
+            id: row.id,
+            title: row.title,
+            order: WorkOrder {
+                rank: row.rank,
+                number: row.number_sort,
+                name: row.name,
+                id: row.id,
+            },
+            number: row.number,
+            unit: row.unit.map(|unit| unit.parse()).transpose()?,
+            kind: row.kind.parse()?,
+            language: row.language,
+            published: row.published,
+            pages: row.pages,
+        })
+    }
+}
+
+impl Database {
+    /// At most `limit` series that a profile can read, by title, starting after the title
+    /// to sort by and the identifier in `after`.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn series_visible_to(
+        &self,
+        profile: ProfileId,
+        filter: &CatalogueFilter,
+        after: Option<(&str, SeriesId)>,
+        limit: u32,
+    ) -> Result<Vec<SeriesSummary>> {
+        self.find_series(profile, None, filter, after, limit).await
+    }
+
+    /// A series with its other titles, when a profile can read it.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn one_series_visible_to(
+        &self,
+        profile: ProfileId,
+        id: SeriesId,
+    ) -> Result<Option<(SeriesSummary, Vec<SeriesTitle>)>> {
+        let everything = CatalogueFilter::default();
+        let found = self.find_series(profile, Some(id), &everything, None, 1);
+        let Some(series) = found.await?.pop() else {
+            return Ok(None);
+        };
+        let titles = sqlx::query_as!(
+            SeriesTitle,
+            r#"SELECT id AS "id: TitleId", title, language, source
+               FROM series_title WHERE series_id = ? ORDER BY id"#,
+            id,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        Ok(Some((series, titles)))
+    }
+
+    async fn find_series(
+        &self,
+        profile: ProfileId,
+        only: Option<SeriesId>,
+        filter: &CatalogueFilter,
+        after: Option<(&str, SeriesId)>,
+        limit: u32,
+    ) -> Result<Vec<SeriesSummary>> {
+        let text = filter.search_text();
+        let (after_title, after_id) = after.unwrap_or(("", SeriesId(0)));
+        let series = sqlx::query_as!(
+            SeriesSummary,
+            r#"WITH listed AS (
+                   SELECT id, title, sort_title FROM series
+                   WHERE (sort_title, id) > (?1, ?2) AND (?3 IS NULL OR id = ?3)
+                     AND (?4 IS NULL OR instr(search_title, ?4) > 0 OR EXISTS (
+                         SELECT 1 FROM series_title
+                         WHERE series_id = series.id AND instr(series_title.search_title, ?4) > 0))
+                     AND EXISTS (
+                         SELECT 1 FROM series_work
+                         JOIN edition ON edition.work_id = series_work.work_id
+                         JOIN rendition ON rendition.edition_id = edition.id
+                         JOIN file ON file.rendition_id = rendition.id
+                         WHERE series_work.series_id = series.id AND file.missing_since IS NULL
+                           AND (?5 IS NULL OR file.library_id = ?5)
+                           AND +file.library_id IN (
+                               SELECT library_id FROM visible_library WHERE profile_id = ?6))
+                   ORDER BY sort_title, id LIMIT ?7),
+               dated AS (
+                   SELECT id, substr(published, 1, 4) AS year FROM edition
+                   WHERE published GLOB '[0-9][0-9][0-9][0-9]*')
+               SELECT listed.id AS "id!: SeriesId", listed.title AS "title!",
+                      listed.sort_title AS "sort_title!",
+                      count(DISTINCT series_work.work_id) AS "works!: u32",
+                      count(DISTINCT CASE WHEN number_unit = 'volume'
+                                          THEN series_work.work_id END) AS "volumes!: u32",
+                      count(DISTINCT CASE WHEN number_unit = 'chapter'
+                                          THEN series_work.work_id END) AS "chapters!: u32",
+                      CAST(min(dated.year) AS INTEGER) AS "first_year?: u32",
+                      CAST(max(dated.year) AS INTEGER) AS "last_year?: u32"
+               FROM listed
+               JOIN series_work ON series_work.series_id = listed.id
+               JOIN edition ON edition.work_id = series_work.work_id
+               LEFT JOIN dated ON dated.id = edition.id
+               JOIN rendition ON rendition.edition_id = edition.id
+               JOIN file ON file.rendition_id = rendition.id
+               WHERE file.missing_since IS NULL AND (?5 IS NULL OR file.library_id = ?5)
+                 AND +file.library_id IN (
+                     SELECT library_id FROM visible_library WHERE profile_id = ?6)
+               GROUP BY listed.id ORDER BY listed.sort_title, listed.id"#,
+            after_title,
+            after_id,
+            only,
+            text,
+            filter.library,
+            profile,
+            limit,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        Ok(series)
+    }
+
+    /// Adds a title to a series by hand. Returns nothing when there is no such series.
+    ///
+    /// # Errors
+    ///
+    /// When the series already has this title or the database fails.
+    pub async fn add_series_title(
+        &self,
+        series: SeriesId,
+        title: &str,
+        language: Option<&str>,
+    ) -> Result<Option<SeriesTitle>> {
+        let mut transaction = self.writer.begin().await?;
+        let main = sqlx::query_scalar!("SELECT title FROM series WHERE id = ?", series)
+            .fetch_optional(&mut *transaction)
+            .await?;
+        match main {
+            None => return Ok(None),
+            Some(main) if main == title => return Err(Error::SeriesTitleTaken),
+            Some(_) => {}
+        }
+        let key = search_key(title);
+        let added = sqlx::query_as!(
+            SeriesTitle,
+            r#"INSERT INTO series_title (series_id, title, search_title, language, source)
+               VALUES (?, ?, ?, ?, ?)
+               RETURNING id AS "id!: TitleId", title, language, source"#,
+            series,
+            title,
+            key,
+            language,
+            MANUAL,
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|error| when_taken(error, Error::SeriesTitleTaken))?;
+        transaction.commit().await?;
+        Ok(Some(added))
+    }
+
+    /// Deletes a title of a series, but never the main one, and returns whether it existed.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn delete_series_title(&self, title: TitleId) -> Result<bool> {
+        let result = sqlx::query!("DELETE FROM series_title WHERE id = ?", title)
+            .execute(&self.writer)
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// At most `limit` works that a profile can read, starting after the place in `after`.
+    /// Works of one series are in the order of reading, others by title.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails or holds a value this version doesn't know.
+    pub async fn works_visible_to(
+        &self,
+        profile: ProfileId,
+        series: Option<SeriesId>,
+        filter: &CatalogueFilter,
+        after: Option<&WorkOrder>,
+        limit: u32,
+    ) -> Result<Vec<WorkSummary>> {
+        let text = filter.search_text();
+        let kind = filter.kind.map(Kind::as_str);
+        let start = WorkOrder::START;
+        let after = after.unwrap_or(&start);
+        // Both choose one file of a work: the oldest rendition, and in it the newest
+        // revision that isn't missing.
+        let rows = if let Some(series) = series {
+            sqlx::query_as!(
+                WorkRow,
+                r#"WITH ordered AS (
+                       SELECT work_id, number_text, number_unit, sort_name,
+                              CASE WHEN number_text IS NULL THEN 4
+                                   ELSE (number_unit IS NOT 'volume') * 2 + (number_sort IS NULL)
+                              END AS rank,
+                              COALESCE(number_sort, 0.0) AS number_sort
+                       FROM series_work WHERE series_id = ?1)
+                   SELECT work.id AS "id!: WorkId", work.title AS "title!", rank AS "rank!: i64",
+                          number_sort AS "number_sort!: f64", sort_name AS "name!",
+                          number_text AS number, number_unit AS unit,
+                          edition.kind, edition.language, edition.published,
+                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+                   FROM ordered
+                   JOIN work ON work.id = ordered.work_id
+                   JOIN file AS shown ON shown.id = (
+                       SELECT file.id FROM edition
+                       JOIN rendition ON rendition.edition_id = edition.id
+                       JOIN file ON file.rendition_id = rendition.id
+                       WHERE edition.work_id = work.id AND file.missing_since IS NULL
+                         AND (?2 IS NULL OR edition.kind = ?2)
+                         AND (?3 IS NULL OR file.library_id = ?3)
+                         AND +file.library_id IN (
+                             SELECT library_id FROM visible_library WHERE profile_id = ?4)
+                       ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)
+                   JOIN rendition ON rendition.id = shown.rendition_id
+                   JOIN edition ON edition.id = rendition.edition_id
+                   WHERE (rank, number_sort, sort_name, work.id) > (?5, ?6, ?7, ?8)
+                     AND (?9 IS NULL OR instr(work.search_title, ?9) > 0)
+                   ORDER BY rank, number_sort, sort_name, work.id LIMIT ?10"#,
+                series,
+                kind,
+                filter.library,
+                profile,
+                after.rank,
+                after.number,
+                after.name,
+                after.id,
+                text,
+                limit,
+            )
+            .fetch_all(&self.reader)
+            .await?
+        } else {
+            // CROSS JOIN makes SQLite go through works in the order of the list, so it
+            // can stop at the limit.
+            sqlx::query_as!(
+                WorkRow,
+                r#"SELECT work.id AS "id!: WorkId", work.title AS "title!", 0 AS "rank!: i64",
+                          0.0 AS "number_sort!: f64", work.sort_title AS "name!",
+                          NULL AS "number: String", NULL AS "unit: String",
+                          edition.kind, edition.language, edition.published,
+                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+                   FROM work
+                   CROSS JOIN file AS shown ON shown.id = (
+                       SELECT file.id FROM edition
+                       JOIN rendition ON rendition.edition_id = edition.id
+                       JOIN file ON file.rendition_id = rendition.id
+                       WHERE edition.work_id = work.id AND file.missing_since IS NULL
+                         AND (?1 IS NULL OR edition.kind = ?1)
+                         AND (?2 IS NULL OR file.library_id = ?2)
+                         AND +file.library_id IN (
+                             SELECT library_id FROM visible_library WHERE profile_id = ?3)
+                       ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)
+                   JOIN rendition ON rendition.id = shown.rendition_id
+                   JOIN edition ON edition.id = rendition.edition_id
+                   WHERE (work.sort_title, work.id) > (?4, ?5)
+                     AND (?6 IS NULL OR instr(work.search_title, ?6) > 0)
+                   ORDER BY work.sort_title, work.id LIMIT ?7"#,
+                kind,
+                filter.library,
+                profile,
+                after.name,
+                after.id,
+                text,
+                limit,
+            )
+            .fetch_all(&self.reader)
+            .await?
+        };
+        rows.into_iter().map(WorkSummary::try_from).collect()
+    }
+
+    /// A work with its series and the editions that a profile can read. Nothing when it
+    /// can't read any.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails or holds a value this version doesn't know.
+    pub async fn work_visible_to(
+        &self,
+        profile: ProfileId,
+        id: WorkId,
+    ) -> Result<Option<WorkDetails>> {
+        let rows = sqlx::query!(
+            r#"SELECT work.title AS work_title, work.first_published,
+                      edition.id AS "edition: EditionId", edition.kind, edition.title,
+                      edition.language, edition.publisher, edition.published,
+                      rendition.id AS "rendition: RenditionId", rendition.format,
+                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+               FROM work
+               JOIN edition ON edition.work_id = work.id
+               JOIN rendition ON rendition.edition_id = edition.id
+               JOIN file AS shown ON shown.id = (
+                   SELECT file.id FROM file
+                   WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL
+                     AND +file.library_id IN (
+                         SELECT library_id FROM visible_library WHERE profile_id = ?1)
+                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)
+               WHERE work.id = ?2
+               ORDER BY edition.id, rendition.id"#,
+            profile,
+            id,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        let Some(first) = rows.first() else {
+            return Ok(None);
+        };
+        let (title, first_published) = (first.work_title.clone(), first.first_published.clone());
+
+        let mut editions: Vec<VisibleEdition> = Vec::new();
+        for row in rows {
+            let rendition = VisibleRendition {
+                id: row.rendition,
+                format: row.format.parse()?,
+                pages: row.pages,
+            };
+            match editions.last_mut() {
+                Some(edition) if edition.id == row.edition => edition.renditions.push(rendition),
+                _ => editions.push(VisibleEdition {
+                    id: row.edition,
+                    kind: row.kind.parse()?,
+                    title: row.title,
+                    language: row.language,
+                    publisher: row.publisher,
+                    published: row.published,
+                    renditions: vec![rendition],
+                }),
+            }
+        }
+
+        let series = sqlx::query!(
+            r#"SELECT series.id AS "id: SeriesId", series.title, number_text, number_unit
+               FROM series_work JOIN series ON series.id = series_work.series_id
+               WHERE work_id = ? ORDER BY series.sort_title, series.id"#,
+            id,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        let series = series.into_iter().map(|row| {
+            Ok(WorkInSeries {
+                series: row.id,
+                title: row.title,
+                number: row.number_text,
+                unit: row.number_unit.map(|unit| unit.parse()).transpose()?,
+            })
+        });
+        Ok(Some(WorkDetails {
+            id,
+            title,
+            first_published,
+            series: series.collect::<Result<_>>()?,
+            editions,
+        }))
+    }
+}

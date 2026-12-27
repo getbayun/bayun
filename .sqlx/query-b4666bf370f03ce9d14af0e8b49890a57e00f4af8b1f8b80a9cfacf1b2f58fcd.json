@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_title (series_id, title, search_title, language, source)\n               VALUES (?, ?, ?, ?, ?)\n               RETURNING id AS \"id!: TitleId\", title, language, source",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: TitleId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_title",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_title",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "language",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_title",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_title",
+            "name": "source"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      null,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "b4666bf370f03ce9d14af0e8b49890a57e00f4af8b1f8b80a9cfacf1b2f58fcd"
+}

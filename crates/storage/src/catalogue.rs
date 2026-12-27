@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use bayun_domain::{Coverage, Format, Kind, SequenceNumber};
+use bayun_domain::{Coverage, Format, Kind, SequenceNumber, search_key};
 
 use crate::{
     Database, EditionId, FileId, LibraryId, ProfileId, RenditionId, Result, SeriesId, SeriesLineId,
@@ -123,10 +123,13 @@ impl Database {
     ///
     /// When the database fails.
     pub async fn add_series(&self, title: &str, sort_title: &str) -> Result<SeriesId> {
+        let key = search_key(title);
         let id = sqlx::query_scalar!(
-            r#"INSERT INTO series (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: SeriesId""#,
+            r#"INSERT INTO series (title, sort_title, search_title) VALUES (?, ?, ?)
+               RETURNING id AS "id!: SeriesId""#,
             title,
             sort_title,
+            key,
         )
         .fetch_one(&self.writer)
         .await?;
@@ -156,11 +159,14 @@ impl Database {
     ///
     /// When the database fails.
     pub async fn add_work(&self, work: &WorkData) -> Result<WorkId> {
+        let key = search_key(&work.title);
         let id = sqlx::query_scalar!(
-            r#"INSERT INTO work (title, sort_title, first_published) VALUES (?, ?, ?)
+            r#"INSERT INTO work (title, sort_title, search_title, first_published)
+               VALUES (?, ?, ?, ?)
                RETURNING id AS "id!: WorkId""#,
             work.title,
             work.sort_title,
+            key,
             work.first_published,
         )
         .fetch_one(&self.writer)
@@ -355,17 +361,13 @@ impl Database {
         profile: ProfileId,
         work: WorkId,
     ) -> Result<Vec<RenditionId>> {
-        // The profile's scope never exceeds the account's, so both must have the library.
         let ids = sqlx::query_scalar!(
             r#"SELECT DISTINCT rendition.id AS "id: RenditionId"
                FROM rendition
                JOIN edition ON edition.id = rendition.edition_id
                JOIN file ON file.rendition_id = rendition.id
-               JOIN profile_library ON profile_library.library_id = file.library_id
-               JOIN profile ON profile.id = profile_library.profile_id
-               JOIN user_library ON user_library.user_id = profile.user_id
-                                AND user_library.library_id = file.library_id
-               WHERE profile.id = ? AND edition.work_id = ? AND file.missing_since IS NULL
+               JOIN visible_library ON visible_library.library_id = file.library_id
+               WHERE visible_library.profile_id = ? AND edition.work_id = ? AND file.missing_since IS NULL
                ORDER BY rendition.id"#,
             profile,
             work,

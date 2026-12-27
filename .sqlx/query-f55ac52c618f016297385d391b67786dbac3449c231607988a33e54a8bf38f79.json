@@ -1,15 +1,15 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO work (title, sort_title, first_published) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: WorkId\"",
+  "query": "INSERT INTO series (title, sort_title, search_title) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: SeriesId\"",
   "describe": {
     "columns": [
       {
-        "name": "id!: WorkId",
+        "name": "id!: SeriesId",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "work",
+            "table": "series",
             "name": "id"
           }
         }
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "07eaacc5f534e0870f4b1293eae79830a572d01c5fc9bc59969de1ae37a6a789"
+  "hash": "f55ac52c618f016297385d391b67786dbac3449c231607988a33e54a8bf38f79"
 }
