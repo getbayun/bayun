@@ -50,6 +50,7 @@ dependencies = [
 name = "bayun-formats"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "proptest",
  "quick-xml",
  "thiserror",
@@ -63,7 +64,6 @@ dependencies = [
  "bayun-domain",
  "bayun-formats",
  "bayun-storage",
- "blake3",
  "notify",
  "tempfile",
  "thiserror",

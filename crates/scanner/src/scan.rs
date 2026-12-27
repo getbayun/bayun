@@ -20,7 +20,6 @@ use tokio::{
 
 use crate::{
     compare::{Difference, compare},
-    hash::hash_file,
     open::{OpenedComic, open},
     place::place_comics,
     walk::{FoundFile, Stamp, Walk, file_name, is_inside, walk},
@@ -148,8 +147,7 @@ impl Scanner {
         }
     }
 
-    /// Scans a whole library. New files also need [`Scanner::hash_new_files`], or a
-    /// later move won't be recognised.
+    /// Scans a whole library.
     ///
     /// # Errors
     ///
@@ -203,28 +201,6 @@ impl Scanner {
         self.save(&target, difference, now, &mut report).await?;
         place_comics(&self.database, target.id, folder, now, &mut report.problems).await?;
         Ok(report)
-    }
-
-    /// Computes the hashes that are still needed to recognise moved files. Reads
-    /// one file at a time, so that a spinning disk isn't strained.
-    ///
-    /// # Errors
-    ///
-    /// When the library doesn't exist or the database fails.
-    pub async fn hash_new_files(&self, library: LibraryId) -> Result<()> {
-        let root = self.target(library).await?.root;
-        for file in self.database.unhashed_files(library).await? {
-            let path = root.join(&file.relative_path);
-            let expected = Stamp {
-                size: file.size,
-                mtime_ns: file.mtime_ns,
-            };
-            // A file that changed or can't be read waits for the next time.
-            if let Ok(hash) = spawn_blocking(move || hash_file(&path, expected)).await? {
-                self.database.save_hash(&file, &hash).await?;
-            }
-        }
-        Ok(())
     }
 
     async fn target(&self, id: LibraryId) -> Result<Target> {
@@ -314,7 +290,7 @@ impl Scanner {
             return Ok(());
         };
         self.database
-            .replace_contents(id, &contents(file, comic, None))
+            .replace_contents(id, &contents(file, comic))
             .await?;
         report.changed += 1;
         Ok(())
@@ -329,58 +305,45 @@ impl Scanner {
         report: &mut ScanReport,
     ) -> Result<()> {
         let path = &file.relative_path;
-        // Reading a whole file is slow, so only a file of the right size is hashed now.
-        let mut hash = None;
-        if missing.iter().any(|gone| gone.size == file.stamp.size) {
-            let (full_path, expected) = (target.root.join(path), file.stamp);
-            match spawn_blocking(move || hash_file(&full_path, expected)).await? {
-                Ok(computed) => hash = Some(computed),
-                Err(error) => {
-                    let problem = (path.clone(), Problem::Unreadable(error));
-                    report.problems.push(problem);
-                    return Ok(());
-                }
-            }
-        }
-        let origin = hash
+        let Some(comic) = open_comic(target, file, report).await? else {
+            return Ok(());
+        };
+        let origin = comic
+            .fingerprint
             .as_deref()
-            .and_then(|hash| take_origin(missing, hash, path));
+            .and_then(|fingerprint| take_origin(missing, fingerprint, file));
         if let Some(origin) = origin {
-            // The contents are the same, so there is no need to open the file.
             self.database
                 .move_file(origin.id, target.id, path, file.stamp.mtime_ns, now)
                 .await?;
             report.moved += 1;
             return Ok(());
         }
-        let Some(comic) = open_comic(target, file, report).await? else {
-            return Ok(());
-        };
         // The final title comes with the place in the series.
         let title = file_name(path);
         self.database
-            .add_comic(
-                target.id,
-                path,
-                target.kind,
-                title,
-                &contents(file, comic, hash),
-            )
+            .add_comic(target.id, path, target.kind, title, &contents(file, comic))
             .await?;
         report.added += 1;
         Ok(())
     }
 }
 
-/// Finds the missing file with this hash and takes it off the list, so that a
-/// second copy becomes a new comic. Of several, one with the same name wins.
-fn take_origin(missing: &mut Vec<MissingFile>, hash: &str, new_path: &str) -> Option<MissingFile> {
-    let has_hash = |file: &MissingFile| file.blake3 == hash;
-    let has_name = |file: &MissingFile| file_name(&file.relative_path) == file_name(new_path);
+/// Finds the missing file with the same contents and takes it off the list, so that
+/// a second copy becomes a new comic. Of several, one with the same name wins.
+fn take_origin(
+    missing: &mut Vec<MissingFile>,
+    fingerprint: &str,
+    new: &FoundFile,
+) -> Option<MissingFile> {
+    let is_same =
+        |file: &MissingFile| file.size == new.stamp.size && file.fingerprint == fingerprint;
+    let has_name =
+        |file: &MissingFile| file_name(&file.relative_path) == file_name(&new.relative_path);
     let index = missing
         .iter()
-        .position(|file| has_hash(file) && has_name(file))
-        .or_else(|| missing.iter().position(has_hash))?;
+        .position(|file| is_same(file) && has_name(file))
+        .or_else(|| missing.iter().position(is_same))?;
     Some(missing.remove(index))
 }
 
@@ -436,11 +399,11 @@ async fn open_comic(
     Ok(comic)
 }
 
-fn contents(file: &FoundFile, comic: OpenedComic, blake3: Option<String>) -> FileContents {
+fn contents(file: &FoundFile, comic: OpenedComic) -> FileContents {
     FileContents {
         size: file.stamp.size,
         mtime_ns: file.stamp.mtime_ns,
-        blake3,
+        fingerprint: comic.fingerprint,
         state: comic.state,
         manifest: comic.manifest,
         metadata: comic.metadata,

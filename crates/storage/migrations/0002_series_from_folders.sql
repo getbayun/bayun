@@ -25,7 +25,7 @@ ALTER TABLE file ADD COLUMN replaced_by INTEGER REFERENCES file(id) ON DELETE SE
 CREATE INDEX file_replaced_by ON file(replaced_by);
 
 CREATE TABLE file_match (       -- what the scanner recognised on its own
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   file_id INTEGER NOT NULL REFERENCES file(id) ON DELETE CASCADE,
   reason TEXT NOT NULL CHECK (reason IN ('moved','revision')),
   old_path TEXT NOT NULL,

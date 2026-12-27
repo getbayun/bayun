@@ -4,6 +4,7 @@
 //! files and a real database.
 
 use std::{
+    collections::BTreeSet,
     error::Error,
     fs::{self, File},
     io::{Cursor, Write},
@@ -15,7 +16,7 @@ use bayun_domain::{CbzManifest, CoverageUnit, FileState, Fraction, Kind, Positio
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
     Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, SeriesFolder,
-    UnixMillis, Work, WorkId,
+    UnixMillis, Work,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -73,21 +74,13 @@ impl TestLibrary {
         Ok(self.scanner.scan_library(self.id, NOW).await?)
     }
 
-    async fn scan_and_hash(&self) -> TestResult<ScanReport> {
-        let report = self.scan().await?;
-        self.scanner.hash_new_files(self.id).await?;
-        Ok(report)
-    }
-
     /// All works, in the order they were added.
     async fn works(&self) -> TestResult<Vec<Work>> {
+        let files = self.database.catalogued_files(self.id).await?;
+        let ids: BTreeSet<_> = files.iter().map(|file| file.work).collect();
         let mut works = Vec::new();
-        while let Some(work) = self
-            .database
-            .work(WorkId(i64::try_from(works.len())? + 1))
-            .await?
-        {
-            works.push(work);
+        for id in ids {
+            works.push(self.database.work(id).await?.ok_or("no work")?);
         }
         Ok(works)
     }
@@ -195,10 +188,9 @@ async fn a_new_comic_is_added_with_its_pages_and_metadata() -> TestResult {
     assert_eq!(edition.publisher.as_deref(), Some("Example"));
     assert_eq!(edition.published.as_deref(), Some("2012"));
     let (state, manifest) = library.contents(&work).await?;
-    let Some(CbzManifest::V1 { pages, .. }) = manifest else {
-        return Err("no manifest".into());
-    };
-    assert_eq!((state, pages.len()), (FileState::Ok, 2));
+    let pages = manifest.ok_or("no manifest")?.pages;
+    let names: Vec<_> = pages.iter().map(|page| &*page.name).collect();
+    assert_eq!((state, &*names), (FileState::Ok, &["0.jpg", "1.jpg"][..]));
     Ok(())
 }
 
@@ -230,7 +222,7 @@ async fn a_moved_file_keeps_its_rendition_and_progress() -> TestResult {
     let library = TestLibrary::new().await?;
     library.write("Old/1.cbz", &comic(&["a", "b"], "")?)?;
     library.write("Old/2.cbz", &comic(&["c", "d"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
     let works = library.works().await?;
     let work = works
         .iter()
@@ -258,7 +250,7 @@ async fn a_moved_file_keeps_its_rendition_and_progress() -> TestResult {
 async fn a_move_is_recognised_when_only_the_new_folder_is_scanned() -> TestResult {
     let library = TestLibrary::new().await?;
     library.write("Old/1.cbz", &comic(&["a"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
 
     library.rename("Old/1.cbz", "New/1.cbz")?;
     let report = library.scanner.scan_folder(library.id, "New", NOW).await?;
@@ -273,10 +265,10 @@ async fn a_copy_becomes_a_separate_comic() -> TestResult {
     let library = TestLibrary::new().await?;
     let bytes = comic(&["a"], "")?;
     library.write("1.cbz", &bytes)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
 
     library.write("copy.cbz", &bytes)?;
-    let report = library.scan_and_hash().await?;
+    let report = library.scan().await?;
     assert_eq!((report.added, report.moved), (1, 0));
 
     // One place is left for two missing files, so only one of them moves.
@@ -299,7 +291,7 @@ async fn the_catalogue_is_read_without_the_library_folder() -> TestResult {
     let work = library.only_work().await?;
     let (_, manifest) = library.contents(&work).await?;
     assert_eq!(work.data.title, "1");
-    assert!(matches!(manifest, Some(CbzManifest::V1 { pages, .. }) if pages.len() == 2));
+    assert!(manifest.is_some_and(|manifest| manifest.pages.len() == 2));
     Ok(())
 }
 
@@ -362,12 +354,13 @@ async fn a_damaged_file_does_not_stop_the_scan() -> TestResult {
 #[tokio::test]
 async fn a_file_that_became_damaged_keeps_what_is_known() -> TestResult {
     let library = TestLibrary::new().await?;
-    library.write("1.cbz", &comic(&["a", "b"], "<Publisher>P</Publisher>")?)?;
-    library.scan_and_hash().await?;
+    let bytes = comic(&["a", "b"], "<Publisher>P</Publisher>")?;
+    library.write("1.cbz", &bytes)?;
+    library.scan().await?;
     let before = library.only_work().await?;
     let (profile, progress) = library.read(&before).await?;
 
-    library.write("1.cbz", b"damaged")?;
+    library.write("1.cbz", &vec![0; bytes.len()])?;
     library.scan().await?;
 
     let after = library.only_work().await?;
@@ -382,11 +375,12 @@ async fn a_file_that_became_damaged_keeps_what_is_known() -> TestResult {
             .await?,
         Some(progress)
     );
-    assert_eq!(
-        library.database.unhashed_files(library.id).await?.len(),
-        1,
-        "the old hash is forgotten"
-    );
+
+    // The old fingerprint is forgotten, so the original isn't taken for this file.
+    fs::remove_file(library.path("1.cbz"))?;
+    library.write("2.cbz", &bytes)?;
+    let report = library.scan().await?;
+    assert_eq!((report.moved, report.added), (0, 1));
     Ok(())
 }
 
@@ -544,7 +538,7 @@ async fn a_renamed_folder_keeps_its_series() -> TestResult {
     library.write("Senvar/1.cbz", &comic(&["a"], "")?)?;
     library.write("Senvar/2.cbz", &comic(&["b"], "")?)?;
     library.write("Senvar/Extra/1.cbz", &comic(&["c"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
     let series = library.database.series_folders(library.id).await?;
 
     library.rename("Senvar/1.cbz", "Senvar (2012)/1.cbz")?;
@@ -583,12 +577,12 @@ async fn a_renamed_folder_keeps_its_series() -> TestResult {
 async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
     let library = TestLibrary::new().await?;
     library.write("Senvar/Senvar 003.cbz", &comic(&["a", "b"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
     let first = library.only_work().await?;
     let (profile, progress) = library.read(&first).await?;
 
     library.write("Senvar/Senvar 003 r2.cbz", &comic(&["a", "c"], "")?)?;
-    let report = library.scan_and_hash().await?;
+    let report = library.scan().await?;
     assert!(matches!(
         report.problems.as_slice(),
         [(path, Problem::Replaced { by })]
@@ -626,7 +620,7 @@ async fn a_revision_moved_elsewhere_becomes_a_comic_of_its_own() -> TestResult {
     let library = TestLibrary::new().await?;
     library.write("Senvar/Senvar 3.cbz", &comic(&["a"], "")?)?;
     library.write("Senvar/Senvar 3 r2.cbz", &comic(&["b"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
     assert_eq!(library.places().await?.len(), 1);
 
     library.rename("Senvar/Senvar 3.cbz", "Old/Senvar 3.cbz")?;
@@ -659,7 +653,7 @@ async fn revisions_split_between_folders_do_not_share_progress() -> TestResult {
         ] {
             library.write(&format!("Senvar/{name}.cbz"), &comic(&[page], "")?)?;
         }
-        library.scan_and_hash().await?;
+        library.scan().await?;
         assert_eq!(library.places().await?.len(), 1);
 
         for name in moved {
@@ -692,7 +686,7 @@ async fn a_missing_older_revision_joins_a_new_one() -> TestResult {
     let library = TestLibrary::new().await?;
     library.write("Senvar/Senvar 3.cbz", &comic(&["a"], "")?)?;
     library.write("Senvar/Senvar 3 r3.cbz", &comic(&["b"], "")?)?;
-    library.scan_and_hash().await?;
+    library.scan().await?;
 
     fs::remove_file(library.path("Senvar/Senvar 3.cbz"))?;
     library.rename("Senvar/Senvar 3 r3.cbz", "Other/Senvar 3 r3.cbz")?;

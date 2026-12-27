@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: FileId\", relative_path, size, mtime_ns FROM file\n               WHERE library_id = ? AND blake3 IS NULL AND missing_since IS NULL\n               ORDER BY relative_path",
+  "query": "SELECT id AS \"id: FileId\", relative_path, size, fingerprint AS \"fingerprint!\"\n               FROM file WHERE missing_since IS NOT NULL AND fingerprint IS NOT NULL\n               ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -37,26 +37,26 @@
         }
       },
       {
-        "name": "mtime_ns",
+        "name": "fingerprint!",
         "ordinal": 3,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "file",
-            "name": "mtime_ns"
+            "name": "fingerprint"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
       false,
       false,
-      false
+      true
     ]
   },
-  "hash": "43df2954715b4be8188bf2e1c71f69ab75f1ddc29c3ce4ba01c93798a66f6dd8"
+  "hash": "24298936468e8704097294548e6670c1671f0875c06d871a11f1ba0a9622b870"
 }

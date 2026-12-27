@@ -24,14 +24,18 @@ pub use ids::{
 };
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
 pub use reading::{Progress, ReadingRun, ReadingSession};
-pub use scan::{FileContents, KnownFile, Library, MissingFile, Publication, UnhashedFile};
+pub use scan::{FileContents, KnownFile, Library, MissingFile, Publication};
 
-/// An open database. Clones share the same connection.
+/// How many reads can run at the same time.
+const READERS: u32 = 4;
+
+/// An open database. Clones share the same connections.
 #[derive(Debug, Clone)]
 pub struct Database {
-    // shortcut: reads wait for writes on the one connection ADR-0006 allows for
-    // writing, add a second, read-only pool when the API starts serving requests
-    pool: SqlitePool,
+    /// The only connection that writes (ADR-0006).
+    writer: SqlitePool,
+    /// Reads don't wait for a write to finish.
+    reader: SqlitePool,
 }
 
 impl Database {
@@ -46,17 +50,23 @@ impl Database {
             .create_if_missing(true)
             .foreign_keys(true)
             .journal_mode(SqliteJournalMode::Wal);
-        let pool = SqlitePoolOptions::new()
+        let writer = SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(options)
             .await?;
-        sqlx::migrate!().run(&pool).await?;
-        Ok(Self { pool })
+        sqlx::migrate!().run(&writer).await?;
+        let reader = SqlitePoolOptions::new()
+            .max_connections(READERS)
+            .connect_with(SqliteConnectOptions::new().filename(path).read_only(true))
+            .await?;
+        Ok(Self { writer, reader })
     }
 
     /// Closes the database and waits until the file is released.
     pub async fn close(self) {
-        self.pool.close().await;
+        // The writer goes last, because it can still tidy up the file.
+        self.reader.close().await;
+        self.writer.close().await;
     }
 }
 
@@ -85,7 +95,31 @@ pub enum Error {
     /// The database holds an impossible range.
     #[error("unexpected value in the database")]
     Coverage(#[from] InvalidCoverage),
-    /// A position, manifest or metadata couldn't be written or read as JSON.
+    /// A position, list of pages or metadata couldn't be written or read as JSON.
     #[error("invalid JSON")]
     Json(#[from] serde_json::Error),
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{error::Error, time::Duration};
+
+    use tokio::time::timeout;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_read_does_not_wait_for_a_write() -> std::result::Result<(), Box<dyn Error>> {
+        let folder = tempfile::tempdir()?;
+        let database = Database::open(&folder.path().join("bayun.db")).await?;
+        let mut write = database.writer.begin().await?;
+        sqlx::raw_sql("INSERT INTO series (title, sort_title) VALUES ('a', 'a')")
+            .execute(&mut *write)
+            .await?;
+
+        let read = database.work(WorkId(1));
+        assert!(timeout(Duration::from_secs(20), read).await??.is_none());
+        write.rollback().await?;
+        Ok(())
+    }
 }

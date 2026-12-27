@@ -18,10 +18,7 @@ use notify::{
 };
 use tokio::{
     select,
-    sync::{
-        Notify,
-        mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
-    },
+    sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
     task::spawn_blocking,
     time::{Instant, sleep_until, timeout_at},
 };
@@ -49,7 +46,7 @@ pub enum Notice {
         /// What the scan did.
         report: ScanReport,
     },
-    /// A scan or computing hashes failed. It will be repeated.
+    /// A scan failed. It will be repeated.
     Failed(ScanError),
     /// The system doesn't let the server watch so many folders. Changes in some of
     /// them wait for the periodic scan. On Linux, a higher
@@ -67,9 +64,8 @@ enum Signal {
 }
 
 impl Scanner {
-    /// Scans a library now, periodically and after every change in its folders, and
-    /// computes the missing hashes in between. Runs until it is dropped or the
-    /// library is deleted.
+    /// Scans a library now, periodically and after every change in its folders. Runs
+    /// until it is dropped or the library is deleted.
     ///
     /// The interval of the periodic scan is read before each one, so a shorter one
     /// needs a new call to work at once.
@@ -81,28 +77,6 @@ impl Scanner {
         &self,
         library: LibraryId,
         report: impl Fn(Notice),
-    ) -> Result<Infallible, ScanError> {
-        let scanned = Notify::new();
-        // The first hashes of a large library take hours, so scans don't wait for them.
-        let hashes = async {
-            loop {
-                scanned.notified().await;
-                if let Err(error) = self.hash_new_files(library).await {
-                    report(Notice::Failed(error));
-                }
-            }
-        };
-        select! {
-            result = self.keep_scanning(library, &report, &scanned) => result,
-            never = hashes => never,
-        }
-    }
-
-    async fn keep_scanning(
-        &self,
-        library: LibraryId,
-        report: &impl Fn(Notice),
-        scanned: &Notify,
     ) -> Result<Infallible, ScanError> {
         let (sender, mut signals) = unbounded_channel();
         let mut watcher = None;
@@ -120,7 +94,7 @@ impl Scanner {
                             // quietly when a disk is disconnected. The old one goes first,
                             // because the system limits their number.
                             drop(watcher.take());
-                            watcher = watch(settings.root_path.into(), &sender, report).await?;
+                            watcher = watch(settings.root_path.into(), &sender, &report).await?;
                             settings.scan_interval
                         }
                         Ok(None) => return Err(ScanError::NoLibrary),
@@ -145,10 +119,9 @@ impl Scanner {
                         report(Notice::Failed(error));
                     }
                 }
-                scanned.notify_one();
             }
             folders = self
-                .next_folders(&mut signals, next_full, &mut retry, report)
+                .next_folders(&mut signals, next_full, &mut retry, &report)
                 .await;
         }
     }
@@ -173,7 +146,7 @@ impl Scanner {
                         report(notice(error));
                         retry.add_after_watch_error();
                     }
-                    // Not possible, because `keep_scanning` holds a sender.
+                    // Not possible, because `keep_up_to_date` holds a sender.
                     None => sleep_until(next_full).await,
                 },
                 () = sleep_until(next_full) => {

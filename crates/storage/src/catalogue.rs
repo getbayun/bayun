@@ -142,7 +142,7 @@ impl Database {
             library.root_path,
             kind,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -154,7 +154,7 @@ impl Database {
     /// When the database fails.
     pub async fn remove_library(&self, library: LibraryId) -> Result<()> {
         sqlx::query!("DELETE FROM library WHERE id = ?", library)
-            .execute(&self.pool)
+            .execute(&self.writer)
             .await?;
         Ok(())
     }
@@ -170,7 +170,7 @@ impl Database {
             title,
             sort_title,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -187,7 +187,7 @@ impl Database {
             series,
             name,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -205,7 +205,7 @@ impl Database {
             work.sort_title,
             work.first_published,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -231,7 +231,7 @@ impl Database {
             text,
             sort,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -250,7 +250,7 @@ impl Database {
                FROM series_work WHERE work_id = ? ORDER BY series_id"#,
             work,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(rows
             .into_iter()
@@ -277,7 +277,7 @@ impl Database {
         let line_text = line_number.map(|number| &number.text);
         let line_sort = line_number.and_then(|number| number.sort);
 
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         let id = sqlx::query_scalar!(
             r#"INSERT INTO edition (work_id, kind, title, statement, edition_number, line_id,
                                     line_number_text, line_number_sort, language, publisher, published)
@@ -327,7 +327,7 @@ impl Database {
             edition,
             format,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -339,7 +339,7 @@ impl Database {
     /// When the rendition has progress or history (ADR-0008) or the database fails.
     pub async fn delete_rendition(&self, rendition: RenditionId) -> Result<()> {
         sqlx::query!("DELETE FROM rendition WHERE id = ?", rendition)
-            .execute(&self.pool)
+            .execute(&self.writer)
             .await?;
         Ok(())
     }
@@ -361,7 +361,7 @@ impl Database {
             file.size,
             file.mtime_ns,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -377,7 +377,7 @@ impl Database {
             "SELECT title, sort_title, first_published FROM work WHERE id = ?",
             id,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await?;
         let Some(data) = data else {
             return Ok(None);
@@ -412,7 +412,7 @@ impl Database {
             profile,
             work,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(ids)
     }
@@ -425,7 +425,7 @@ impl Database {
                FROM edition WHERE work_id = ? ORDER BY id"#,
             work,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
 
         let mut editions = Vec::with_capacity(rows.len());
@@ -456,7 +456,7 @@ impl Database {
              WHERE edition_id = ? ORDER BY unit, from_sort",
             edition,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         rows.into_iter()
             .map(|row| {
@@ -475,7 +475,7 @@ impl Database {
                FROM rendition WHERE edition_id = ? ORDER BY id"#,
             edition,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
 
         let mut renditions = Vec::with_capacity(rows.len());
@@ -497,7 +497,7 @@ impl Database {
                FROM file WHERE rendition_id = ? AND replaced_by IS NULL ORDER BY part_index, id"#,
             rendition,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(files)
     }

@@ -62,7 +62,7 @@ impl Database {
     ) -> Result<()> {
         let format: Format =
             sqlx::query_scalar!("SELECT format FROM rendition WHERE id = ?", rendition)
-                .fetch_one(&self.pool)
+                .fetch_one(&self.reader)
                 .await?
                 .parse()?;
         if !progress.position.fits(format) {
@@ -90,7 +90,7 @@ impl Database {
             progress.device_name,
             progress.updated_at,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -112,7 +112,7 @@ impl Database {
             profile,
             rendition,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await?;
         row.map(|row| {
             Ok(Progress {
@@ -144,7 +144,7 @@ impl Database {
             rendition,
             at,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&self.writer)
         .await?;
         Ok(id)
     }
@@ -160,7 +160,7 @@ impl Database {
             at,
             run,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -184,7 +184,7 @@ impl Database {
             profile,
             rendition,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(runs)
     }
@@ -209,7 +209,7 @@ impl Database {
             start,
             end,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -226,7 +226,7 @@ impl Database {
                FROM reading_session WHERE run_id = ? ORDER BY started_at, id"#,
             run,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         rows.into_iter()
             .map(|row| {

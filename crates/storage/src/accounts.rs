@@ -18,7 +18,7 @@ impl Database {
         password_hash: &str,
         profile_name: &str,
     ) -> Result<(UserId, ProfileId)> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         let user = sqlx::query_scalar!(
             r#"INSERT INTO user (login, password_hash) VALUES (?, ?) RETURNING id AS "id!: UserId""#,
             login,
@@ -37,7 +37,7 @@ impl Database {
     ///
     /// When the account already has a profile with this name or the database fails.
     pub async fn add_profile(&self, user: UserId, name: &str) -> Result<ProfileId> {
-        insert_profile(&mut *self.pool.acquire().await?, user, name).await
+        insert_profile(&mut *self.writer.acquire().await?, user, name).await
     }
 
     /// Lets an account use a library. Its profiles still need their own grant.
@@ -51,7 +51,7 @@ impl Database {
             user,
             library,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -67,7 +67,7 @@ impl Database {
             user,
             library,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -88,7 +88,7 @@ impl Database {
             profile,
             library,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }

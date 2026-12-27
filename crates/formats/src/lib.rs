@@ -7,5 +7,5 @@ mod cbz;
 mod comic_info;
 mod natural;
 
-pub use cbz::{CbzContent, CbzError, CbzPage, read_cbz};
+pub use cbz::{Cbz, CbzContent, CbzError, CbzPage, read_cbz};
 pub use comic_info::{ComicInfo, ComicInfoError};

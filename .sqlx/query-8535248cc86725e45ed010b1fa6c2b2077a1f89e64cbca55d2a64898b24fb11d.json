@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO page (file_id, number, entry, name)\n         SELECT ?, key, value ->> 'entry', value ->> 'name' FROM json_each(?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "8535248cc86725e45ed010b1fa6c2b2077a1f89e64cbca55d2a64898b24fb11d"
+}
