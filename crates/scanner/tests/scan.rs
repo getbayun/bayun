@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use bayun_domain::{CbzManifest, FileState, Fraction, Kind, Position};
+use bayun_domain::{CbzManifest, CoverageUnit, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
     Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, SeriesFolder,
@@ -715,5 +715,77 @@ async fn different_comics_with_one_number_stay_separate() -> TestResult {
     ));
     assert_eq!(library.places().await?.len(), 2);
     assert_eq!(library.scan().await?.problems.len(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn volumes_and_newer_chapters_share_a_folder() -> TestResult {
+    // The title has a number of its own, and several volumes have the same year.
+    let title = "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me, But Thanks \
+                 to an Endless Pantry I Got LVL 9999 Soup and Am Out For Dessert";
+    let volume_years = [
+        2022, 2023, 2023, 2023, 2024, 2024, 2024, 2025, 2025, 2025, 2026, 2026,
+    ];
+    let volumes: Vec<_> = (1..)
+        .zip(volume_years)
+        .map(|(volume, year)| format!("{title} v{volume:02} ({year}) (Digital)"))
+        .collect();
+    let chapters: Vec<_> = (212..=221)
+        .map(|chapter| format!("{title} c{chapter} (2026) (Digital)"))
+        .collect();
+    for chapters in [&chapters[..], &[]] {
+        let library = TestLibrary::new().await?;
+        for name in volumes.iter().chain(chapters) {
+            let path = format!("Marooned in a Lighthouse Kitchen/{name}.cbz");
+            library.write(&path, &comic(&[name], "")?)?;
+        }
+
+        let report = library.scan().await?;
+
+        let all = volumes.len() + chapters.len();
+        assert_eq!((report.added, report.problems.len()), (all, 0));
+        let folders = library.database.series_folders(library.id).await?;
+        assert_eq!((folders.len(), &*folders[0].title), (1, title));
+        let files = library.database.catalogued_files(library.id).await?;
+        assert!(files.iter().all(|file| file.replaced_by.is_none()));
+        let numbers = |unit| -> Vec<_> {
+            let places = files.iter().filter_map(|file| file.place.series.as_ref());
+            places
+                .filter(|place| place.unit == Some(unit))
+                .filter_map(|place| place.number.as_ref()?.text.parse::<i32>().ok())
+                .collect()
+        };
+        assert_eq!(numbers(CoverageUnit::Volume), Vec::from_iter(1..=12));
+        let expected = Vec::from_iter((212..=221).take(chapters.len()));
+        assert_eq!(numbers(CoverageUnit::Chapter), expected);
+        let first = files
+            .iter()
+            .find(|file| file.relative_path.contains(" v01 "));
+        let published = first.and_then(|file| file.place.publication.published.as_deref());
+        assert_eq!(published, Some("2022"));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_chapter_without_a_marker_is_reported_in_every_scan() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/Senvar c212.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/Senvar 213.cbz", &comic(&["b"], "")?)?;
+    library.write("Other/Other 1.cbz", &comic(&["c"], "")?)?;
+
+    for _ in 0..2 {
+        let report = library.scan().await?;
+        assert!(matches!(
+            report.problems.as_slice(),
+            [(path, Problem::NoChapterMarker)] if path == "Senvar/Senvar 213.cbz"
+        ));
+    }
+    let other = library
+        .scanner
+        .scan_folder(library.id, "Other", NOW)
+        .await?;
+    assert_eq!(other.problems.len(), 0);
+    assert_eq!(library.places().await?.len(), 3);
     Ok(())
 }

@@ -5,13 +5,16 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use bayun_domain::{ComicFile, FolderSeries, SequenceNumber, read_folder, sort_key};
+use bayun_domain::{ComicFile, ComicInFolder, CoverageUnit, FolderSeries, read_folder, sort_key};
 use bayun_storage::{
     CataloguedFile, ComicPlace, Database, LibraryId, Publication, Result, SeriesId, SeriesPlace,
     UnixMillis,
 };
 
-use crate::{Problem, walk::file_name};
+use crate::{
+    Problem,
+    walk::{file_name, is_inside},
+};
 
 /// The files that can form one series.
 struct Group<'a> {
@@ -22,13 +25,15 @@ struct Group<'a> {
 /// A folder and, in the library's root folder, the series that its files state.
 type Groups<'a> = BTreeMap<(&'a str, &'a str), Group<'a>>;
 
-/// Gives every comic of a library its series, number, title and revision.
+/// Gives every comic of a library its series, number, title and revision. Names
+/// that need attention are reported only in the scanned folder.
 ///
 /// shortcut: every scan goes through the whole library, which also repairs what an
 /// interrupted scan left. Limit it to changed folders when large libraries need it.
 pub(crate) async fn place_comics(
     database: &Database,
     library: LibraryId,
+    scanned: &str,
     now: UnixMillis,
     problems: &mut Vec<(String, Problem)>,
 ) -> Result<()> {
@@ -61,6 +66,12 @@ pub(crate) async fn place_comics(
             Some(new_series(database, library, (folder, label), &group).await?)
         };
         place_group(database, series, &group, problems).await?;
+        if is_inside(folder, scanned) {
+            let shown = shown(&group).filter(|(_, comic)| comic.lacks_marker);
+            problems.extend(
+                shown.map(|(file, _)| (file.relative_path.clone(), Problem::NoChapterMarker)),
+            );
+        }
     }
     Ok(())
 }
@@ -199,6 +210,14 @@ async fn new_series(
         .await
 }
 
+/// The files that aren't missing and have no newer revision.
+fn shown<'a>(
+    group: &'a Group<'_>,
+) -> impl Iterator<Item = (&'a CataloguedFile, &'a ComicInFolder)> {
+    let files = group.files.iter().copied().zip(&group.read.comics);
+    files.filter(|(file, comic)| !file.is_missing && comic.replaced_by.is_none())
+}
+
 /// Saves the places that changed. When some did, reports comics with one number.
 async fn place_group(
     database: &Database,
@@ -209,11 +228,8 @@ async fn place_group(
     let mut has_changed = false;
     let mut same_number = Vec::new();
     let mut numbers = HashMap::new();
-    for (file, comic) in group.files.iter().zip(&group.read.comics) {
-        if file.is_missing || comic.replaced_by.is_some() {
-            continue;
-        }
-        let place = place(file, series, comic.number.clone());
+    for (file, comic) in shown(group) {
+        let place = place(file, series, comic);
         if place != file.place {
             database
                 .place_comic(file.work, file.edition, &place)
@@ -224,6 +240,8 @@ async fn place_group(
             let key = number
                 .sort
                 .map_or_else(|| number.text.clone(), |sort| sort.to_string());
+            // An unknown unit is most likely a chapter.
+            let key = (comic.unit == Some(CoverageUnit::Volume), key);
             if let Some(other) = numbers.insert(key, &file.relative_path) {
                 let other = other.clone();
                 same_number.push((file.relative_path.clone(), Problem::SameNumber { other }));
@@ -236,11 +254,7 @@ async fn place_group(
     Ok(())
 }
 
-fn place(
-    file: &CataloguedFile,
-    series: Option<SeriesId>,
-    number: Option<SequenceNumber>,
-) -> ComicPlace {
+fn place(file: &CataloguedFile, series: Option<SeriesId>, comic: &ComicInFolder) -> ComicPlace {
     let metadata = &file.metadata;
     let title = metadata.title.as_deref().unwrap_or_else(|| stem(file));
     let current = &file.place.publication;
@@ -248,17 +262,19 @@ fn place(
         let is_locked = file.locked_fields.iter().any(|locked| locked == field);
         if is_locked { current } else { new }.clone()
     };
+    let published = metadata.published.clone().or_else(|| comic.year.clone());
     ComicPlace {
         title: title.to_owned(),
         sort_title: sort_key(title),
         publication: Publication {
             language: unless_locked("language", &current.language, &metadata.language),
             publisher: unless_locked("publisher", &current.publisher, &metadata.publisher),
-            published: unless_locked("published", &current.published, &metadata.published),
+            published: unless_locked("published", &current.published, &published),
         },
         series: series.map(|series| SeriesPlace {
             series,
-            number,
+            number: comic.number.clone(),
+            unit: comic.unit,
             sort_name: sort_key(stem(file)),
         }),
     }

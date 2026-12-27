@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-26. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. Stage 1 is in progress: the CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. Nothing starts them yet, because the server comes in stage 2.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. Nothing starts the scanner yet, because the server comes in stage 2.
 
 ## 1. Goal
 
@@ -118,6 +118,7 @@ bayun/
 | 0064 | Strict tables and time in milliseconds | Accepted |
 | 0065 | How a CBZ file gets into the catalogue | Accepted |
 | 0066 | CC0-1.0 and BSL-1.0 for folder watching | Accepted |
+| 0067 | Volumes and chapters in one series | Accepted |
 
 ## 5. MVP scope
 
@@ -129,7 +130,7 @@ bayun/
 
 ## 6. Database schema
 
-The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, and the third one adds how often a library is scanned. The migrations are the only source of truth for tables that exist.
+The main schema and the reading history are in the first migration: [`crates/storage/migrations/0001_initial_schema.sql`](crates/storage/migrations/0001_initial_schema.sql). The second one connects folders with series and saves what the scanner recognised, the third one adds how often a library is scanned, and the fourth one whether a number is a volume or a chapter. The migrations are the only source of truth for tables that exist.
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
@@ -371,7 +372,9 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 - Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by hash.
 - The server runs `Scanner::keep_up_to_date` for every library and shows its notices, such as the one about the limit on watched folders. A manual scan of a library calls `scan_library` and `hash_new_files`.
 - JPEG XL pages: thumbnails need a decoder, and older devices may need the page in another format. The second one changes the rule of sending the original, so it needs an ADR first.
-- Works in a series are sorted by `number_sort` with empty values last, then by `sort_name`.
+- Works in a series are sorted like this: volumes, then chapters together with numbers of an unknown unit, then works without a number. Inside each group, by `number_sort` with empty values last, then by `sort_name` (ADR-0067).
+- The years of a series are computed from the dates of its editions.
+- Quiet hours: a time of day when the periodic scan may run. Watching and a manual scan work at any time.
 - **Done when** integration tests pass the full path: token, series, page, saving and reading progress. Two profiles don't see each other's progress, someone else's profile is rejected, and content outside a profile's scope returns 404, also for thumbnails and files.
 
 ### Stage 3: Mihon
