@@ -98,7 +98,11 @@ impl Database {
                      WHERE library_id = ?1
                      UNION ALL
                      SELECT relative_path, problem, problem_detail FROM file
-                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL)
+                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL
+                     UNION ALL
+                     SELECT relative_path, cover.problem, cover.problem_detail FROM file
+                     JOIN cover ON cover.file_id = file.id AND cover.fingerprint = file.fingerprint
+                     WHERE library_id = ?1 AND cover.problem IS NOT NULL AND missing_since IS NULL)
                WHERE (relative_path, problem) > (?2, ?3)
                ORDER BY relative_path, problem LIMIT ?4"#,
             library,
@@ -122,7 +126,11 @@ impl Database {
                FROM (SELECT relative_path FROM scan_problem WHERE library_id = ?1
                      UNION
                      SELECT relative_path FROM file
-                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL)
+                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL
+                     UNION
+                     SELECT relative_path FROM file
+                     JOIN cover ON cover.file_id = file.id AND cover.fingerprint = file.fingerprint
+                     WHERE library_id = ?1 AND cover.problem IS NOT NULL AND missing_since IS NULL)
                WHERE ?2 = '' OR relative_path = ?2
                      OR substr(relative_path, 1, length(?2) + 1) = ?2 || '/'"#,
             library,

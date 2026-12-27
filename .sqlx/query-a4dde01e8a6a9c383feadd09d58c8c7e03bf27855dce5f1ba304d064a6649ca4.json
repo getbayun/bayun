@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(SUM(bytes), 0) AS \"bytes!: i64\" FROM (\n                   SELECT max(bytes) AS bytes FROM cover\n                   WHERE version IS NOT NULL GROUP BY version)",
+  "describe": {
+    "columns": [
+      {
+        "name": "bytes!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a4dde01e8a6a9c383feadd09d58c8c7e03bf27855dce5f1ba304d064a6649ca4"
+}

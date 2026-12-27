@@ -6,6 +6,8 @@
 mod cbz;
 mod comic_info;
 mod natural;
+mod thumbnail;
 
 pub use cbz::{Cbz, CbzContent, CbzError, CbzPage, PageError, image_type, read_cbz, read_page};
 pub use comic_info::{ComicInfo, ComicInfoError};
+pub use thumbnail::{THUMBNAIL_RULES, ThumbnailError, Thumbnails, image_size, make_thumbnails};

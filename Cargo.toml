@@ -20,12 +20,15 @@ bayun-scanner = { path = "crates/scanner" }
 bayun-storage = { path = "crates/storage" }
 blake3 = "1.8"
 getrandom = { version = "0.4", features = ["std"] }
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+imagesize = "0.15"
 jiff = { version = "1.1", default-features = false, features = [
   "std",
   "tz-system",
   "tzdb-bundle-always", # Windows and small Docker images have no time zones
   "tzdb-zoneinfo",
 ] }
+jxl = "0.8"
 notify = "9.0"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 quick-xml = "0.43"

@@ -47,17 +47,17 @@ impl Reader {
         Ok(id.ok_or("no ID")?.to_owned())
     }
 
-    fn file(&self, path: &str) -> PathBuf {
+    pub(crate) fn file(&self, path: &str) -> PathBuf {
         self.server.folder.path().join("Comics").join(path)
     }
 }
 
-fn archive(path: PathBuf, images: &[(&str, &str)]) -> TestResult {
+pub(crate) fn archive(path: PathBuf, images: &[(&str, &[u8])]) -> TestResult {
     let mut archive = ZipWriter::new(File::create(path)?);
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     for (name, image) in images {
         archive.start_file(*name, stored)?;
-        archive.write_all(image.as_bytes())?;
+        archive.write_all(image)?;
     }
     archive.finish()?;
     Ok(())
@@ -121,7 +121,7 @@ async fn a_replaced_file_never_gives_a_wrong_page() -> TestResult {
     let (_, before, _) = reader.page(&id, "0", "").await?;
 
     // The old first page was the first file in the archive, and now it is the second.
-    let images = [("2.png", "second"), ("1.png", "first")];
+    let images = [("2.png", &b"second"[..]), ("1.png", b"first")];
     archive(reader.file(LANTERN), &images)?;
     let wait = async {
         loop {

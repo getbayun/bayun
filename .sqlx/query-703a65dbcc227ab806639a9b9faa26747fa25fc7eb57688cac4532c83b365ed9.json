@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT work.title AS work_title, work.first_published,\n                      edition.id AS \"edition: EditionId\", edition.kind, edition.title,\n                      edition.language, edition.publisher, edition.published,\n                      rendition.id AS \"rendition: RenditionId\", rendition.format,\n                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS \"pages!: u32\"\n               FROM work\n               JOIN edition ON edition.work_id = work.id\n               JOIN rendition ON rendition.edition_id = edition.id\n               JOIN file AS shown ON shown.id = (\n                   SELECT file.id FROM file\n                   WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?1)\n                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)\n               WHERE work.id = ?2\n               ORDER BY edition.id, rendition.id",
+  "query": "SELECT work.title AS work_title, work.first_published,\n                      edition.id AS \"edition: EditionId\", edition.kind, edition.title,\n                      edition.language, edition.publisher, edition.published,\n                      rendition.id AS \"rendition: RenditionId\", rendition.format,\n                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS \"pages!: u32\",\n                      cover.version AS \"cover?\"\n               FROM work\n               JOIN edition ON edition.work_id = work.id\n               JOIN rendition ON rendition.edition_id = edition.id\n               JOIN file AS shown ON shown.id = (\n                   SELECT file.id FROM file\n                   WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?1)\n                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)\n               LEFT JOIN cover ON cover.file_id = shown.id\n                              AND cover.fingerprint = shown.fingerprint\n               WHERE work.id = ?2\n               ORDER BY edition.id, rendition.id",
   "describe": {
     "columns": [
       {
@@ -118,6 +118,17 @@
         "ordinal": 10,
         "type_info": "Integer",
         "origin": "Expression"
+      },
+      {
+        "name": "cover?",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -134,8 +145,9 @@
       true,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "d4496c6196972cdc37b035df4bb67ec00736cbe15e7eb4ab03c215aa25a0da6c"
+  "hash": "703a65dbcc227ab806639a9b9faa26747fa25fc7eb57688cac4532c83b365ed9"
 }

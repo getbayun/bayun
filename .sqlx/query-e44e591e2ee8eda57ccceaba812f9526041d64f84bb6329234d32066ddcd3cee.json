@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT file.id AS \"file: FileId\", library.root_path, file.relative_path,\n                      file.fingerprint AS \"fingerprint!\",\n                      file.right_to_left AS \"right_to_left: bool\",\n                      first.entry AS \"entry: u32\", second.entry AS \"next_entry?: u32\"\n               FROM file\n               JOIN library ON library.id = file.library_id\n               JOIN page AS first ON first.file_id = file.id AND first.number = 0\n               LEFT JOIN page AS second ON second.file_id = file.id AND second.number = 1\n               WHERE (?1 IS NULL OR file.id < ?1)\n                 AND file.missing_since IS NULL AND file.state = 'ok'\n                 AND file.fingerprint IS NOT NULL\n                 AND NOT EXISTS (\n                     SELECT 1 FROM cover\n                     WHERE cover.file_id = file.id AND cover.fingerprint = file.fingerprint\n                       AND cover.rules = ?2\n                       AND (cover.version IS NOT NULL OR cover.problem IS NOT NULL))\n               ORDER BY file.id DESC LIMIT ?3",
+  "describe": {
+    "columns": [
+      {
+        "name": "file: FileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "root_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "relative_path",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "fingerprint!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "fingerprint"
+          }
+        }
+      },
+      {
+        "name": "right_to_left: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "right_to_left"
+          }
+        }
+      },
+      {
+        "name": "entry: u32",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "entry"
+          }
+        }
+      },
+      {
+        "name": "next_entry?: u32",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "entry"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "e44e591e2ee8eda57ccceaba812f9526041d64f84bb6329234d32066ddcd3cee"
+}

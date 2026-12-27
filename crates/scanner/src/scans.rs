@@ -4,16 +4,24 @@
 
 use std::{
     collections::BTreeMap,
-    fmt,
+    fmt, fs, io,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
 use bayun_storage::LibraryId;
-use tokio::{select, task::JoinHandle, time::sleep};
+use tokio::{
+    select,
+    sync::watch,
+    task::{JoinHandle, spawn_blocking},
+    time::sleep,
+};
 use tracing::{error, info, warn};
 
-use crate::{ActiveJob, Live, Notice, ScanError, Scanner, scan::with_causes, watch::now};
+use crate::{
+    ActiveJob, Live, Notice, ScanError, Scanner, ThumbnailSize, covers::News, scan::with_causes,
+    watch::now,
+};
 
 /// How long to wait before starting again after a crash.
 const BREAK: Duration = Duration::from_mins(1);
@@ -25,6 +33,9 @@ pub struct Scans(Arc<Inner>);
 struct Inner {
     scanner: Scanner,
     libraries: Mutex<Libraries>,
+    /// Wakes the task that makes thumbnails.
+    news: watch::Sender<News>,
+    covers: Mutex<Option<JoinHandle<()>>>,
 }
 
 #[derive(Default)]
@@ -46,10 +57,13 @@ impl Scans {
         Self(Arc::new(Inner {
             scanner,
             libraries: Mutex::default(),
+            news: watch::Sender::default(),
+            covers: Mutex::default(),
         }))
     }
 
-    /// Starts a full scan of every library and keeps them up to date from now on.
+    /// Starts a full scan of every library and keeps them and their covers up to date from
+    /// now on.
     ///
     /// # Errors
     ///
@@ -58,6 +72,11 @@ impl Scans {
         let database = &self.0.scanner.database;
         for library in database.libraries(None, u32::MAX).await? {
             self.refresh(library.id);
+        }
+        if let Some(cache) = self.0.scanner.cache.clone() {
+            let (inner, news) = (Arc::clone(&self.0), self.0.news.subscribe());
+            let task = tokio::spawn(async move { inner.scanner.keep_covers(cache, news).await });
+            *self.covers() = Some(task);
         }
         Ok(())
     }
@@ -94,7 +113,23 @@ impl Scans {
         jobs
     }
 
-    /// Stops all scans, each after the file it is reading, and waits for them.
+    /// Reads a thumbnail from the cache folder. When it isn't there, it will be made again.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be read.
+    pub async fn thumbnail(&self, version: &str, size: ThumbnailSize) -> io::Result<Vec<u8>> {
+        let cache = self.0.scanner.cache.as_ref();
+        let path = cache.ok_or(io::ErrorKind::NotFound)?.path(version, size);
+        let image = spawn_blocking(move || fs::read(path)).await?;
+        if image.is_err() {
+            self.0.news.send_modify(|news| news.cache_checks += 1);
+        }
+        image
+    }
+
+    /// Stops all scans and thumbnails, each after the file it is reading, and waits for
+    /// them.
     pub async fn stop(&self) {
         let kept = {
             let mut libraries = self.libraries();
@@ -104,6 +139,13 @@ impl Scans {
         for (live, _) in kept.values() {
             live.stop();
         }
+        self.0.news.send_modify(|news| news.is_stopped = true);
+        let covers = self.covers().take();
+        if let Some(covers) = covers
+            && let Err(error) = covers.await
+        {
+            error!(error = with_causes(&error), "making thumbnails crashed");
+        }
         for (_, task) in kept.into_values() {
             if let Err(error) = task.await {
                 error!(
@@ -112,6 +154,11 @@ impl Scans {
                 );
             }
         }
+    }
+
+    fn covers(&self) -> MutexGuard<'_, Option<JoinHandle<()>>> {
+        let covers = self.0.covers.lock();
+        covers.unwrap_or_else(PoisonError::into_inner)
     }
 
     fn libraries(&self) -> MutexGuard<'_, Libraries> {
@@ -137,7 +184,13 @@ impl Scans {
 
 async fn keep(inner: Arc<Inner>, library: LibraryId, live: Arc<Live>) {
     loop {
-        let report = |notice| log(library, notice);
+        let report = |notice| {
+            if let Notice::Scanned { folder, .. } = &notice {
+                let is_full = u64::from(folder.is_empty());
+                inner.news.send_modify(|news| news.cache_checks += is_full);
+            }
+            log(library, notice);
+        };
         let result = inner.scanner.keep_up_to_date(library, &live, report).await;
         live.end();
         match result {

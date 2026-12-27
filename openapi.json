@@ -1015,7 +1015,7 @@
           "administration"
         ],
         "summary": "Get the server's settings",
-        "description": "Sends what the server takes from its system.",
+        "description": "Sends what the server takes from its system, and the size of its cache.",
         "operationId": "server",
         "responses": {
           "200": {
@@ -1693,6 +1693,126 @@
           },
           "503": {
             "description": "The file is gone or changed after the last scan. The client can try again later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/renditions/{id}/thumbnail": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a thumbnail",
+        "description": "Sends a cover made smaller. Its address comes from `cover` in series, works and\nrenditions. The same address never leads to another image.",
+        "operationId": "thumbnail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The size.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The size of a thumbnail.",
+              "enum": [
+                "small",
+                "large"
+              ]
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The version from the address of the cover.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thumbnail",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "A thumbnail."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such thumbnail any more, or the profile can't read the comic",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The thumbnail is gone from the cache folder and will be made again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2612,6 +2732,26 @@
         },
         "additionalProperties": false
       },
+      "Cover": {
+        "type": "object",
+        "description": "The addresses of a cover, on this server. They change when the image changes, so a\nclient can keep it for good.",
+        "required": [
+          "small",
+          "large"
+        ],
+        "properties": {
+          "large": {
+            "type": "string",
+            "description": "A JPEG that fits in 480 × 720 pixels, for a grid.",
+            "example": "/api/v1/renditions/1/thumbnail?size=large&version=5f0c"
+          },
+          "small": {
+            "type": "string",
+            "description": "A JPEG that fits in 240 × 360 pixels, for lists.",
+            "example": "/api/v1/renditions/1/thumbnail?size=small&version=5f0c"
+          }
+        }
+      },
       "Device": {
         "type": "object",
         "description": "A device connected to an account.",
@@ -2729,7 +2869,7 @@
           },
           "problem": {
             "type": "string",
-            "description": "What is wrong: `unreadable`, `name_not_unicode`, `still_changing`, `damaged`,\n`password`, `metadata`, `replaced`, `no_chapter_marker` or `same_number`. New ones\ncan come later.",
+            "description": "What is wrong: `unreadable`, `name_not_unicode`, `still_changing`, `damaged`,\n`password`, `metadata`, `replaced`, `no_chapter_marker` or `same_number`. A comic\nthat can be read, but has no thumbnail, has `cover_unsupported`, `cover_too_large`,\n`cover_damaged` or `cover_crashed`, which means that its cover stopped the server\ntwice. New ones can come later.",
             "example": "damaged"
           }
         }
@@ -3581,9 +3721,21 @@
         "required": [
           "id",
           "format",
-          "page_count"
+          "page_count",
+          "cover"
         ],
         "properties": {
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cover",
+                "description": "The cover, or `null` when there is no thumbnail of it, also when it isn't made yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "format": {
             "type": "string",
             "description": "The format, such as `cbz`. New ones can come later.",
@@ -3619,7 +3771,8 @@
           "volume_count",
           "chapter_count",
           "first_year",
-          "last_year"
+          "last_year",
+          "cover"
         ],
         "properties": {
           "chapter_count": {
@@ -3627,6 +3780,17 @@
             "format": "int32",
             "description": "How many works are chapters. A number without a marker isn't counted here.",
             "minimum": 0
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cover",
+                "description": "The cover of the first work that has one. `null` when it isn't made yet or there is\nnone."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "first_year": {
             "type": [
@@ -3697,9 +3861,15 @@
         "description": "How the server is set up.",
         "required": [
           "time_zone",
-          "utc_offset"
+          "utc_offset",
+          "thumbnail_bytes"
         ],
         "properties": {
+          "thumbnail_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many bytes the thumbnails take in the cache folder."
+          },
           "time_zone": {
             "type": [
               "string",
@@ -3764,9 +3934,21 @@
           "kind",
           "language",
           "published",
-          "page_count"
+          "page_count",
+          "cover"
         ],
         "properties": {
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cover",
+                "description": "The cover, or `null` when there is no thumbnail of it, also when it isn't made yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "$ref": "#/components/schemas/Id",
             "description": "The ID of the work."
