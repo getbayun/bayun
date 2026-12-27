@@ -1,0 +1,57 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: ProfileId\", name, history_enabled AS \"history_enabled: bool\",\n                      (SELECT json_group_array(profile_library.library_id)\n                       FROM profile_library\n                       JOIN user_library ON user_library.library_id = profile_library.library_id\n                       WHERE profile_library.profile_id = profile.id\n                         AND user_library.user_id = profile.user_id) AS \"libraries!: String\"\n               FROM profile WHERE user_id = ? AND id > ? AND id <= ?\n               ORDER BY id LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: ProfileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "history_enabled: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "history_enabled"
+          }
+        }
+      },
+      {
+        "name": "libraries!: String",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4ff4b3ff1feb15f18df2baa7fb4c291ab3cfa654ecceaa9515850d8dca8558da"
+}

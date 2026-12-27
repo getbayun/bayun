@@ -10,8 +10,8 @@ use bayun_domain::{
 };
 use bayun_storage::{
     AccountChange, Database, EditionData, EditionId, File, LibraryId, LinePlace, NewLibrary,
-    ProfileChange, ProfileId, Progress, ReadingRun, ReadingSession, RenditionId, SeriesId,
-    UnixMillis, UserId, WorkData, WorkId,
+    PlaceReport, ProfileChange, ProfileId, Progress, ReadingRun, ReadingSession, RenditionId,
+    SeriesId, UnixMillis, UserId, WorkData, WorkId,
 };
 use tempfile::TempDir;
 
@@ -119,14 +119,17 @@ fn number(text: &str, sort: f64) -> SequenceNumber {
     }
 }
 
-fn progress(position: Position, fraction: f64, updated_at: i64) -> TestResult<Progress> {
-    Ok(Progress {
+fn report(position: Position, fraction: f64, at: i64) -> TestResult<PlaceReport> {
+    Ok(PlaceReport {
         position,
         fraction: Fraction::try_from(fraction)?,
-        completed: false,
-        device_name: Some("phone".into()),
-        updated_at: UnixMillis(updated_at),
+        at: UnixMillis(at),
     })
+}
+
+/// What is saved after this report.
+fn place(report: &PlaceReport) -> (Position, Fraction) {
+    (report.position.clone(), report.fraction)
 }
 
 #[tokio::test]
@@ -319,13 +322,14 @@ async fn every_format_keeps_its_own_kind_of_position() -> TestResult {
         let (_, rendition) = test
             .simple_work(format.as_str(), kind, format, library)
             .await?;
-        assert_eq!(test.database.progress(profile, rendition).await?, None);
+        let progress = test.database.progress(profile, rendition).await?;
+        assert_eq!(progress, Progress::default());
 
-        let saved = progress(fitting.clone(), 0.3, 1_000)?;
+        let saved = report(fitting.clone(), 0.3, 1_000)?;
         test.database
             .save_progress(profile, rendition, &saved)
             .await?;
-        let rejected = progress(wrong.clone(), 0.9, 2_000)?;
+        let rejected = report(wrong.clone(), 0.9, 2_000)?;
         let error = test
             .database
             .save_progress(profile, rendition, &rejected)
@@ -336,8 +340,8 @@ async fn every_format_keeps_its_own_kind_of_position() -> TestResult {
             "{format:?}"
         );
         assert_eq!(
-            test.database.progress(profile, rendition).await?,
-            Some(saved)
+            test.database.progress(profile, rendition).await?.place,
+            Some(place(&saved))
         );
     }
     Ok(())
@@ -351,7 +355,7 @@ async fn later_progress_wins() -> TestResult {
     let (_, comic) = test
         .simple_work("Comic", Kind::Comic, Format::Cbz, library)
         .await?;
-    let at = |index, time| progress(Position::Page { index }, 0.5, time);
+    let at = |index, time| report(Position::Page { index }, 0.5, time);
 
     test.database
         .save_progress(profile, comic, &at(5, 2_000)?)
@@ -361,76 +365,147 @@ async fn later_progress_wins() -> TestResult {
         .save_progress(profile, comic, &at(9, 1_000)?)
         .await?;
     assert_eq!(
-        test.database.progress(profile, comic).await?,
-        Some(at(5, 2_000)?)
+        test.database.progress(profile, comic).await?.place,
+        Some(place(&at(5, 2_000)?))
     );
 
     test.database
         .save_progress(profile, comic, &at(2, 3_000)?)
         .await?;
     assert_eq!(
-        test.database.progress(profile, comic).await?,
-        Some(at(2, 3_000)?)
+        test.database.progress(profile, comic).await?.place,
+        Some(place(&at(2, 3_000)?))
     );
     Ok(())
 }
 
 #[tokio::test]
-async fn rereading_keeps_the_first_run() -> TestResult {
+async fn reading_again_keeps_the_first_reading() -> TestResult {
     let test = TestDatabase::new().await?;
-    let library = test.library("books", Kind::Ebook).await?;
+    let library = test.library("comics", Kind::Comic).await?;
     let (_, profile) = test.user_with_profile().await?;
-    let (_, book) = test
-        .simple_work("Book", Kind::Ebook, Format::Epub, library)
+    let (_, comic) = test
+        .simple_work("Comic", Kind::Comic, Format::Cbz, library)
         .await?;
+    let read = async |pages: &[(u32, i64)]| -> TestResult {
+        for (number, at) in pages {
+            let position = Position::Page { index: number - 1 };
+            let report = report(position, f64::from(*number) / 20.0, *at)?;
+            test.database.save_progress(profile, comic, &report).await?;
+        }
+        Ok(())
+    };
+    let sitting = |id: &str, from: i64, to: i64| -> TestResult<ReadingSession> {
+        Ok(ReadingSession {
+            client_id: id.into(),
+            started_at: UnixMillis(from),
+            ended_at: UnixMillis(to),
+            start_fraction: Fraction::try_from(0.05)?,
+            end_fraction: Fraction::try_from(1.0)?,
+        })
+    };
 
-    let first = test
-        .database
-        .start_run(profile, book, UnixMillis(1_000))
+    // The second sitting is sent before anything says that it is a new reading.
+    read(&[(1, 1_000), (20, 2_000), (1, 5_000), (3, 6_000)]).await?;
+    let (first, second) = (sitting("1", 900, 2_100)?, sitting("2", 4_900, 6_000)?);
+    let between = sitting("3", 3_000, 3_500)?;
+    for session in [&first, &second, &between, &first] {
+        test.database.add_session(profile, comic, session).await?;
+    }
+    read(&[(12, 8_000), (20, 9_000), (1, 9_500), (6, 9_600)]).await?;
+
+    let runs = test.database.runs(profile, comic).await?;
+    let times = |run: &ReadingRun| (run.started_at.0, run.finished_at.map(|at| at.0));
+    assert_eq!(
+        runs.iter().map(times).collect::<Vec<_>>(),
+        [(1_000, Some(2_000)), (5_000, Some(9_000)), (9_500, None)]
+    );
+    let progress = test.database.progress(profile, comic).await?;
+    assert_eq!((progress.is_read, progress.times_read), (true, 2));
+    assert_eq!(progress.last_finished_at, Some(UnixMillis(9_000)));
+
+    let (_, stranger) = test.database.add_user("jan", "no hash", "Jan").await?;
+    assert!(!test.database.delete_run(stranger, runs[1].id).await?);
+    assert!(test.database.delete_run(profile, runs[1].id).await?);
+    let kept = test.database.sessions(profile, comic).await?;
+    assert_eq!(
+        kept,
+        [first.clone(), between.clone()],
+        "only its own sitting is deleted"
+    );
+    assert!(test.database.progress(profile, comic).await?.is_read);
+
+    // Another person can have the same identifier of a sitting.
+    test.database.add_session(stranger, comic, &first).await?;
+    assert!(test.database.delete_run(profile, runs[0].id).await?);
+    assert_eq!(test.database.sessions(profile, comic).await?, [between]);
+    let progress = test.database.progress(profile, comic).await?;
+    assert_eq!((progress.is_read, progress.times_read), (false, 0));
+    assert!(progress.place.is_some());
+
+    test.database.delete_history(profile).await?;
+    assert_eq!(test.database.runs(profile, comic).await?, []);
+    assert_eq!(test.database.sessions(profile, comic).await?, []);
+    assert_eq!(test.database.sessions(stranger, comic).await?, [first]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn history_can_be_turned_off() -> TestResult {
+    let test = TestDatabase::new().await?;
+    let library = test.library("comics", Kind::Comic).await?;
+    let (user, profile) = test.user_with_profile().await?;
+    let (_, comic) = test
+        .simple_work("Comic", Kind::Comic, Format::Cbz, library)
         .await?;
-    let session = ReadingSession {
-        client_id: "phone-1".into(),
-        started_at: UnixMillis(1_000),
-        ended_at: UnixMillis(2_000),
-        start_fraction: Fraction::try_from(0.0)?,
+    let read = async |number: u32, at: i64| -> TestResult {
+        let position = Position::Page { index: number - 1 };
+        let report = report(position, f64::from(number) / 20.0, at)?;
+        Ok(test.database.save_progress(profile, comic, &report).await?)
+    };
+    let turn = async |saves_history: bool| -> TestResult {
+        let change = ProfileChange {
+            saves_history: Some(saves_history),
+            ..ProfileChange::default()
+        };
+        assert!(test.database.change_profile(user, profile, &change).await?);
+        Ok(())
+    };
+
+    read(2, 1_000).await?;
+    read(4, 2_000).await?;
+    turn(false).await?;
+    read(20, 3_000).await?;
+    let sitting = ReadingSession {
+        client_id: "1".into(),
+        started_at: UnixMillis(2_500),
+        ended_at: UnixMillis(3_000),
+        start_fraction: Fraction::try_from(0.2)?,
         end_fraction: Fraction::try_from(1.0)?,
     };
-    test.database.add_session(first, &session).await?;
-    test.database.add_session(first, &session).await?;
-    assert!(
-        test.database
-            .start_run(profile, book, UnixMillis(1_500))
-            .await
-            .is_err(),
-        "one run at a time"
-    );
-    test.database.finish_run(first, UnixMillis(2_000)).await?;
-    let second = test
-        .database
-        .start_run(profile, book, UnixMillis(3_000))
-        .await?;
+    test.database.add_session(profile, comic, &sitting).await?;
+    turn(true).await?;
 
-    let test = test.reopen().await?;
-    assert_eq!(
-        test.database.runs(profile, book).await?,
-        [
-            ReadingRun {
-                id: first,
-                started_at: UnixMillis(1_000),
-                finished_at: Some(UnixMillis(2_000)),
-            },
-            ReadingRun {
-                id: second,
-                started_at: UnixMillis(3_000),
-                finished_at: None,
-            },
-        ]
-    );
-    assert_eq!(
-        test.database.sessions(first).await?,
-        [session],
-        "saved once"
-    );
+    let runs = test.database.runs(profile, comic).await?;
+    let ends: Vec<_> = runs
+        .iter()
+        .map(|run| (run.finished_at, run.abandoned_at))
+        .collect();
+    assert_eq!(ends, [(None, Some(UnixMillis(2_000)))]);
+    assert_eq!(test.database.sessions(profile, comic).await?, []);
+    let progress = test.database.progress(profile, comic).await?;
+    assert_eq!((progress.is_read, progress.times_read), (true, 0));
+
+    test.database
+        .mark_unread(profile, comic, UnixMillis(4_000))
+        .await?;
+    read(20, 3_500).await?;
+    let progress = test.database.progress(profile, comic).await?;
+    let expected = Progress {
+        updated_at: Some(UnixMillis(4_000)),
+        ..Progress::default()
+    };
+    assert_eq!(progress, expected);
     Ok(())
 }
 
@@ -478,8 +553,8 @@ async fn profiles_of_one_account_are_separate() -> TestResult {
     assert_eq!(visible(parent).await?, [epub, audio]);
     assert_eq!(visible(child).await?, [audio]);
 
-    let from_parent = progress(Position::Time { ms: 60_000 }, 0.6, 1_000)?;
-    let from_child = progress(Position::Time { ms: 10_000 }, 0.1, 1_000)?;
+    let from_parent = report(Position::Time { ms: 60_000 }, 0.6, 1_000)?;
+    let from_child = report(Position::Time { ms: 10_000 }, 0.1, 1_000)?;
     test.database
         .save_progress(parent, audio, &from_parent)
         .await?;
@@ -487,12 +562,12 @@ async fn profiles_of_one_account_are_separate() -> TestResult {
         .save_progress(child, audio, &from_child)
         .await?;
     assert_eq!(
-        test.database.progress(parent, audio).await?,
-        Some(from_parent)
+        test.database.progress(parent, audio).await?.place,
+        Some(place(&from_parent))
     );
     assert_eq!(
-        test.database.progress(child, audio).await?,
-        Some(from_child)
+        test.database.progress(child, audio).await?.place,
+        Some(place(&from_child))
     );
 
     let only_books = account_scope(&[books]);
@@ -528,12 +603,19 @@ async fn progress_and_history_protect_a_rendition() -> TestResult {
     let [(_, unread), (work, with_progress), (_, with_history)] = works[..] else {
         return Err("expected three works".into());
     };
-    let saved = progress(Position::Page { index: 3 }, 0.2, 1_000)?;
+    let saved = report(Position::Page { index: 3 }, 0.2, 1_000)?;
+    let sitting = ReadingSession {
+        client_id: "1".into(),
+        started_at: UnixMillis(1_000),
+        ended_at: UnixMillis(2_000),
+        start_fraction: Fraction::try_from(0.0)?,
+        end_fraction: Fraction::try_from(0.2)?,
+    };
     test.database
         .save_progress(profile, with_progress, &saved)
         .await?;
     test.database
-        .start_run(profile, with_history, UnixMillis(1_000))
+        .add_session(profile, with_history, &sitting)
         .await?;
 
     test.database.remove_library(library).await?;
@@ -545,9 +627,12 @@ async fn progress_and_history_protect_a_rendition() -> TestResult {
     let rendition = &saved_work.editions[0].renditions[0];
     assert_eq!((rendition.id, rendition.files.len()), (with_progress, 0));
     assert_eq!(
-        test.database.progress(profile, with_progress).await?,
-        Some(saved)
+        test.database.progress(profile, with_progress).await?.place,
+        Some(place(&saved))
     );
-    assert_eq!(test.database.runs(profile, with_history).await?.len(), 1);
+    assert_eq!(
+        test.database.sessions(profile, with_history).await?,
+        [sitting]
+    );
     Ok(())
 }

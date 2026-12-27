@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM reading_session WHERE id IN (\n                 SELECT session.id FROM reading_session AS session\n                 JOIN reading_run AS run ON run.id = (\n                     SELECT id FROM reading_run\n                     WHERE profile_id = session.profile_id\n                       AND rendition_id = session.rendition_id\n                       AND started_at <= session.ended_at\n                     ORDER BY started_at DESC, id DESC LIMIT 1)\n                 WHERE session.profile_id = ?1 AND session.rendition_id = ?2 AND run.id = ?3\n                   AND COALESCE(run.finished_at, run.abandoned_at, session.started_at)\n                       >= session.started_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "246974330725632b4dec9bf8f6df743cfd714b311ef26c52c7687514d975e0e2"
+}

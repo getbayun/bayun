@@ -7,5 +7,6 @@ mod catalogue;
 mod devices;
 mod jobs;
 mod pages;
+mod reading;
 mod server;
 mod thumbnails;

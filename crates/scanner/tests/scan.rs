@@ -15,8 +15,8 @@ use std::{
 use bayun_domain::{CbzManifest, CoverageUnit, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
-    AccountChange, Database, LibraryId, NewLibrary, ProfileChange, ProfileId, Progress,
-    Publication, RenditionId, SeriesFolder, UnixMillis, Work,
+    AccountChange, Database, LibraryId, NewLibrary, PlaceReport, ProfileChange, ProfileId,
+    Progress, Publication, RenditionId, SeriesFolder, UnixMillis, Work,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -137,17 +137,14 @@ impl TestLibrary {
     /// Someone reads the comic up to the second page.
     async fn read(&self, work: &Work) -> TestResult<(ProfileId, Progress)> {
         let (_, profile) = self.database.add_user("anna", "no hash", "Anna").await?;
-        let progress = Progress {
+        let report = PlaceReport {
             position: Position::Page { index: 1 },
             fraction: Fraction::try_from(0.5)?,
-            completed: false,
-            device_name: None,
-            updated_at: NOW,
+            at: NOW,
         };
-        self.database
-            .save_progress(profile, rendition(work), &progress)
-            .await?;
-        Ok((profile, progress))
+        let id = rendition(work);
+        self.database.save_progress(profile, id, &report).await?;
+        Ok((profile, self.database.progress(profile, id).await?))
     }
 }
 
@@ -250,7 +247,7 @@ async fn a_moved_file_keeps_its_rendition_and_progress() -> TestResult {
     assert_eq!(rendition(&moved), rendition(work));
     assert_eq!(
         library.database.progress(profile, rendition(work)).await?,
-        Some(progress)
+        progress
     );
     Ok(())
 }
@@ -428,7 +425,7 @@ async fn a_file_that_became_damaged_keeps_what_is_known() -> TestResult {
             .database
             .progress(profile, rendition(&after))
             .await?,
-        Some(progress)
+        progress
     );
 
     // The old fingerprint is forgotten, so the original isn't taken for this file.
@@ -654,7 +651,7 @@ async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
     assert_eq!(rendition(&work), rendition(&first));
     assert_eq!(file_path(&work), "Senvar/Senvar 003 r2.cbz");
     let kept = library.database.progress(profile, rendition(&work)).await?;
-    assert_eq!(kept, Some(progress.clone()));
+    assert_eq!(kept, progress);
     let again = library.scan().await?;
     assert_eq!((again.problems.len(), again.has_new_problems), (1, false));
 
@@ -673,7 +670,7 @@ async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
     assert_eq!(rendition(&work), rendition(&first));
     assert_eq!(file_path(&work), "Senvar/Senvar 003 r3.cbz");
     let kept = library.database.progress(profile, rendition(&work)).await?;
-    assert_eq!(kept, Some(progress));
+    assert_eq!(kept, progress);
     Ok(())
 }
 

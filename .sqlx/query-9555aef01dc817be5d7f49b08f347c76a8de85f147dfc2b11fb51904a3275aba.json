@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE reading_run SET abandoned_at = max(started_at, COALESCE((\n             SELECT updated_at FROM progress\n             WHERE progress.profile_id = reading_run.profile_id\n               AND progress.rendition_id = reading_run.rendition_id), started_at))\n         WHERE profile_id = ? AND finished_at IS NULL AND abandoned_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "9555aef01dc817be5d7f49b08f347c76a8de85f147dfc2b11fb51904a3275aba"
+}

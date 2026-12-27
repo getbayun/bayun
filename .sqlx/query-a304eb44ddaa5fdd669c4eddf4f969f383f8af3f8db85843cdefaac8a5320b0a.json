@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM progress AS older\n         WHERE rendition_id IN (?1, ?2) AND EXISTS (\n             SELECT 1 FROM progress AS newer\n             WHERE newer.profile_id = older.profile_id AND newer.rendition_id IN (?1, ?2)\n               AND (newer.updated_at, newer.rendition_id = ?1)\n                 > (older.updated_at, older.rendition_id = ?1))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "a304eb44ddaa5fdd669c4eddf4f969f383f8af3f8db85843cdefaac8a5320b0a"
+}

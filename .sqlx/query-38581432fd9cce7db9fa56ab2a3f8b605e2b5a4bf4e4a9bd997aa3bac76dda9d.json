@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT rendition_id AS \"id: RenditionId\" FROM reading_run\n               WHERE id = ? AND profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RenditionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reading_run",
+            "name": "rendition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "38581432fd9cce7db9fa56ab2a3f8b605e2b5a4bf4e4a9bd997aa3bac76dda9d"
+}

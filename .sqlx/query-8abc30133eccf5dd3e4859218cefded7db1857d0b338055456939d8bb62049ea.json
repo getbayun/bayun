@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO reading_session (profile_id, rendition_id, client_id, started_at,\n                                          ended_at, start_fraction, end_fraction)\n             SELECT id, ?, ?, ?, ?, ?, ? FROM profile WHERE id = ? AND history_enabled = 1\n             ON CONFLICT (profile_id, client_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "8abc30133eccf5dd3e4859218cefded7db1857d0b338055456939d8bb62049ea"
+}

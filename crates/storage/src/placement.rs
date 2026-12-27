@@ -410,44 +410,44 @@ async fn merge_renditions(
     .execute(&mut *connection)
     .await?;
 
+    // Read in one is read in both, unless the other one was marked as not read later.
+    sqlx::query!(
+        "UPDATE progress SET
+             completed = progress.completed
+                 OR (other.completed AND other.updated_at > COALESCE(progress.unread_at, 0)),
+             unread_at = max(COALESCE(progress.unread_at, other.unread_at),
+                             COALESCE(other.unread_at, progress.unread_at))
+         FROM progress AS other
+         WHERE other.profile_id = progress.profile_id
+           AND ((progress.rendition_id = ?1 AND other.rendition_id = ?2)
+             OR (progress.rendition_id = ?2 AND other.rendition_id = ?1))",
+        target,
+        source,
+    )
+    .execute(&mut *connection)
+    .await?;
     // Of two positions of one profile, the later one stays (ADR-0009).
     sqlx::query!(
-        "INSERT INTO progress (profile_id, rendition_id, position_json, fraction, completed,
-                               device_name, updated_at)
-         SELECT profile_id, ?, position_json, fraction, completed, device_name, updated_at
-         FROM progress WHERE rendition_id = ?
-         ON CONFLICT (profile_id, rendition_id) DO UPDATE SET
-             position_json = excluded.position_json, fraction = excluded.fraction,
-             completed = excluded.completed, device_name = excluded.device_name,
-             updated_at = excluded.updated_at
-         WHERE excluded.updated_at > progress.updated_at",
+        "DELETE FROM progress AS older
+         WHERE rendition_id IN (?1, ?2) AND EXISTS (
+             SELECT 1 FROM progress AS newer
+             WHERE newer.profile_id = older.profile_id AND newer.rendition_id IN (?1, ?2)
+               AND (newer.updated_at, newer.rendition_id = ?1)
+                 > (older.updated_at, older.rendition_id = ?1))",
         target,
         source,
     )
     .execute(&mut *connection)
     .await?;
-    sqlx::query!("DELETE FROM progress WHERE rendition_id = ?", source)
-        .execute(&mut *connection)
-        .await?;
 
-    // A profile can have one unfinished run of a rendition, so two become one.
-    sqlx::query!(
-        "UPDATE reading_session SET run_id = target.id
-         FROM reading_run AS source
-         JOIN reading_run AS target ON target.profile_id = source.profile_id
-                                   AND target.rendition_id = ?1 AND target.finished_at IS NULL
-         WHERE reading_session.run_id = source.id
-           AND source.rendition_id = ?2 AND source.finished_at IS NULL",
-        target,
-        source,
-    )
-    .execute(&mut *connection)
-    .await?;
+    // A profile can have one open reading of a rendition, so two become one.
     sqlx::query!(
         "UPDATE reading_run SET started_at = min(reading_run.started_at, source.started_at)
          FROM reading_run AS source
-         WHERE reading_run.rendition_id = ?1 AND reading_run.finished_at IS NULL
-           AND source.rendition_id = ?2 AND source.finished_at IS NULL
+         WHERE reading_run.rendition_id = ?1
+           AND reading_run.finished_at IS NULL AND reading_run.abandoned_at IS NULL
+           AND source.rendition_id = ?2
+           AND source.finished_at IS NULL AND source.abandoned_at IS NULL
            AND source.profile_id = reading_run.profile_id",
         target,
         source,
@@ -456,8 +456,17 @@ async fn merge_renditions(
     .await?;
     sqlx::query!(
         "DELETE FROM reading_run
-         WHERE rendition_id = ?2 AND finished_at IS NULL AND profile_id IN (
-             SELECT profile_id FROM reading_run WHERE rendition_id = ?1 AND finished_at IS NULL)",
+         WHERE rendition_id = ?2 AND finished_at IS NULL AND abandoned_at IS NULL
+           AND profile_id IN (
+             SELECT profile_id FROM reading_run
+             WHERE rendition_id = ?1 AND finished_at IS NULL AND abandoned_at IS NULL)",
+        target,
+        source,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "UPDATE progress SET rendition_id = ? WHERE rendition_id = ?",
         target,
         source,
     )
@@ -466,7 +475,14 @@ async fn merge_renditions(
     sqlx::query!(
         "UPDATE reading_run SET rendition_id = ? WHERE rendition_id = ?",
         target,
-        source
+        source,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "UPDATE reading_session SET rendition_id = ? WHERE rendition_id = ?",
+        target,
+        source,
     )
     .execute(&mut *connection)
     .await?;

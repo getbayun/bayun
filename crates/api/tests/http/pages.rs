@@ -40,7 +40,7 @@ impl Reader {
     }
 
     /// The rendition of the only work found by this text.
-    async fn rendition(&self, text: &str) -> TestResult<String> {
+    pub(crate) async fn rendition(&self, text: &str) -> TestResult<String> {
         let id = self.list(&format!("works?q={text}"), "id").await?;
         let id = id[0].as_str().ok_or("no ID")?;
         let work = self.get(&format!("works/{id}")).await?.body;
@@ -181,7 +181,9 @@ async fn opening_a_comic_measures_its_pages() -> TestResult {
     };
 
     // The images of this file are damaged, so nothing is known about them.
-    let first = reader.get(&uri).await?.body;
+    let mut first = reader.get(&uri).await?.body;
+    let progress = first.as_object_mut().and_then(|all| all.remove("progress"));
+    assert!(progress.is_some());
     let unknown = json!({"width": null, "height": null});
     let expected = json!({
         "id": id, "kind": "comic", "format": "cbz", "capabilities": ["pages"],

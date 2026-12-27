@@ -594,6 +594,32 @@ impl Database {
         Ok(place)
     }
 
+    /// How many pages a rendition has, or nothing when the profile can't read it.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn page_count_visible_to(
+        &self,
+        profile: ProfileId,
+        id: RenditionId,
+    ) -> Result<Option<u32>> {
+        // The same file as in `rendition_visible_to`.
+        let count = sqlx::query_scalar!(
+            r#"SELECT (SELECT count(*) FROM page WHERE file_id = file.id) AS "pages!: u32"
+               FROM file
+               WHERE file.rendition_id = ?2 AND file.missing_since IS NULL
+                 AND +file.library_id IN (
+                     SELECT library_id FROM visible_library WHERE profile_id = ?1)
+               ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1"#,
+            profile,
+            id,
+        )
+        .fetch_optional(&self.reader)
+        .await?;
+        Ok(count)
+    }
+
     /// A rendition with its pages. Nothing when the profile can't read it.
     ///
     /// # Errors

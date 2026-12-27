@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE reading_run SET started_at = min(reading_run.started_at, source.started_at)\n         FROM reading_run AS source\n         WHERE reading_run.rendition_id = ?1\n           AND reading_run.finished_at IS NULL AND reading_run.abandoned_at IS NULL\n           AND source.rendition_id = ?2\n           AND source.finished_at IS NULL AND source.abandoned_at IS NULL\n           AND source.profile_id = reading_run.profile_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0efbdd691d3eedb9b5569e5b9087a9b9b23846085b53207975e5e63af99f8891"
+}

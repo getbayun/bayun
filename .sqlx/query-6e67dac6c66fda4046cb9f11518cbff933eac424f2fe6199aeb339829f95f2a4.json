@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE profile SET name = COALESCE(?, name),\n                                history_enabled = COALESCE(?, history_enabled)\n             WHERE id = ? AND user_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6e67dac6c66fda4046cb9f11518cbff933eac424f2fe6199aeb339829f95f2a4"
+}
