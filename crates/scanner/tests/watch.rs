@@ -105,16 +105,6 @@ impl Watched {
         };
         timeout(Duration::from_secs(20), wait).await?
     }
-
-    async fn wait_for_hashes(&self) -> TestResult {
-        let wait = async {
-            while !self.database.unhashed_files(self.library).await?.is_empty() {
-                sleep(Duration::from_millis(20)).await;
-            }
-            Ok(())
-        };
-        timeout(Duration::from_secs(20), wait).await?
-    }
 }
 
 impl Drop for Watched {
@@ -137,9 +127,8 @@ async fn changes_are_noticed_and_scans_do_not_cause_more_scans() -> TestResult {
     fs::create_dir_all(library.path("Senvar/Extra"))?;
     fs::write(library.path("Senvar/Extra/1.cbz"), comic("a")?)?;
     library.wait_for(|report| report.added == 1).await?;
-    library.wait_for_hashes().await?;
 
-    // Reading the files for the scan and the hashes isn't a change.
+    // Reading the files for the scan isn't a change.
     sleep(SETTLE_TIME * 10).await;
     while library.notices.try_recv().is_ok() {}
     sleep(SETTLE_TIME * 10).await;

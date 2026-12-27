@@ -13,7 +13,7 @@ fn contents() -> FileContents {
     FileContents {
         size: 1,
         mtime_ns: 1,
-        blake3: None,
+        fingerprint: None,
         state: FileState::Ok,
         manifest: None,
         metadata: None,

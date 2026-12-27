@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+blake3.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 zip.workspace = true

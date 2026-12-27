@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: FileId\", relative_path, size, blake3 AS \"blake3!\"\n               FROM file WHERE missing_since IS NOT NULL AND blake3 IS NOT NULL ORDER BY id",
+  "query": "SELECT id AS \"id: FileId\", state, right_to_left AS \"right_to_left: bool\"\n               FROM file WHERE rendition_id = ?\n               ORDER BY replaced_by IS NOT NULL, missing_since IS NOT NULL, part_index, id\n               LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -15,48 +15,36 @@
         }
       },
       {
-        "name": "relative_path",
+        "name": "state",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "file",
-            "name": "relative_path"
+            "name": "state"
           }
         }
       },
       {
-        "name": "size",
+        "name": "right_to_left: bool",
         "ordinal": 2,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "file",
-            "name": "size"
-          }
-        }
-      },
-      {
-        "name": "blake3!",
-        "ordinal": 3,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "file",
-            "name": "blake3"
+            "name": "right_to_left"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false,
       false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "aaba32ce494885ad6b9e3d61da4831d88656026be2ad5a053b64c3c26544c644"
+  "hash": "de4a0ecfdc0ba096348603225e2992e3935aee6887878d7f78a7ce0ed50e48f8"
 }

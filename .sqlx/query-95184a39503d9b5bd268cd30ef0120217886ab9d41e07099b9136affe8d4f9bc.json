@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO file (rendition_id, library_id, relative_path, size, mtime_ns,\n                                 blake3, state, manifest_json, metadata_json)\n               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS \"id!: FileId\"",
+  "query": "INSERT INTO file (rendition_id, library_id, relative_path, size, mtime_ns,\n                                 fingerprint, state, right_to_left, metadata_json)\n               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS \"id!: FileId\"",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       null
     ]
   },
-  "hash": "9fc8591cd1ba004b5baad9bd537751763fa48268b1936f77980a00270ffc0270"
+  "hash": "95184a39503d9b5bd268cd30ef0120217886ab9d41e07099b9136affe8d4f9bc"
 }

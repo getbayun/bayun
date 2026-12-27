@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind};
+use bayun_domain::{CbzManifest, FileMetadata, FileState, Format, Kind, ManifestPage};
 use serde::Serialize;
 use sqlx::SqliteConnection;
 
@@ -46,21 +46,8 @@ pub struct MissingFile {
     pub relative_path: String,
     /// The size in bytes.
     pub size: i64,
-    /// The BLAKE3 hash of the contents.
-    pub blake3: String,
-}
-
-/// A file whose hash wasn't computed yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnhashedFile {
-    /// The identifier.
-    pub id: FileId,
-    /// The path inside the library.
-    pub relative_path: String,
-    /// The size in bytes.
-    pub size: i64,
-    /// The modification time in nanoseconds of Unix time.
-    pub mtime_ns: i64,
+    /// What recognises the contents (ADR-0069).
+    pub fingerprint: String,
 }
 
 /// What the scanner found at a path.
@@ -70,8 +57,8 @@ pub struct FileContents {
     pub size: i64,
     /// The modification time in nanoseconds of Unix time.
     pub mtime_ns: i64,
-    /// The BLAKE3 hash, if it was needed to recognise the file.
-    pub blake3: Option<String>,
+    /// What recognises the contents, if the archive's list can be read (ADR-0069).
+    pub fingerprint: Option<String>,
     /// Whether the file can be opened.
     pub state: FileState,
     /// The pages, if the file can be opened.
@@ -103,7 +90,7 @@ impl Database {
             "SELECT root_path, default_kind, scan_interval_minutes FROM library WHERE id = ?",
             id
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&self.reader)
         .await?;
         row.map(|row| {
             Ok(Library {
@@ -127,7 +114,7 @@ impl Database {
             minutes,
             library,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -145,12 +132,12 @@ impl Database {
                FROM file WHERE library_id = ?"#,
             library,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(files)
     }
 
-    /// The missing files of all libraries whose contents are known by their hash.
+    /// The missing files of all libraries whose contents can be recognised.
     ///
     /// # Errors
     ///
@@ -158,10 +145,11 @@ impl Database {
     pub async fn missing_files(&self) -> Result<Vec<MissingFile>> {
         let files = sqlx::query_as!(
             MissingFile,
-            r#"SELECT id AS "id: FileId", relative_path, size, blake3 AS "blake3!"
-               FROM file WHERE missing_since IS NOT NULL AND blake3 IS NOT NULL ORDER BY id"#,
+            r#"SELECT id AS "id: FileId", relative_path, size, fingerprint AS "fingerprint!"
+               FROM file WHERE missing_since IS NOT NULL AND fingerprint IS NOT NULL
+               ORDER BY id"#,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(files)
     }
@@ -172,7 +160,7 @@ impl Database {
     ///
     /// When the database fails. Nothing is saved then.
     pub async fn mark_missing(&self, files: &[FileId], since: UnixMillis) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         for file in files {
             sqlx::query!(
                 "UPDATE file SET missing_since = ? WHERE id = ? AND missing_since IS NULL",
@@ -192,7 +180,7 @@ impl Database {
     ///
     /// When the database fails. Nothing is saved then.
     pub async fn mark_found(&self, files: &[FileId]) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         for file in files {
             sqlx::query!("UPDATE file SET missing_since = NULL WHERE id = ?", file)
                 .execute(&mut *transaction)
@@ -217,28 +205,32 @@ impl Database {
         contents: &FileContents,
     ) -> Result<FileId> {
         let state = contents.state.as_str();
-        let (manifest, metadata) = (
-            json(contents.manifest.as_ref())?,
-            json(contents.metadata.as_ref())?,
-        );
-        let mut transaction = self.pool.begin().await?;
+        let metadata = json(contents.metadata.as_ref())?;
+        let right_to_left = contents
+            .manifest
+            .as_ref()
+            .is_some_and(|it| it.right_to_left);
+        let mut transaction = self.writer.begin().await?;
         let rendition = insert_cbz_work(&mut transaction, kind.as_str(), title).await?;
         let file = sqlx::query_scalar!(
             r#"INSERT INTO file (rendition_id, library_id, relative_path, size, mtime_ns,
-                                 blake3, state, manifest_json, metadata_json)
+                                 fingerprint, state, right_to_left, metadata_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id AS "id!: FileId""#,
             rendition,
             library,
             relative_path,
             contents.size,
             contents.mtime_ns,
-            contents.blake3,
+            contents.fingerprint,
             state,
-            manifest,
+            right_to_left,
             metadata,
         )
         .fetch_one(&mut *transaction)
         .await?;
+        if let Some(manifest) = &contents.manifest {
+            insert_pages(&mut transaction, file, &manifest.pages).await?;
+        }
         transaction.commit().await?;
         Ok(file)
     }
@@ -249,29 +241,35 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// When the database fails.
+    /// When the database fails. Nothing is saved then.
     pub async fn replace_contents(&self, file: FileId, contents: &FileContents) -> Result<()> {
         let state = contents.state.as_str();
-        let (manifest, metadata) = (
-            json(contents.manifest.as_ref())?,
-            json(contents.metadata.as_ref())?,
-        );
+        let metadata = json(contents.metadata.as_ref())?;
+        let right_to_left = contents.manifest.as_ref().map(|it| it.right_to_left);
+        let mut transaction = self.writer.begin().await?;
         sqlx::query!(
-            "UPDATE file SET size = ?, mtime_ns = ?, blake3 = ?, state = ?,
-                             manifest_json = COALESCE(?, manifest_json),
+            "UPDATE file SET size = ?, mtime_ns = ?, fingerprint = ?, state = ?,
+                             right_to_left = COALESCE(?, right_to_left),
                              metadata_json = COALESCE(?, metadata_json),
                              missing_since = NULL
              WHERE id = ?",
             contents.size,
             contents.mtime_ns,
-            contents.blake3,
+            contents.fingerprint,
             state,
-            manifest,
+            right_to_left,
             metadata,
             file,
         )
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await?;
+        if let Some(manifest) = &contents.manifest {
+            sqlx::query!("DELETE FROM page WHERE file_id = ?", file)
+                .execute(&mut *transaction)
+                .await?;
+            insert_pages(&mut transaction, file, &manifest.pages).await?;
+        }
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -290,7 +288,7 @@ impl Database {
         mtime_ns: i64,
         now: UnixMillis,
     ) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         sqlx::query!(
             "INSERT INTO file_match (file_id, reason, old_path, new_path, matched_at)
              SELECT id, 'moved', relative_path, ?, ? FROM file WHERE id = ?",
@@ -314,44 +312,6 @@ impl Database {
         Ok(())
     }
 
-    /// The files of a library that wait for their hash.
-    ///
-    /// # Errors
-    ///
-    /// When the database fails.
-    pub async fn unhashed_files(&self, library: LibraryId) -> Result<Vec<UnhashedFile>> {
-        let files = sqlx::query_as!(
-            UnhashedFile,
-            r#"SELECT id AS "id: FileId", relative_path, size, mtime_ns FROM file
-               WHERE library_id = ? AND blake3 IS NULL AND missing_since IS NULL
-               ORDER BY relative_path"#,
-            library,
-        )
-        .fetch_all(&self.pool)
-        .await?;
-        Ok(files)
-    }
-
-    /// Saves a hash, unless the file changed or moved while it was computed.
-    ///
-    /// # Errors
-    ///
-    /// When the database fails.
-    pub async fn save_hash(&self, file: &UnhashedFile, blake3: &str) -> Result<()> {
-        sqlx::query!(
-            "UPDATE file SET blake3 = ?
-             WHERE id = ? AND relative_path = ? AND size = ? AND mtime_ns = ?",
-            blake3,
-            file.id,
-            file.relative_path,
-            file.size,
-            file.mtime_ns,
-        )
-        .execute(&self.pool)
-        .await?;
-        Ok(())
-    }
-
     /// The state and list of pages of the file that is shown for a rendition.
     ///
     /// # Errors
@@ -361,19 +321,33 @@ impl Database {
         &self,
         rendition: RenditionId,
     ) -> Result<Option<(FileState, Option<CbzManifest>)>> {
-        let row = sqlx::query!(
-            "SELECT state, manifest_json FROM file WHERE rendition_id = ?
-             ORDER BY replaced_by IS NOT NULL, missing_since IS NOT NULL, part_index, id
-             LIMIT 1",
+        // One transaction, so that a scan can't change the file between the two reads.
+        let mut transaction = self.reader.begin().await?;
+        let file = sqlx::query!(
+            r#"SELECT id AS "id: FileId", state, right_to_left AS "right_to_left: bool"
+               FROM file WHERE rendition_id = ?
+               ORDER BY replaced_by IS NOT NULL, missing_since IS NOT NULL, part_index, id
+               LIMIT 1"#,
             rendition,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await?;
-        row.map(|row| {
-            let manifest = row.manifest_json.as_deref().map(serde_json::from_str);
-            Ok((row.state.parse()?, manifest.transpose()?))
-        })
-        .transpose()
+        let Some(file) = file else {
+            return Ok(None);
+        };
+        let pages = sqlx::query_as!(
+            ManifestPage,
+            r#"SELECT entry AS "entry: u32", name FROM page WHERE file_id = ? ORDER BY number"#,
+            file.id,
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+        // A comic that can be opened always has a page.
+        let manifest = (!pages.is_empty()).then_some(CbzManifest {
+            pages,
+            right_to_left: file.right_to_left,
+        });
+        Ok(Some((file.state.parse()?, manifest)))
     }
 
     /// Saves a correction made by a person. The fields that change are locked,
@@ -401,7 +375,7 @@ impl Database {
             publication.published,
             edition,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -410,6 +384,25 @@ impl Database {
 fn json(value: Option<&impl Serialize>) -> Result<Option<String>> {
     let json = value.map(serde_json::to_string);
     Ok(json.transpose()?)
+}
+
+/// Saves the pages of a file in reading order.
+async fn insert_pages(
+    connection: &mut SqliteConnection,
+    file: FileId,
+    pages: &[ManifestPage],
+) -> Result<()> {
+    // One statement for all of them, because a library has millions of pages.
+    let pages = serde_json::to_string(pages)?;
+    sqlx::query!(
+        "INSERT INTO page (file_id, number, entry, name)
+         SELECT ?, key, value ->> 'entry', value ->> 'name' FROM json_each(?)",
+        file,
+        pages,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 /// Adds a work with one edition and an empty CBZ rendition.

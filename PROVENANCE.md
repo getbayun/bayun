@@ -51,3 +51,13 @@ The name comes from East Slavic folklore (Kot Bayun). Its meaning was checked at
 Format description: https://anansi-project.github.io/docs/comicinfo/documentation and the schema at https://github.com/anansi-project/comicinfo (`schema/v2.0/ComicInfo.xsd`). Result: the `bayun-formats` crate and ADR-0065.
 
 **Event worth noting:** without opening the pages, search results listed the titles and addresses of a Komga issue and a Kavita discussion, and a sentence from the Kavita guide about the `Format` field. They weren't used.
+
+## Plan of stage 2, 2026-12-27
+
+- https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md: since which version Mihon reads JPEG XL.
+- The READMEs of https://github.com/libjxl/jxl-rs and jxl-oxide, and the crate documentation of `image`, `jpeg-decoder` and `jxl`: what they decode and which limits they have.
+- https://www.sqlite.org/fts5.html: whether search needs a full-text index.
+- The ComicInfo schemas 2.0 and 2.1 at https://github.com/anansi-project/comicinfo: fields for other titles of a series.
+- The owner's experience as a user of Kavita: it never uses an ID again, because of problems with synchronization.
+
+Result: the plan of stage 2, ADR-0069 and ADR-0070.

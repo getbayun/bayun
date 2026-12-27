@@ -104,7 +104,7 @@ impl Database {
                ORDER BY file.relative_path"#,
             library,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         rows.into_iter()
             .map(|row| {
@@ -152,7 +152,7 @@ impl Database {
         edition: EditionId,
         place: &ComicPlace,
     ) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         sqlx::query!(
             "UPDATE work SET title = ?, sort_title = ? WHERE id = ?",
             place.title,
@@ -222,7 +222,7 @@ impl Database {
                ORDER BY series_folder.folder, series_folder.label"#,
             library,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&self.reader)
         .await?;
         Ok(folders)
     }
@@ -241,7 +241,7 @@ impl Database {
         title: &str,
         sort_title: &str,
     ) -> Result<SeriesId> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         let series = sqlx::query_scalar!(
             r#"INSERT INTO series (title, sort_title) VALUES (?, ?) RETURNING id AS "id!: SeriesId""#,
             title,
@@ -288,7 +288,7 @@ impl Database {
             folder,
             series,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(taken.rows_affected() > 0)
     }
@@ -310,7 +310,7 @@ impl Database {
             sort_title,
             series,
         )
-        .execute(&self.pool)
+        .execute(&self.writer)
         .await?;
         Ok(())
     }
@@ -322,7 +322,7 @@ impl Database {
     ///
     /// When a file doesn't exist or the database fails. Nothing is saved then.
     pub async fn replace_file(&self, older: FileId, newer: FileId, now: UnixMillis) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         sqlx::query!("UPDATE file SET replaced_by = NULL WHERE id = ?", newer)
             .execute(&mut *transaction)
             .await?;
@@ -355,7 +355,7 @@ impl Database {
     ///
     /// When the file doesn't exist or the database fails. Nothing is saved then.
     pub async fn separate_file(&self, file: FileId, title: &str) -> Result<()> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.writer.begin().await?;
         let kind = sqlx::query_scalar!(
             "SELECT edition.kind FROM file
              JOIN rendition ON rendition.id = file.rendition_id

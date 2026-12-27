@@ -3,7 +3,6 @@
 //! Keeps the catalogue in step with the files on disk. The files are only read.
 
 mod compare;
-mod hash;
 mod open;
 mod place;
 mod scan;

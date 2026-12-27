@@ -12,6 +12,16 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_COMIC_INFO_BYTES: u64 = 4 * 1024 * 1024;
 const IMAGE_EXTENSIONS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "gif", "avif", "jxl"];
 
+/// A CBZ after reading its list of files.
+#[derive(Debug)]
+pub struct Cbz {
+    /// Recognises the same archive in another place (ADR-0069). Missing when the
+    /// list can't be read.
+    pub fingerprint: Option<String>,
+    /// What is needed to show the comic.
+    pub content: Result<CbzContent, CbzError>,
+}
+
 /// What the server needs to know about a CBZ to show it without opening it again.
 #[derive(Debug)]
 pub struct CbzContent {
@@ -25,7 +35,7 @@ pub struct CbzContent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CbzPage {
     /// The place in the archive's list of files, which finds the image without its name.
-    pub entry: usize,
+    pub entry: u32,
     /// The path inside the archive.
     pub name: String,
 }
@@ -69,16 +79,40 @@ fn disk_failed(error: &io::Error) -> bool {
 }
 
 /// Lists the pages of a comic and reads its metadata. Images aren't unpacked.
-///
-/// # Errors
-///
-/// When the file can't be read or isn't a comic that Bayun can show.
-pub fn read_cbz(reader: impl Read + Seek) -> Result<CbzContent, CbzError> {
-    read_with_limit(reader, MAX_ENTRIES)
+pub fn read_cbz(reader: impl Read + Seek) -> Cbz {
+    match ZipArchive::new(reader) {
+        Ok(mut archive) => Cbz {
+            fingerprint: fingerprint(&archive).ok(),
+            content: read_content(&mut archive, MAX_ENTRIES),
+        },
+        Err(error) => Cbz {
+            fingerprint: None,
+            content: Err(error.into()),
+        },
+    }
 }
 
-fn read_with_limit(reader: impl Read + Seek, max_entries: usize) -> Result<CbzContent, CbzError> {
-    let mut archive = ZipArchive::new(reader)?;
+/// A hash of the archive's list: the name, size and checksum of every file. The
+/// files themselves aren't read. `zip1` is the kind of the fingerprint. When the
+/// recipe changes, it has to change too.
+fn fingerprint<R: Read + Seek>(archive: &ZipArchive<R>) -> Result<String, ZipError> {
+    let mut hasher = blake3::Hasher::new();
+    for entry in 0..archive.len() {
+        let file = archive.by_index_data(entry)?;
+        let name = file.name_raw();
+        // The length keeps the end of a name apart from what comes next.
+        hasher.update(&(name.len() as u64).to_le_bytes());
+        hasher.update(name);
+        hasher.update(&file.size().to_le_bytes());
+        hasher.update(&file.crc32().to_le_bytes());
+    }
+    Ok(format!("zip1:{}", hasher.finalize().to_hex()))
+}
+
+fn read_content(
+    archive: &mut ZipArchive<impl Read + Seek>,
+    max_entries: usize,
+) -> Result<CbzContent, CbzError> {
     if archive.len() > max_entries {
         return Err(CbzError::TooManyEntries);
     }
@@ -105,6 +139,7 @@ fn read_with_limit(reader: impl Read + Seek, max_entries: usize) -> Result<CbzCo
             ) {
                 return Err(CbzError::Compression(method));
             }
+            let entry = u32::try_from(entry).map_err(|_| CbzError::TooManyEntries)?;
             pages.push(CbzPage { entry, name });
         } else if file_name(&name).eq_ignore_ascii_case("ComicInfo.xml") {
             // Some archives keep everything in one folder. The outermost file wins.
@@ -120,7 +155,7 @@ fn read_with_limit(reader: impl Read + Seek, max_entries: usize) -> Result<CbzCo
     pages.sort_by(|a, b| natural_cmp(&a.name, &b.name));
 
     let info = info_entry
-        .map(|(entry, _)| read_comic_info(&mut archive, entry))
+        .map(|(entry, _)| read_comic_info(archive, entry))
         .transpose();
     match info {
         Err(ComicInfoError::Unpack(error)) if disk_failed(&error) => Err(CbzError::Io(error)),
@@ -191,7 +226,11 @@ mod tests {
     }
 
     fn read(bytes: &[u8]) -> Result<CbzContent, CbzError> {
-        read_cbz(Cursor::new(bytes))
+        read_cbz(Cursor::new(bytes)).content
+    }
+
+    fn fingerprint(bytes: &[u8]) -> Option<String> {
+        read_cbz(Cursor::new(bytes)).fingerprint
     }
 
     fn names(content: &CbzContent) -> Vec<&str> {
@@ -278,6 +317,35 @@ mod tests {
     }
 
     #[test]
+    fn the_fingerprint_changes_with_any_file_in_the_archive() {
+        let files: [(&str, &[u8]); 2] = [("1.jpg", b"image"), ("ComicInfo.xml", b"<ComicInfo/>")];
+        let original = fingerprint(&archive(&files)).unwrap();
+        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+
+        assert!(original.starts_with("zip1:"));
+        assert_eq!(
+            fingerprint(&archive_with(&files, stored)).unwrap(),
+            original
+        );
+        for changed in [
+            [("1.jpg", &b"other"[..]), files[1]],
+            [("2.jpg", b"image"), files[1]],
+            [files[0], ("ComicInfo.xml", b"<ComicInfo />")],
+            [files[1], files[0]],
+        ] {
+            assert_ne!(fingerprint(&archive(&changed)).unwrap(), original);
+        }
+        assert_ne!(fingerprint(&archive(&files[..1])).unwrap(), original);
+    }
+
+    #[test]
+    fn only_a_readable_list_has_a_fingerprint() {
+        let no_pages = archive(&[("a.txt", b"")]);
+        assert!(fingerprint(&no_pages).is_some());
+        assert!(fingerprint(&no_pages[..no_pages.len() - 30]).is_none());
+    }
+
+    #[test]
     fn unusable_archives_are_told_apart() {
         let good = archive(&[("1.jpg", b"image")]);
         assert!(matches!(read(b""), Err(CbzError::Damaged(_))));
@@ -312,7 +380,7 @@ mod tests {
                 Ok(1_000)
             }
         }
-        assert!(matches!(read_cbz(BadDisk), Err(CbzError::Io(_))));
+        assert!(matches!(read_cbz(BadDisk).content, Err(CbzError::Io(_))));
     }
 
     #[test]
@@ -338,14 +406,17 @@ mod tests {
         let bytes = archive(&files);
 
         assert!(read(&bytes).unwrap().info.is_ok());
-        let result = read_cbz(BadStart(Cursor::new(bytes)));
+        let result = read_cbz(BadStart(Cursor::new(bytes))).content;
         assert!(matches!(result, Err(CbzError::Io(_))), "{result:?}");
     }
 
     #[test]
     fn too_many_files_are_rejected() {
         let bytes = archive(&[("1.jpg", b""), ("2.jpg", b""), ("3.jpg", b"")]);
-        let read = |limit| read_with_limit(Cursor::new(&bytes), limit);
+        let read = |limit| {
+            let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+            read_content(&mut archive, limit)
+        };
         assert!(read(3).is_ok());
         assert!(matches!(read(2), Err(CbzError::TooManyEntries)));
     }

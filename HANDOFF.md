@@ -38,7 +38,7 @@ bayun/
   crates/
     domain/     # types and rules, no I/O
     storage/    # SQLx, migrations
-    scanner/    # scan, hash, file matching
+    scanner/    # scan, file matching
     formats/    # CBZ, ComicInfo; later EPUB, PDF, audio
     api/        # Axum, auth, OpenAPI
     server/     # executable, configuration
@@ -120,6 +120,8 @@ bayun/
 | 0066 | CC0-1.0 and BSL-1.0 for folder watching | Accepted |
 | 0067 | Volumes and chapters in one series | Accepted |
 | 0068 | Brackets, volumes and ranges in names | Accepted |
+| 0069 | A CBZ is recognised by its list of contents | Accepted |
+| 0070 | A table of pages and permanent IDs | Accepted |
 
 ## 5. MVP scope
 
@@ -370,8 +372,8 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 
 ### Stage 2: comics API
 - Endpoints from section 7, `openapi.json` checked in CI.
-- Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by hash.
-- The server runs `Scanner::keep_up_to_date` for every library and shows its notices, such as the one about the limit on watched folders. A manual scan of a library calls `scan_library` and `hash_new_files`.
+- Saving reading history (ADR-0041), backups (ADR-0043), list of duplicates by fingerprint (ADR-0069).
+- The server runs `Scanner::keep_up_to_date` for every library and shows its notices, such as the one about the limit on watched folders. A manual scan of a library calls `scan_library`.
 - JPEG XL pages: thumbnails need a decoder, and older devices may need the page in another format. The second one changes the rule of sending the original, so it needs an ADR first.
 - Works in a series are sorted like this: volumes, then chapters together with numbers of an unknown unit, then works without a number. Inside each group, by `number_sort` with empty values last, then by `sort_name` (ADR-0067). Different titles can have equal sorting keys, such as "Übung" and "Ubung", so every list also needs the identifier at the end.
 - The years of a series are computed from the dates of its editions.
@@ -425,7 +427,7 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 
 ### Screen prototype
 
-Clickable prototype: <https://claude.ai/artifact/764FQ3rpoaCx1gvRqkkMx5> (private until the owner shares it, still in Polish). It shows layout, content and transitions. It is written in HTML, so it is a pattern, not code to port. ADR-0030 and ADR-0031 describe the decisions. It hasn't been tested against ADR-0063.
+The owner has a private clickable prototype in Polish. It shows layout, content and transitions. It is written in HTML, so it is a pattern, not code to port. ADR-0030 and ADR-0031 describe the decisions. It hasn't been tested against ADR-0063.
 
 | Screen | Stage |
 |---|---|
@@ -445,7 +447,7 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 | Risk | What we do |
 |---|---|
 | The Mihon extension can't save progress | a trial at the start of stage 3; if needed, stage 4 right after it |
-| Hashing strains an HDD | hash in the background, limited concurrency |
+| Reading strains an HDD | files recognised by the list in the ZIP (ADR-0069), one file read at a time in the background |
 | Malicious archives | limits on size and number of entries, no unpacking to disk |
 | Malicious PDFs and EPUBs | PDFium in a separate process, EPUB scripts disabled |
 | A weak EPUB reader | engine trial before stage 8; the position doesn't depend on the engine |
