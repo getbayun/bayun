@@ -25,14 +25,16 @@ async fn library(server: &Server, admin: &str, name: &str) -> TestResult<String>
     Ok(format!("admin/libraries/{id}"))
 }
 
-/// Waits until so many jobs are finished and nothing runs.
+/// Waits until so many jobs are finished, nothing runs and the next scan is planned.
+/// The plan appears a moment after the finished job.
 async fn finished(server: &Server, admin: &str, count: usize) -> TestResult<Vec<Value>> {
     let wait = async {
         loop {
             let jobs = server.get("admin/jobs", admin).await?.body;
             let jobs = jobs["items"].as_array().ok_or("no items")?.clone();
             let has = |state: &str| jobs.iter().filter(|job| job["state"] == state).count();
-            if has("finished") >= count && has("running") + has("waiting") == 0 {
+            let is_idle = has("running") + has("waiting") == 0 && has("planned") > 0;
+            if has("finished") >= count && is_idle {
                 return Ok(jobs);
             }
             sleep(Duration::from_millis(20)).await;

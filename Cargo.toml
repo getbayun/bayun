@@ -44,6 +44,9 @@ utoipa = "6.0"
 utoipa-axum = "0.3"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+[profile.dev]
+debug = "line-tables-only" # full debug info makes the build folder twice as large
+
 [workspace.lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"

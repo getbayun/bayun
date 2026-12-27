@@ -51,6 +51,8 @@ cargo fmt
 cargo clippy --all-targets
 ```
 
+Debug builds hold only file names and line numbers, which keeps the build folder small. To see variables in a debugger, set `CARGO_PROFILE_DEV_DEBUG=full` before the build.
+
 CI treats warnings as errors. It also runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (licenses and advisories), [cargo-shear](https://github.com/Boshen/cargo-shear) (unused dependencies), [typos](https://github.com/crate-ci/typos) (spelling), [vacuum](https://github.com/daveshanley/vacuum) (description of the API), [zizmor](https://github.com/zizmorcore/zizmor) (workflow security), [hadolint](https://github.com/hadolint/hadolint) (Dockerfile) and [ShellCheck](https://github.com/koalaman/shellcheck) (shell scripts). Then it builds the Docker image and scans a small library with it.
 
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:
