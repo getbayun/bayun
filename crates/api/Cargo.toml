@@ -15,6 +15,7 @@ workspace = true
 argon2.workspace = true
 axum.workspace = true
 bayun-domain.workspace = true
+bayun-formats.workspace = true
 bayun-scanner.workspace = true
 bayun-storage.workspace = true
 blake3.workspace = true

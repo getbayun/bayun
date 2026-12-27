@@ -116,6 +116,7 @@ dependencies = [
  "argon2",
  "axum",
  "bayun-domain",
+ "bayun-formats",
  "bayun-scanner",
  "bayun-storage",
  "blake3",

@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The server scans libraries of comics and has accounts and profiles, but it doesn't send any comics to read yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
+> **Status: early development.** The server scans libraries of comics, has accounts and profiles, and sends pages. There is no app to read them in yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 

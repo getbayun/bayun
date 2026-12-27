@@ -108,6 +108,26 @@ impl Problem {
         }
     }
 
+    /// The file isn't there or isn't the one from the last scan. The next scan, or the
+    /// disk that comes back, can repair it.
+    pub(crate) fn file_unavailable() -> Self {
+        let kind = "https://getbayun.com/problems/file-unavailable";
+        let title = "The file can't be read now";
+        Self {
+            header: Some(Box::new((
+                header::RETRY_AFTER,
+                HeaderValue::from_static("10"),
+            ))),
+            ..Self::new(StatusCode::SERVICE_UNAVAILABLE, kind, title)
+        }
+    }
+
+    pub(crate) fn page_unreadable() -> Self {
+        let kind = "https://getbayun.com/problems/page-unreadable";
+        let title = "The page is damaged or too large";
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, kind, title)
+    }
+
     /// The cause goes only to the log, because it can hold private details.
     pub(crate) fn internal(error: &(dyn Error + 'static)) -> Self {
         tracing::error!(error, "a request failed");

@@ -10,7 +10,18 @@ use crate::{ComicInfo, ComicInfoError, natural::natural_cmp};
 const MAX_ENTRIES: usize = 50_000;
 /// A real file has a few kilobytes, up to several hundred with data about every page.
 const MAX_COMIC_INFO_BYTES: u64 = 4 * 1024 * 1024;
-const IMAGE_EXTENSIONS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "gif", "avif", "jxl"];
+/// The largest page among 58,000 real ones had 41 MB.
+const MAX_PAGE_BYTES: u64 = 100 * 1024 * 1024;
+/// The extensions of images and their media types.
+const IMAGE_TYPES: [(&str, &str); 7] = [
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("png", "image/png"),
+    ("webp", "image/webp"),
+    ("gif", "image/gif"),
+    ("avif", "image/avif"),
+    ("jxl", "image/jxl"),
+];
 
 /// A CBZ after reading its list of files.
 #[derive(Debug)]
@@ -64,6 +75,33 @@ pub enum CbzError {
     NoPages,
 }
 
+/// Why a page can't be read.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum PageError {
+    /// The disk or network failed. The page itself may be fine.
+    #[error("the file can't be read")]
+    Io(#[source] io::Error),
+    /// The archive isn't the one whose list of pages is known.
+    #[error("the archive has changed")]
+    Changed,
+    /// The image is damaged.
+    #[error("the page is damaged")]
+    Damaged(#[source] ZipError),
+    /// The image takes more memory than any real page.
+    #[error("the page is too large")]
+    TooLarge,
+}
+
+impl From<ZipError> for PageError {
+    fn from(error: ZipError) -> Self {
+        match error {
+            ZipError::Io(error) if disk_failed(&error) => Self::Io(error),
+            error => Self::Damaged(error),
+        }
+    }
+}
+
 impl From<ZipError> for CbzError {
     fn from(error: ZipError) -> Self {
         match error {
@@ -90,6 +128,52 @@ pub fn read_cbz(reader: impl Read + Seek) -> Cbz {
             content: Err(error.into()),
         },
     }
+}
+
+/// Unpacks one image. `entry` is its place in the archive with this fingerprint, and
+/// another archive can have a different image there.
+///
+/// # Errors
+///
+/// When the archive isn't the same any more or the image can't be read whole.
+pub fn read_page(
+    reader: impl Read + Seek,
+    expected: &str,
+    entry: u32,
+) -> Result<Vec<u8>, PageError> {
+    read_page_up_to(reader, expected, entry, MAX_PAGE_BYTES)
+}
+
+fn read_page_up_to(
+    reader: impl Read + Seek,
+    expected: &str,
+    entry: u32,
+    max_bytes: u64,
+) -> Result<Vec<u8>, PageError> {
+    // Its list could be read during the scan, so a damaged one means another file.
+    let changed = |error| match PageError::from(error) {
+        PageError::Damaged(_) => PageError::Changed,
+        error => error,
+    };
+    let mut archive = ZipArchive::new(reader).map_err(changed)?;
+    if fingerprint(&archive).map_err(changed)? != expected {
+        return Err(PageError::Changed);
+    }
+    let entry = usize::try_from(entry).map_err(|_| PageError::Changed)?;
+    let file = archive.by_index(entry)?;
+    // The size declared in the archive can lie, so the limit is also on the bytes read.
+    let size = file.size();
+    if size > max_bytes {
+        return Err(PageError::TooLarge);
+    }
+    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or_default());
+    file.take(max_bytes + 1)
+        .read_to_end(&mut bytes)
+        .map_err(ZipError::Io)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(PageError::TooLarge);
+    }
+    Ok(bytes)
 }
 
 /// A hash of the archive's list: the name, size and checksum of every file. The
@@ -189,14 +273,16 @@ fn is_page(path: &str) -> bool {
     let hidden = path
         .split('/')
         .any(|part| part.starts_with('.') || part == "__MACOSX");
-    let is_image = file_name(path)
-        .rsplit_once('.')
-        .is_some_and(|(_, extension)| {
-            IMAGE_EXTENSIONS
-                .iter()
-                .any(|known| extension.eq_ignore_ascii_case(known))
-        });
-    is_image && !hidden
+    image_type(path).is_some() && !hidden
+}
+
+/// The media type of an image, from its extension.
+#[must_use]
+pub fn image_type(path: &str) -> Option<&'static str> {
+    let (_, extension) = file_name(path).rsplit_once('.')?;
+    let mut types = IMAGE_TYPES.iter();
+    let known = types.find(|(known, _)| extension.eq_ignore_ascii_case(known));
+    known.map(|(_, media_type)| *media_type)
 }
 
 fn file_name(path: &str) -> &str {
@@ -205,7 +291,7 @@ fn file_name(path: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{Cursor, Write};
+    use std::io::{Cursor, SeekFrom, Write};
 
     use proptest::prelude::*;
     use zip::{ZipWriter, unstable::write::FileOptionsExt, write::SimpleFileOptions};
@@ -314,6 +400,110 @@ mod tests {
             read(&bytes).unwrap().info,
             Err(ComicInfoError::TooLarge)
         ));
+    }
+
+    #[test]
+    fn a_page_is_unpacked_whole_or_not_at_all() {
+        let image = b"image ".repeat(100);
+        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        for options in [SimpleFileOptions::default(), stored] {
+            let bytes = archive_with(&[("2.jpg", b"two"), ("1.jpg", &image)], options);
+            let print = fingerprint(&bytes).unwrap();
+            let page = |entry, limit| read_page_up_to(Cursor::new(&bytes), &print, entry, limit);
+            assert_eq!(page(1, 600).unwrap(), image);
+            assert_eq!(page(0, 600).unwrap(), b"two");
+            assert!(matches!(page(1, 599), Err(PageError::TooLarge)));
+        }
+
+        let mut bytes = archive_with(&[("1.jpg", &image)], stored);
+        let print = fingerprint(&bytes).unwrap();
+        let place = bytes.windows(6).position(|part| part == b"image ").unwrap();
+        bytes[place] = b'X';
+        let damaged = read_page(Cursor::new(&bytes), &print, 0);
+        assert!(matches!(damaged, Err(PageError::Damaged(_))));
+
+        let other = archive(&[("1.jpg", b"other")]);
+        for changed in [&other[..], &bytes[..bytes.len() - 30], b""] {
+            let page = read_page(Cursor::new(changed), &print, 0);
+            assert!(matches!(page, Err(PageError::Changed)));
+        }
+    }
+
+    /// An archive behind 5 GiB of zeros, which take no memory.
+    #[derive(Default)]
+    struct Large {
+        archive: Cursor<Vec<u8>>,
+        /// The place in the zeros, or their size when it is in the archive.
+        zeros: u64,
+    }
+
+    const ZEROS: u64 = 5 * 1024 * 1024 * 1024;
+
+    impl Read for Large {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if self.zeros == ZEROS {
+                return self.archive.read(buffer);
+            }
+            let read = io::repeat(0).take(ZEROS - self.zeros).read(buffer)?;
+            self.zeros += read as u64;
+            Ok(read)
+        }
+    }
+
+    impl Write for Large {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            assert_eq!(self.zeros, ZEROS, "nothing is written over the zeros");
+            self.archive.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Seek for Large {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            let to = match to {
+                SeekFrom::Start(to) => Some(to),
+                SeekFrom::End(by) => {
+                    (ZEROS + self.archive.get_ref().len() as u64).checked_add_signed(by)
+                }
+                SeekFrom::Current(by) => {
+                    (self.zeros + self.archive.position()).checked_add_signed(by)
+                }
+            };
+            let to = to.ok_or(io::ErrorKind::InvalidInput)?;
+            self.zeros = to.min(ZEROS);
+            self.archive.set_position(to - self.zeros);
+            Ok(to)
+        }
+    }
+
+    #[test]
+    fn pages_behind_the_first_4_gib_are_read() {
+        let empty = Large {
+            zeros: ZEROS,
+            ..Large::default()
+        };
+        let mut writer = ZipWriter::new(empty);
+        for (name, content) in [("1.jpg", "one"), ("2.jpg", "two")] {
+            writer
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(content.as_bytes()).unwrap();
+        }
+        let bytes = writer.finish().unwrap().archive.into_inner();
+        let has_zip64_end = bytes.windows(4).any(|part| part == b"PK\x06\x06");
+        assert!(has_zip64_end, "the places have to need 64 bits");
+
+        let open = || Large {
+            archive: Cursor::new(bytes.clone()),
+            ..Large::default()
+        };
+        let comic = read_cbz(open());
+        assert_eq!(names(&comic.content.unwrap()), ["1.jpg", "2.jpg"]);
+        let last = read_page(open(), &comic.fingerprint.unwrap(), 1).unwrap();
+        assert_eq!(last, b"two");
     }
 
     #[test]

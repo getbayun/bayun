@@ -1,0 +1,69 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT library.root_path, file.relative_path,\n                      CASE file.state WHEN 'ok' THEN file.fingerprint END AS \"fingerprint: String\",\n                      page.entry AS \"entry: u32\", page.name\n               FROM file\n               JOIN library ON library.id = file.library_id\n               JOIN page ON page.file_id = file.id AND page.number = ?3\n               WHERE file.id = (\n                   SELECT file.id FROM file\n                   WHERE file.rendition_id = ?2 AND file.missing_since IS NULL\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?1)\n                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "root_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "relative_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "fingerprint: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "entry: u32",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "entry"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "61f42526711b0949198ccdb86b40b65870ea7ebc29154197adf3bc50ca957a34"
+}
