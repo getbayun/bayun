@@ -10,6 +10,332 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/pairing-codes": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Create a pairing code",
+        "description": "The code connects one device within 10 minutes.",
+        "operationId": "create_pairing_code",
+        "requestBody": {
+          "description": "The device to connect",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPairingCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The code is ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "List devices",
+        "description": "Sends the connected devices of the account, the oldest first.",
+        "operationId": "devices",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of devices to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Device"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Sign in",
+        "description": "Connects a device with a login and password.",
+        "operationId": "sign_in",
+        "requestBody": {
+          "description": "The account and the name of the device",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The device is connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong login or password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts, `Retry-After` says how many seconds to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/tokens/pair": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Pair a device",
+        "description": "Connects a device with a one-time code from a device that is already connected.",
+        "operationId": "pair",
+        "requestBody": {
+          "description": "The code from the other device",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pairing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The device is connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The code is wrong, used or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts, `Retry-After` says how many seconds to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/api/v1/tokens/{id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Disconnect a device",
+        "description": "Its token stops working at once, and so do unused pairing codes of the account. A device that can use only one profile can\ndisconnect only itself.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the device",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The device is disconnected"
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such device",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -29,12 +355,57 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {}
+        ]
       }
     }
   },
   "components": {
     "schemas": {
+      "Device": {
+        "type": "object",
+        "description": "A device connected to an account.",
+        "required": [
+          "id",
+          "device_name",
+          "profile_id",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When the device was connected."
+          },
+          "device_name": {
+            "type": "string",
+            "description": "The name given by a person."
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID that disconnects the device."
+          },
+          "profile_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Id",
+                "description": "The only profile the device can use. `null` means all profiles of the account."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "DeviceName": {
+        "type": "string",
+        "description": "A name that a person gives to a device.",
+        "example": "Tavi's phone",
+        "maxLength": 100,
+        "minLength": 1
+      },
       "Health": {
         "type": "object",
         "description": "Whether the server works.",
@@ -48,13 +419,236 @@
             "example": "ok"
           }
         }
+      },
+      "Id": {
+        "type": "string",
+        "description": "An ID. It is text in the API, so that its kind can change later.",
+        "example": "1234"
+      },
+      "Moment": {
+        "type": "string",
+        "format": "date-time",
+        "description": "A moment in UTC with milliseconds.",
+        "example": "2026-12-27T01:55:08.123Z"
+      },
+      "NewPairingCode": {
+        "type": "object",
+        "description": "What a new pairing code is for.",
+        "required": [
+          "device_name"
+        ],
+        "properties": {
+          "device_name": {
+            "$ref": "#/components/schemas/DeviceName",
+            "description": "The name of the new device on the list of devices."
+          },
+          "profile_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Id",
+                "description": "The only profile the new device can use. Without it, the device can use all\nprofiles of the account."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewToken": {
+        "type": "object",
+        "description": "A new device and its token.",
+        "required": [
+          "token",
+          "device"
+        ],
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/Device",
+            "description": "The connected device."
+          },
+          "token": {
+            "type": "string",
+            "description": "Sent with every request as `Authorization: Bearer`. The server shows it only\nthis once."
+          }
+        }
+      },
+      "Page_Device": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A device connected to an account.",
+              "required": [
+                "id",
+                "device_name",
+                "profile_id",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "$ref": "#/components/schemas/Moment",
+                  "description": "When the device was connected."
+                },
+                "device_name": {
+                  "type": "string",
+                  "description": "The name given by a person."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "The ID that disconnects the device."
+                },
+                "profile_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Id",
+                      "description": "The only profile the device can use. `null` means all profiles of the account."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The items of this part."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Pairing": {
+        "type": "object",
+        "description": "A one-time code that connects a device.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code. Small letters, spaces and a missing dash are fine.",
+            "example": "K7QP-2M9X"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PairingCode": {
+        "type": "object",
+        "description": "A one-time code for a new device.",
+        "required": [
+          "code",
+          "expires_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code to type or put in a link.",
+            "example": "K7QP-2M9X"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When the code stops working."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Why a request failed (RFC 9457).",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What went wrong this time, for people."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status.",
+            "example": 404,
+            "maximum": 599,
+            "minimum": 400
+          },
+          "title": {
+            "type": "string",
+            "description": "The kind in words, for people.",
+            "example": "Not found"
+          },
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "The kind of the problem. Clients recognise it by this and accept kinds they\ndon't know. It doesn't have to open a page.",
+            "example": "https://getbayun.com/problems/not-found"
+          }
+        }
+      },
+      "SignIn": {
+        "type": "object",
+        "description": "A login and password that connect a device.",
+        "required": [
+          "login",
+          "password",
+          "device_name"
+        ],
+        "properties": {
+          "device_name": {
+            "$ref": "#/components/schemas/DeviceName",
+            "description": "The name of this device on the list of devices."
+          },
+          "login": {
+            "type": "string",
+            "description": "The login of the account."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "The password of the account."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token of a device"
       }
     }
   },
+  "security": [
+    {
+      "token": []
+    }
+  ],
   "tags": [
     {
       "name": "server",
       "description": "The server itself"
+    },
+    {
+      "name": "devices",
+      "description": "Signing in and connecting devices"
     }
   ]
 }

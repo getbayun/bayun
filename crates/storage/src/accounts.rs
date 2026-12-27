@@ -2,7 +2,7 @@
 
 use sqlx::SqliteConnection;
 
-use crate::{Database, LibraryId, ProfileId, Result, UserId};
+use crate::{Database, Error, LibraryId, ProfileId, Result, UserId};
 
 impl Database {
     /// Adds an account with its first profile (ADR-0032).
@@ -18,14 +18,78 @@ impl Database {
         password_hash: &str,
         profile_name: &str,
     ) -> Result<(UserId, ProfileId)> {
+        self.insert_user(login, password_hash, profile_name, false)
+            .await
+    }
+
+    /// Adds an administrator (ADR-0033) with their first profile.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Database::add_user`].
+    pub async fn add_admin(
+        &self,
+        login: &str,
+        password_hash: &str,
+        profile_name: &str,
+    ) -> Result<(UserId, ProfileId)> {
+        self.insert_user(login, password_hash, profile_name, true)
+            .await
+    }
+
+    /// The account with this login and the hash of its password.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn password_hash(&self, login: &str) -> Result<Option<(UserId, String)>> {
+        let user = sqlx::query!(
+            r#"SELECT id AS "id: UserId", password_hash FROM user WHERE login = ?"#,
+            login,
+        )
+        .fetch_optional(&self.reader)
+        .await?;
+        Ok(user.map(|user| (user.id, user.password_hash)))
+    }
+
+    /// Changes the password of an account and returns whether the account exists. Its
+    /// devices stay connected (ADR-0072).
+    ///
+    /// # Errors
+    ///
+    /// When the database fails.
+    pub async fn set_password_hash(&self, login: &str, password_hash: &str) -> Result<bool> {
+        let result = sqlx::query!(
+            "UPDATE user SET password_hash = ? WHERE login = ?",
+            password_hash,
+            login,
+        )
+        .execute(&self.writer)
+        .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    async fn insert_user(
+        &self,
+        login: &str,
+        password_hash: &str,
+        profile_name: &str,
+        is_admin: bool,
+    ) -> Result<(UserId, ProfileId)> {
         let mut transaction = self.writer.begin().await?;
         let user = sqlx::query_scalar!(
-            r#"INSERT INTO user (login, password_hash) VALUES (?, ?) RETURNING id AS "id!: UserId""#,
+            r#"INSERT INTO user (login, password_hash, is_admin) VALUES (?, ?, ?)
+               RETURNING id AS "id!: UserId""#,
             login,
             password_hash,
+            is_admin,
         )
         .fetch_one(&mut *transaction)
-        .await?;
+        .await
+        .map_err(|error| match error.as_database_error() {
+            Some(cause) if cause.is_unique_violation() => Error::LoginTaken,
+            _ => error.into(),
+        })?;
         let profile = insert_profile(&mut transaction, user, profile_name).await?;
         transaction.commit().await?;
         Ok((user, profile))

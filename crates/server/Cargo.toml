@@ -19,6 +19,7 @@ workspace = true
 axum.workspace = true
 bayun-api.workspace = true
 bayun-storage.workspace = true
+rpassword.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "signal"] }
 tracing.workspace = true

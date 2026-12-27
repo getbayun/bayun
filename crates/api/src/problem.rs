@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::{error::Error, time::Duration};
+
 use axum::{
     Json,
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderName, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
@@ -25,45 +27,115 @@ pub(crate) struct Problem {
     /// What went wrong this time, for people.
     #[schema(required)]
     detail: Option<String>,
+    #[serde(skip)]
+    /// In a box, because most problems have none and it is large.
+    header: Option<Box<(HeaderName, HeaderValue)>>,
 }
 
 impl Problem {
-    pub(crate) fn not_found() -> Self {
+    fn new(status: StatusCode, kind: &'static str, title: &'static str) -> Self {
         Self {
-            kind: "https://getbayun.com/problems/not-found",
-            title: "Not found",
-            status: StatusCode::NOT_FOUND.as_u16(),
+            kind,
+            title,
+            status: status.as_u16(),
             detail: None,
+            header: None,
         }
+    }
+
+    fn unauthenticated(kind: &'static str, title: &'static str) -> Self {
+        // HTTP requires this header with every 401.
+        let header = (header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        Self {
+            header: Some(Box::new(header)),
+            ..Self::new(StatusCode::UNAUTHORIZED, kind, title)
+        }
+    }
+
+    pub(crate) fn not_found() -> Self {
+        let kind = "https://getbayun.com/problems/not-found";
+        Self::new(StatusCode::NOT_FOUND, kind, "Not found")
     }
 
     pub(crate) fn method_not_allowed() -> Self {
+        let kind = "https://getbayun.com/problems/method-not-allowed";
+        let title = "This address doesn't support the method";
+        Self::new(StatusCode::METHOD_NOT_ALLOWED, kind, title)
+    }
+
+    pub(crate) fn invalid_request(detail: impl Into<String>) -> Self {
+        let kind = "https://getbayun.com/problems/invalid-request";
         Self {
-            kind: "https://getbayun.com/problems/method-not-allowed",
-            title: "This address doesn't support the method",
-            status: StatusCode::METHOD_NOT_ALLOWED.as_u16(),
-            detail: None,
+            detail: Some(detail.into()),
+            ..Self::new(StatusCode::BAD_REQUEST, kind, "Invalid request")
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the first parameters come with accounts")
-    )]
-    pub(crate) fn invalid_request(detail: String) -> Self {
+    /// There is no token, or its device was disconnected.
+    pub(crate) fn unauthorized() -> Self {
+        let kind = "https://getbayun.com/problems/unauthorized";
+        Self::unauthenticated(kind, "A valid token is needed")
+    }
+
+    pub(crate) fn wrong_password() -> Self {
+        let kind = "https://getbayun.com/problems/wrong-password";
+        Self::unauthenticated(kind, "Wrong login or password")
+    }
+
+    pub(crate) fn wrong_code() -> Self {
+        let kind = "https://getbayun.com/problems/wrong-code";
+        let title = "The code is wrong, used or expired";
+        Self::unauthenticated(kind, title)
+    }
+
+    pub(crate) fn forbidden() -> Self {
+        let kind = "https://getbayun.com/problems/forbidden";
+        Self::new(
+            StatusCode::FORBIDDEN,
+            kind,
+            "This device isn't allowed to do it",
+        )
+    }
+
+    pub(crate) fn too_many_attempts(wait: Duration) -> Self {
+        let kind = "https://getbayun.com/problems/too-many-attempts";
+        // Rounded up, so that a client doesn't come back too early.
+        let seconds = HeaderValue::from(wait.as_secs() + 1);
         Self {
-            kind: "https://getbayun.com/problems/invalid-request",
-            title: "Invalid request",
-            status: StatusCode::BAD_REQUEST.as_u16(),
-            detail: Some(detail),
+            header: Some(Box::new((header::RETRY_AFTER, seconds))),
+            ..Self::new(StatusCode::TOO_MANY_REQUESTS, kind, "Too many attempts")
         }
+    }
+
+    /// The cause goes only to the log, because it can hold private details.
+    pub(crate) fn internal(error: &(dyn Error + 'static)) -> Self {
+        tracing::error!(error, "a request failed");
+        let kind = "https://getbayun.com/problems/internal";
+        let title = "The server failed, its log says why";
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, kind, title)
+    }
+}
+
+impl From<bayun_storage::Error> for Problem {
+    fn from(error: bayun_storage::Error) -> Self {
+        Self::internal(&error)
+    }
+}
+
+impl From<getrandom::Error> for Problem {
+    fn from(error: getrandom::Error) -> Self {
+        Self::internal(&error)
     }
 }
 
 impl IntoResponse for Problem {
-    fn into_response(self) -> Response {
+    fn into_response(mut self) -> Response {
         let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         let content_type = HeaderValue::from_static("application/problem+json");
-        (status, [(header::CONTENT_TYPE, content_type)], Json(self)).into_response()
+        let header = self.header.take();
+        let mut response =
+            (status, [(header::CONTENT_TYPE, content_type)], Json(self)).into_response();
+        response.headers_mut().extend(header.map(|header| *header));
+        response
     }
 }

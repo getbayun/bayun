@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO pairing_code (user_id, profile_id, device_name, code_hash, expires_at)\n             SELECT ?1, ?2, ?3, ?4, ?5\n             WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM profile WHERE id = ?2 AND user_id = ?1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "c1db9f7f0eb8c1533b56da1c59e9c6c2979a8a3bbe439ab39e5f385ec3a9c8b4"
+}

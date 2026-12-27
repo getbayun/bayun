@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE pairing_code SET used_at = ?1\n             WHERE code_hash = ?2 AND used_at IS NULL AND expires_at > ?1\n             RETURNING user_id, profile_id, device_name",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "pairing_code",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "profile_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "pairing_code",
+            "name": "profile_id"
+          }
+        }
+      },
+      {
+        "name": "device_name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pairing_code",
+            "name": "device_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "d3e2c79ace235bd54fdee9132715247e3e35c090b2e8be4422bbb559d54896e3"
+}
