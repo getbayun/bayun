@@ -24,6 +24,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["macros", "mig
 tempfile = "3.27"
 thiserror = "2.0"
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread"] }
+unicode-normalization = "0.1.26"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
