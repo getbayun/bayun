@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM series_work WHERE work_id = ? AND from_folder = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "61600e77e091e60963220a8c75f8f0f77763bfa0c6ea37734e117738ff847d01"
+}

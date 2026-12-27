@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE reading_run SET rendition_id = ? WHERE rendition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "739e96e982eda5bb4320f33ac500193ec854ac172a4ced97f3dd0df2144ebc77"
+}

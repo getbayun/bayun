@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO file_match (file_id, reason, old_path, new_path, matched_at)\n             SELECT newer.id, 'revision', older.relative_path, newer.relative_path, ?\n             FROM file AS newer, file AS older WHERE newer.id = ? AND older.id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4078b268d3f957b16cb67ffee8a8c31f659accd70b32ff92275c2fbb29715d7f"
+}

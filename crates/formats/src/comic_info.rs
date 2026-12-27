@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn known_fields_are_read() {
         let info = parse(
-            "<Title>Tom &amp; Kot &#x142;</Title><Series><![CDATA[Saga <1>]]></Series>
+            "<Title>Tom &amp; Kot &#x142;</Title><Series><![CDATA[Senvar <1>]]></Series>
              <Number>10.5</Number><Volume>3</Volume><Publisher> Example Press </Publisher>
              <LanguageISO>pl</LanguageISO><Year>2012</Year><Month>3</Month><Day>5</Day>
              <Manga>YesAndRightToLeft</Manga>
@@ -170,7 +170,7 @@ mod tests {
         );
         let expected = ComicInfo {
             title: Some("Tom & Kot ł".into()),
-            series: Some("Saga <1>".into()),
+            series: Some("Senvar <1>".into()),
             number: Some("10.5".into()),
             volume: Some(3),
             publisher: Some("Example Press".into()),

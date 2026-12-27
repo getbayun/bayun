@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE edition SET\n                 language = CASE WHEN 'language' IN (SELECT value FROM json_each(locked_fields))\n                                 THEN language ELSE ? END,\n                 publisher = CASE WHEN 'publisher' IN (SELECT value FROM json_each(locked_fields))\n                                  THEN publisher ELSE ? END,\n                 published = CASE WHEN 'published' IN (SELECT value FROM json_each(locked_fields))\n                                  THEN published ELSE ? END\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "d7c89469dfea7b2b8676b8104f375cb971e1ec288042508dfdf80d7a33ab6a69"
+}

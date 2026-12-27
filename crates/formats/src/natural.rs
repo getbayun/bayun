@@ -98,6 +98,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn numbers_inside_a_long_name_are_compared_in_turn() {
+        let page = |chapter, volume, page| {
+            format!(
+                "Marooned in a Lighthouse Kitchen - My Crew Sailed Off Without Me, But Thanks to \
+                 an Endless Pantry I Got LVL 9999 Soup and Am Out For Dessert - c{chapter} \
+                 (v{volume}) - p{page} [Example Press] [Digital] [Scan] {{HQ}}.jpg"
+            )
+        };
+        let sorted = [
+            page("031", "05", "006"),
+            page("031", "05", "007"),
+            page("031", "05", "010"),
+            page("032", "05", "001"),
+            page("100", "12", "002"),
+        ];
+        let mut paths = sorted.to_vec();
+        paths.reverse();
+        paths.sort_by(|a, b| natural_cmp(a, b));
+        assert_eq!(paths, sorted);
+    }
+
     proptest! {
         #[test]
         fn numbers_are_ordered_by_value(a: u64, b: u64, zeros in 0_usize..5) {

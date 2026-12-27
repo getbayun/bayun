@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT edition.kind FROM file\n             JOIN rendition ON rendition.id = file.rendition_id\n             JOIN edition ON edition.id = rendition.edition_id\n             WHERE file.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5140a354b0cab238db009eb8a3eaf6b8fa0f2e0794cd003e93798c0584330784"
+}

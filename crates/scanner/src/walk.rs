@@ -161,11 +161,11 @@ mod tests {
 
     #[test]
     fn a_folder_with_a_similar_name_is_not_inside() {
-        assert!(is_inside("Saga/1.cbz", "Saga"));
-        assert!(is_inside("Saga", "Saga"));
-        assert!(is_inside("Saga/1.cbz", ""));
-        assert!(!is_inside("Saga Deluxe/1.cbz", "Saga"));
-        assert!(!is_inside("Sag", "Saga"));
+        assert!(is_inside("Senvar/1.cbz", "Senvar"));
+        assert!(is_inside("Senvar", "Senvar"));
+        assert!(is_inside("Senvar/1.cbz", ""));
+        assert!(!is_inside("Senvar Deluxe/1.cbz", "Senvar"));
+        assert!(!is_inside("Senva", "Senvar"));
     }
 
     #[test]

@@ -12,6 +12,9 @@ pub enum CbzManifest {
     V1 {
         /// The pages in reading order.
         pages: Vec<ManifestPage>,
+        /// Whether the pages go from right to left.
+        #[serde(default)]
+        right_to_left: bool,
     },
 }
 
@@ -32,12 +35,17 @@ mod tests {
 
     #[test]
     fn json_has_a_version_and_other_versions_are_rejected() {
-        let json = json!({ "version": "1", "pages": [{ "entry": 4, "name": "01.jpg" }] });
+        let json = json!({
+            "version": "1",
+            "pages": [{ "entry": 4, "name": "01.jpg" }],
+            "right_to_left": true,
+        });
         let manifest = CbzManifest::V1 {
             pages: vec![ManifestPage {
                 entry: 4,
                 name: "01.jpg".into(),
             }],
+            right_to_left: true,
         };
         assert_eq!(serde_json::to_value(&manifest).unwrap(), json);
         assert_eq!(

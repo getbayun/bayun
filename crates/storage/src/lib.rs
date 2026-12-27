@@ -5,6 +5,7 @@
 mod accounts;
 mod catalogue;
 mod ids;
+mod placement;
 mod reading;
 mod scan;
 
@@ -16,17 +17,14 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 
-pub use catalogue::{
-    Edition, EditionData, File, LinePlace, NewLibrary, Rendition, SequenceNumber, Work, WorkData,
-};
+pub use catalogue::{Edition, EditionData, File, LinePlace, NewLibrary, Rendition, Work, WorkData};
 pub use ids::{
     EditionId, FileId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
     UnixMillis, UserId, WorkId,
 };
+pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
 pub use reading::{Progress, ReadingRun, ReadingSession};
-pub use scan::{
-    ComicDescription, FileContents, KnownFile, Library, MissingFile, Publication, UnhashedFile,
-};
+pub use scan::{FileContents, KnownFile, Library, MissingFile, Publication, UnhashedFile};
 
 /// An open database. Clones share the same connection.
 #[derive(Debug, Clone)]
@@ -87,7 +85,7 @@ pub enum Error {
     /// The database holds an impossible range.
     #[error("unexpected value in the database")]
     Coverage(#[from] InvalidCoverage),
-    /// A position or manifest couldn't be written or read as JSON.
+    /// A position, manifest or metadata couldn't be written or read as JSON.
     #[error("invalid JSON")]
     Json(#[from] serde_json::Error),
 }

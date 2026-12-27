@@ -14,8 +14,8 @@ use std::{
 use bayun_domain::{CbzManifest, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
-    Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, UnixMillis,
-    Work, WorkId,
+    Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, SeriesFolder,
+    UnixMillis, Work, WorkId,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -103,6 +103,30 @@ impl TestLibrary {
         Ok(contents.ok_or("no file")?)
     }
 
+    /// Path, series and number of every comic that is shown, by path.
+    async fn places(&self) -> TestResult<Vec<(String, String, String)>> {
+        let folders = self.database.series_folders(self.id).await?;
+        let files = self.database.catalogued_files(self.id).await?;
+        let shown = files
+            .into_iter()
+            .filter(|file| !file.is_missing && file.replaced_by.is_none());
+        Ok(shown
+            .map(|file| {
+                let series = file.place.series;
+                let title = series.as_ref().and_then(|place| {
+                    let folder = folders.iter().find(|folder| folder.series == place.series);
+                    folder.map(|folder| folder.title.clone())
+                });
+                let number = series.and_then(|place| place.number);
+                (
+                    file.relative_path,
+                    title.unwrap_or_default(),
+                    number.map_or_default(|number| number.text),
+                )
+            })
+            .collect())
+    }
+
     async fn missing(&self) -> TestResult<usize> {
         let files = self.database.known_files(self.id).await?;
         Ok(files.iter().filter(|file| file.is_missing).count())
@@ -152,24 +176,24 @@ fn comic(pages: &[&str], comic_info: &str) -> TestResult<Vec<u8>> {
 async fn a_new_comic_is_added_with_its_pages_and_metadata() -> TestResult {
     let library = TestLibrary::new().await?;
     let info = "<LanguageISO>en</LanguageISO><Publisher>Example</Publisher><Year>2012</Year>";
-    library.write("Saga/Saga 1.CBZ", &comic(&["a", "b"], info)?)?;
-    library.write("Saga/notes.txt", b"not a comic")?;
-    library.write("Saga/._Saga 1.cbz", b"macOS data")?;
-    library.write("#recycle/Saga 0.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/Senvar 1.CBZ", &comic(&["a", "b"], info)?)?;
+    library.write("Senvar/notes.txt", b"not a comic")?;
+    library.write("Senvar/._Senvar 1.cbz", b"macOS data")?;
+    library.write("#recycle/Senvar 0.cbz", &comic(&["a"], "")?)?;
 
     let report = library.scan().await?;
 
     assert_eq!((report.added, report.problems.len()), (1, 0));
     let work = library.only_work().await?;
-    assert_eq!(work.data.title, "Saga 1");
-    assert_eq!(file_path(&work), "Saga/Saga 1.CBZ");
+    assert_eq!(work.data.title, "Senvar 1");
+    assert_eq!(file_path(&work), "Senvar/Senvar 1.CBZ");
     let edition = &work.editions[0].data;
     assert_eq!(edition.kind, Kind::Comic);
     assert_eq!(edition.language.as_deref(), Some("en"));
     assert_eq!(edition.publisher.as_deref(), Some("Example"));
     assert_eq!(edition.published.as_deref(), Some("2012"));
     let (state, manifest) = library.contents(&work).await?;
-    let Some(CbzManifest::V1 { pages }) = manifest else {
+    let Some(CbzManifest::V1 { pages, .. }) = manifest else {
         return Err("no manifest".into());
     };
     assert_eq!((state, pages.len()), (FileState::Ok, 2));
@@ -273,7 +297,7 @@ async fn the_catalogue_is_read_without_the_library_folder() -> TestResult {
     let work = library.only_work().await?;
     let (_, manifest) = library.contents(&work).await?;
     assert_eq!(work.data.title, "1");
-    assert!(matches!(manifest, Some(CbzManifest::V1 { pages }) if pages.len() == 2));
+    assert!(matches!(manifest, Some(CbzManifest::V1 { pages, .. }) if pages.len() == 2));
     Ok(())
 }
 
@@ -367,7 +391,7 @@ async fn a_file_that_became_damaged_keeps_what_is_known() -> TestResult {
 #[tokio::test]
 async fn an_unmounted_disk_does_not_mark_files_as_missing() -> TestResult {
     let library = TestLibrary::new().await?;
-    library.write("Saga/1.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/1.cbz", &comic(&["a"], "")?)?;
     library.scan().await?;
     let elsewhere = library.folder.path().join("elsewhere");
 
@@ -376,7 +400,7 @@ async fn an_unmounted_disk_does_not_mark_files_as_missing() -> TestResult {
     let gone = library.scanner.scan_library(library.id, NOW).await;
     assert!(matches!(gone, Err(ScanError::RootUnavailable(_))));
     fs::create_dir(library.path(""))?;
-    for folder in ["", "Saga"] {
+    for folder in ["", "Senvar"] {
         let empty = library.scanner.scan_folder(library.id, folder, NOW).await;
         assert!(matches!(empty, Err(ScanError::UnexpectedlyEmpty)));
     }
@@ -392,10 +416,10 @@ async fn an_unmounted_disk_does_not_mark_files_as_missing() -> TestResult {
 async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
     let library = TestLibrary::new().await?;
     let bytes = comic(&["a"], "")?;
-    library.write("Saga/1.cbz", &bytes)?;
+    library.write("Senvar/1.cbz", &bytes)?;
     library.write("Other/2.cbz", &comic(&["b", "c"], "")?)?;
     library.scan().await?;
-    let modified = fs::metadata(library.path("Saga/1.cbz"))?.modified()?;
+    let modified = fs::metadata(library.path("Senvar/1.cbz"))?.modified()?;
     let works = library.works().await?;
     let work = works
         .iter()
@@ -410,15 +434,18 @@ async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
     let visible = || database.renditions_visible_to(profile, work.id);
     assert_eq!(visible().await?, [rendition(work)]);
 
-    fs::remove_dir_all(library.path("Saga"))?;
-    let report = library.scanner.scan_folder(library.id, "Saga", NOW).await?;
+    fs::remove_dir_all(library.path("Senvar"))?;
+    let report = library
+        .scanner
+        .scan_folder(library.id, "Senvar", NOW)
+        .await?;
     assert_eq!((report.gone, library.missing().await?), (1, 1));
     assert_eq!(visible().await?, []);
 
-    library.write("Saga/1.cbz", &bytes)?;
+    library.write("Senvar/1.cbz", &bytes)?;
     File::options()
         .write(true)
-        .open(library.path("Saga/1.cbz"))?
+        .open(library.path("Senvar/1.cbz"))?
         .set_modified(modified)?;
     let report = library.scan().await?;
     assert_eq!((report.returned, report.added), (1, 0));
@@ -452,5 +479,239 @@ async fn a_file_that_is_still_being_copied_waits_for_the_next_scan() -> TestResu
     assert_eq!(library.scan().await?.added, 1);
     let work = library.only_work().await?;
     assert_eq!(library.contents(&work).await?.0, FileState::Ok);
+    Ok(())
+}
+
+fn place(path: &str, series: &str, number: &str) -> (String, String, String) {
+    (path.into(), series.into(), number.into())
+}
+
+#[tokio::test]
+async fn a_folder_is_a_series_and_metadata_only_describes_it() -> TestResult {
+    let library = TestLibrary::new().await?;
+    let info = "<Title>The Letter</Title><Series>Senvar: Deluxe</Series><Number>-1</Number>";
+    library.write("Senvar (2012)/Senvar 002 (c2c).cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar (2012)/x.cbz", &comic(&["b"], info)?)?;
+    let long = "Marooned in a Lighthouse Kitchen - My Crew";
+    let folder = "Marooned in a Lighthouse Kitchen (Digital) (Scan, Group)";
+    let chapter = format!("{folder}/{long} c098 (2024) (Digital).cbz");
+    library.write(&chapter, &comic(&["c"], "")?)?;
+    // Loose files in the root folder have only their metadata.
+    library.write("one.cbz", &comic(&["d"], "<Series>Loose</Series>")?)?;
+    library.write("two 2.cbz", &comic(&["e"], "")?)?;
+
+    let report = library.scan().await?;
+
+    assert_eq!((report.added, report.problems.len()), (5, 0));
+    let expected = [
+        place(&chapter, long, "98"),
+        place("Senvar (2012)/Senvar 002 (c2c).cbz", "Senvar: Deluxe", "2"),
+        place("Senvar (2012)/x.cbz", "Senvar: Deluxe", "-1"),
+        place("one.cbz", "Loose", ""),
+        place("two 2.cbz", "", ""),
+    ];
+    assert_eq!(library.places().await?, expected);
+    assert!(
+        library
+            .works()
+            .await?
+            .iter()
+            .any(|work| work.data.title == "The Letter")
+    );
+
+    // A new file can change the title of the whole folder.
+    let info = "<Series>Something else</Series>";
+    library.write("Senvar (2012)/Senvar 3.cbz", &comic(&["f"], info)?)?;
+    library.scan().await?;
+    assert_eq!(library.places().await?[1].1, "Senvar (2012)");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_renamed_folder_keeps_its_series() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/1.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/2.cbz", &comic(&["b"], "")?)?;
+    library.write("Senvar/Extra/1.cbz", &comic(&["c"], "")?)?;
+    library.scan_and_hash().await?;
+    let series = library.database.series_folders(library.id).await?;
+
+    library.rename("Senvar/1.cbz", "Senvar (2012)/1.cbz")?;
+    library.rename("Senvar/2.cbz", "Senvar (2012)/2.cbz")?;
+    library.scan().await?;
+
+    let after = library.database.series_folders(library.id).await?;
+    let ids = |folders: &[SeriesFolder]| -> Vec<_> {
+        folders
+            .iter()
+            .map(|folder| (folder.folder.clone(), folder.series))
+            .collect()
+    };
+    assert_eq!(
+        ids(&after),
+        [
+            ("Senvar (2012)".into(), series[0].series),
+            ("Senvar/Extra".into(), series[1].series)
+        ]
+    );
+    assert_eq!(after[0].title, "Senvar (2012)");
+
+    // One file moved out of a folder that still has others starts a new series.
+    library.rename("Senvar (2012)/2.cbz", "Other/2.cbz")?;
+    library.scan().await?;
+    let expected = [
+        place("Other/2.cbz", "Other", "2"),
+        place("Senvar (2012)/1.cbz", "Senvar (2012)", "1"),
+        place("Senvar/Extra/1.cbz", "Extra", "1"),
+    ];
+    assert_eq!(library.places().await?, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/Senvar 003.cbz", &comic(&["a", "b"], "")?)?;
+    library.scan_and_hash().await?;
+    let first = library.only_work().await?;
+    let (profile, progress) = library.read(&first).await?;
+
+    library.write("Senvar/Senvar 003 r2.cbz", &comic(&["a", "c"], "")?)?;
+    let report = library.scan_and_hash().await?;
+    assert!(matches!(
+        report.problems.as_slice(),
+        [(path, Problem::Replaced { by })]
+            if path == "Senvar/Senvar 003.cbz" && by == "Senvar/Senvar 003 r2.cbz"
+    ));
+    let work = library.only_work().await?;
+    assert_eq!(rendition(&work), rendition(&first));
+    assert_eq!(file_path(&work), "Senvar/Senvar 003 r2.cbz");
+    let kept = library.database.progress(profile, rendition(&work)).await?;
+    assert_eq!(kept, Some(progress.clone()));
+    assert_eq!(library.scan().await?.problems.len(), 0, "only one warning");
+
+    // The newest one is gone, so the older one is shown again.
+    fs::remove_file(library.path("Senvar/Senvar 003 r2.cbz"))?;
+    library.scan().await?;
+    let work = library.only_work().await?;
+    assert_eq!(file_path(&work), "Senvar/Senvar 003.cbz");
+
+    // The older one is replaced when it is already gone too.
+    fs::remove_file(library.path("Senvar/Senvar 003.cbz"))?;
+    library.write("Senvar/Senvar 003 r3.cbz", &comic(&["a", "d"], "")?)?;
+    let report = library.scan().await?;
+    let replaced = |(_, problem): &(_, _)| matches!(problem, Problem::Replaced { .. });
+    assert!(report.problems.iter().any(replaced));
+    let work = library.only_work().await?;
+    assert_eq!(rendition(&work), rendition(&first));
+    assert_eq!(file_path(&work), "Senvar/Senvar 003 r3.cbz");
+    let kept = library.database.progress(profile, rendition(&work)).await?;
+    assert_eq!(kept, Some(progress));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_revision_moved_elsewhere_becomes_a_comic_of_its_own() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/Senvar 3.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/Senvar 3 r2.cbz", &comic(&["b"], "")?)?;
+    library.scan_and_hash().await?;
+    assert_eq!(library.places().await?.len(), 1);
+
+    library.rename("Senvar/Senvar 3.cbz", "Old/Senvar 3.cbz")?;
+    library.scan().await?;
+    let expected = [
+        place("Old/Senvar 3.cbz", "Old", "3"),
+        place("Senvar/Senvar 3 r2.cbz", "Senvar", "3"),
+    ];
+    assert_eq!(library.places().await?, expected);
+
+    // And back again.
+    library.rename("Old/Senvar 3.cbz", "Senvar/Senvar 3.cbz")?;
+    library.scan().await?;
+    assert_eq!(library.places().await?, expected[1..]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn revisions_split_between_folders_do_not_share_progress() -> TestResult {
+    for moved in [
+        &["Senvar 3", "Senvar 3 r2"][..],
+        &["Senvar 3 r3"],
+        &["Senvar 3 r2"],
+    ] {
+        let library = TestLibrary::new().await?;
+        for (name, page) in [
+            ("Senvar 3", "a"),
+            ("Senvar 3 r2", "b"),
+            ("Senvar 3 r3", "c"),
+        ] {
+            library.write(&format!("Senvar/{name}.cbz"), &comic(&[page], "")?)?;
+        }
+        library.scan_and_hash().await?;
+        assert_eq!(library.places().await?.len(), 1);
+
+        for name in moved {
+            library.rename(&format!("Senvar/{name}.cbz"), &format!("Old/{name}.cbz"))?;
+        }
+        library.scan().await?;
+
+        let files = library.database.catalogued_files(library.id).await?;
+        let shown: Vec<_> = files
+            .iter()
+            .filter(|file| file.replaced_by.is_none())
+            .collect();
+        assert_eq!(shown.len(), 2, "{moved:?}");
+        assert_ne!(shown[0].rendition, shown[1].rendition, "{moved:?}");
+        for file in &files {
+            if let Some(newer) = file.replaced_by {
+                let newer = files.iter().find(|other| other.id == newer);
+                assert_eq!(newer.map(|newer| newer.rendition), Some(file.rendition));
+            }
+        }
+        assert_eq!(library.scan().await?.problems.len(), 0);
+        let after = library.database.catalogued_files(library.id).await?;
+        assert_eq!(files, after, "{moved:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_missing_older_revision_joins_a_new_one() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/Senvar 3.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/Senvar 3 r3.cbz", &comic(&["b"], "")?)?;
+    library.scan_and_hash().await?;
+
+    fs::remove_file(library.path("Senvar/Senvar 3.cbz"))?;
+    library.rename("Senvar/Senvar 3 r3.cbz", "Other/Senvar 3 r3.cbz")?;
+    library.write("Senvar/Senvar 3 r2.cbz", &comic(&["c"], "")?)?;
+    library.scan().await?;
+
+    let expected = [
+        place("Other/Senvar 3 r3.cbz", "Other", "3"),
+        place("Senvar/Senvar 3 r2.cbz", "Senvar", "3"),
+    ];
+    assert_eq!(library.places().await?, expected);
+    let files = library.database.catalogued_files(library.id).await?;
+    assert_ne!(files[0].rendition, files[1].rendition);
+    Ok(())
+}
+
+#[tokio::test]
+async fn different_comics_with_one_number_stay_separate() -> TestResult {
+    let library = TestLibrary::new().await?;
+    library.write("Senvar/Senvar 3 r2.cbz", &comic(&["a"], "")?)?;
+    library.write("Senvar/Senvar 3 f1.cbz", &comic(&["b"], "")?)?;
+
+    let report = library.scan().await?;
+
+    assert!(matches!(
+        report.problems.as_slice(),
+        [(path, Problem::SameNumber { other })]
+            if path == "Senvar/Senvar 3 r2.cbz" && other == "Senvar/Senvar 3 f1.cbz"
+    ));
+    assert_eq!(library.places().await?.len(), 2);
+    assert_eq!(library.scan().await?.problems.len(), 0);
     Ok(())
 }

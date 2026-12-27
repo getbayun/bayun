@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO work (title, sort_title) VALUES (?, ?) RETURNING id AS \"id!: WorkId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: WorkId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9a5e4a69d444326100beff970eede82db570fe08e386902f3975cd61f1ee2b1d"
+}

@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Joining two renditions that both have a reading history (ADR-0008).
+
+use std::error::Error;
+
+use bayun_domain::{FileState, Fraction, Kind, Position};
+use bayun_storage::{
+    Database, FileContents, NewLibrary, Progress, Publication, ReadingSession, UnixMillis,
+};
+
+fn contents() -> FileContents {
+    FileContents {
+        size: 1,
+        mtime_ns: 1,
+        blake3: None,
+        state: FileState::Ok,
+        manifest: None,
+        metadata: None,
+    }
+}
+
+fn progress(index: u32, fraction: Fraction, updated_at: i64) -> Progress {
+    Progress {
+        position: Position::Page { index },
+        fraction,
+        completed: false,
+        device_name: None,
+        updated_at: UnixMillis(updated_at),
+    }
+}
+
+#[tokio::test]
+async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
+    let half = Fraction::try_from(0.5)?;
+    let folder = tempfile::tempdir()?;
+    let database = Database::open(&folder.path().join("bayun.db")).await?;
+    let library = NewLibrary {
+        name: "Comics".into(),
+        root_path: "/media/comics".into(),
+        default_kind: Kind::Comic,
+    };
+    let library = database.add_library(&library).await?;
+    let mut added = Vec::new();
+    for path in ["1.cbz", "1 r2.cbz"] {
+        let file = database
+            .add_comic(library, path, Kind::Comic, path, &contents())
+            .await?;
+        added.push(file);
+    }
+    let (older, newer) = (added[0], added[1]);
+    let files = database.catalogued_files(library).await?;
+    let find = |id| files.iter().find(|file| file.id == id).ok_or("no file");
+    let (first, second) = (find(older)?, find(newer)?);
+
+    let mut profiles = Vec::new();
+    for (name, on_first, on_second) in [("anna", 10, 20), ("jan", 40, 30)] {
+        let (_, profile) = database.add_user(name, "no hash", name).await?;
+        for (rendition, time) in [(first.rendition, on_first), (second.rendition, on_second)] {
+            let page = u32::try_from(time)?;
+            database
+                .save_progress(profile, rendition, &progress(page, half, time))
+                .await?;
+            let finished = database
+                .start_run(profile, rendition, UnixMillis(time))
+                .await?;
+            database.finish_run(finished, UnixMillis(time + 1)).await?;
+            let open = database
+                .start_run(profile, rendition, UnixMillis(time + 2))
+                .await?;
+            let session = ReadingSession {
+                client_id: format!("{name} {time}"),
+                started_at: UnixMillis(time + 2),
+                ended_at: UnixMillis(time + 3),
+                start_fraction: half,
+                end_fraction: half,
+            };
+            database.add_session(open, &session).await?;
+        }
+        profiles.push((profile, on_first.max(on_second), on_first.min(on_second)));
+    }
+    // A corrected edition isn't deleted, also when nothing is left in it.
+    database
+        .correct_publication(
+            second.edition,
+            &Publication {
+                publisher: Some("Right".into()),
+                ..Publication::default()
+            },
+        )
+        .await?;
+
+    database.replace_file(older, newer, UnixMillis(50)).await?;
+
+    for (profile, later, earlier) in profiles {
+        let kept = database.progress(profile, first.rendition).await?;
+        assert_eq!(kept, Some(progress(u32::try_from(later)?, half, later)));
+        let runs = database.runs(profile, first.rendition).await?;
+        assert_eq!(runs.len(), 3, "two finished and one open");
+        let open: Vec<_> = runs
+            .iter()
+            .filter(|run| run.finished_at.is_none())
+            .collect();
+        assert_eq!(open.len(), 1);
+        assert_eq!(open[0].started_at, UnixMillis(earlier + 2));
+        assert_eq!(database.sessions(open[0].id).await?.len(), 2);
+    }
+    let files = database.catalogued_files(library).await?;
+    assert!(files.iter().all(|file| file.rendition == first.rendition));
+    assert!(database.work(second.work).await?.is_some());
+    Ok(())
+}

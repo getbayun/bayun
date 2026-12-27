@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET size = ?, mtime_ns = ?, blake3 = ?, state = ?,\n                             manifest_json = COALESCE(?, manifest_json),\n                             metadata_json = COALESCE(?, metadata_json),\n                             missing_since = NULL\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "768071013d2b12701f4a2b53173d7c200216acc70f00abdef7be6ad7edc31f79"
+}
