@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user SET login = COALESCE(?, login), is_admin = COALESCE(?, is_admin)\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "893c3cfe204c5a481d002ed4344320a5ba399f3e746a495dd8ad1460a8bf65cc"
+}

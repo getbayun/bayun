@@ -2,7 +2,7 @@
 
 use bayun_storage::UnixMillis;
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize, Serializer, ser};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 use utoipa::ToSchema;
 
 /// An ID. It is text in the API, so that its kind can change later.
@@ -43,22 +43,93 @@ impl Serialize for Moment {
     }
 }
 
-/// A name that a person gives to a device.
+/// A name that a person gives to something.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(try_from = "String")]
-#[schema(value_type = String, min_length = 1, max_length = 100, example = "Tavi's phone")]
-pub(crate) struct DeviceName(pub(crate) String);
+#[schema(value_type = String, min_length = 1, max_length = 100, example = "Tavi")]
+pub(crate) struct Name(pub(crate) String);
 
-impl TryFrom<String> for DeviceName {
+impl TryFrom<String> for Name {
     type Error = &'static str;
 
     fn try_from(name: String) -> Result<Self, Self::Error> {
         let name = name.trim();
         match name.chars().count() {
             1..=100 => Ok(Self(name.to_owned())),
-            _ => Err("the name of a device has to have from 1 to 100 characters"),
+            _ => Err("a name has to have from 1 to 100 characters"),
         }
     }
+}
+
+/// A name for signing in.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
+#[schema(value_type = String, min_length = 1, max_length = 100, example = "tavi")]
+pub(crate) struct Login(pub(crate) String);
+
+impl TryFrom<String> for Login {
+    type Error = &'static str;
+
+    fn try_from(login: String) -> Result<Self, Self::Error> {
+        if is_login(&login) {
+            Ok(Self(login))
+        } else {
+            Err("a login has to have from 1 to 100 characters and no spaces around it")
+        }
+    }
+}
+
+/// Whether an account can have this login: from 1 to 100 characters, without spaces
+/// around them.
+#[must_use]
+pub fn is_login(login: &str) -> bool {
+    login.trim() == login && (1..=100).contains(&login.chars().count())
+}
+
+/// What a library or an edition holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Kind {
+    Comic,
+    Ebook,
+    Audiobook,
+    Magazine,
+    Podcast,
+}
+
+impl From<Kind> for bayun_domain::Kind {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Comic => Self::Comic,
+            Kind::Ebook => Self::Ebook,
+            Kind::Audiobook => Self::Audiobook,
+            Kind::Magazine => Self::Magazine,
+            Kind::Podcast => Self::Podcast,
+        }
+    }
+}
+
+impl From<bayun_domain::Kind> for Kind {
+    fn from(kind: bayun_domain::Kind) -> Self {
+        use bayun_domain::Kind as Stored;
+        match kind {
+            Stored::Comic => Self::Comic,
+            Stored::Ebook => Self::Ebook,
+            Stored::Audiobook => Self::Audiobook,
+            Stored::Magazine => Self::Magazine,
+            Stored::Podcast => Self::Podcast,
+        }
+    }
+}
+
+/// Reads a field of `PATCH` that can be left out but not cleared, so `null` is wrong
+/// (ADR-0071).
+pub(crate) fn not_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 #[cfg(test)]
@@ -74,6 +145,6 @@ mod tests {
         assert_eq!(json!(Id(12)), json!("12"));
         assert_eq!(serde_json::from_value::<Id>(json!("12")).unwrap(), Id(12));
         assert!(serde_json::from_value::<Id>(json!(12)).is_err());
-        assert!(serde_json::from_value::<DeviceName>(json!(" ")).is_err());
+        assert!(serde_json::from_value::<Name>(json!(" ")).is_err());
     }
 }

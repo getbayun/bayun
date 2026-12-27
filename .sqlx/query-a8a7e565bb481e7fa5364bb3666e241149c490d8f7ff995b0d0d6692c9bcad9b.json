@@ -1,26 +1,26 @@
 {
   "db_name": "SQLite",
-  "query": "INSERT INTO user (login, password_hash, is_admin) VALUES (?, ?, ?)\n               RETURNING id AS \"id!: UserId\"",
+  "query": "DELETE FROM user WHERE id = ? RETURNING is_admin AS \"is_admin: bool\"",
   "describe": {
     "columns": [
       {
-        "name": "id!: UserId",
+        "name": "is_admin: bool",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "user",
-            "name": "id"
+            "name": "is_admin"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 1
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8a8dbe4fa84d0fdac233c35430c6b5c89ca086789664b4b15e07e4f391464ba2"
+  "hash": "a8a7e565bb481e7fa5364bb3666e241149c490d8f7ff995b0d0d6692c9bcad9b"
 }

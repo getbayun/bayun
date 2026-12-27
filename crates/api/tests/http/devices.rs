@@ -2,125 +2,14 @@
 
 //! Signing in, pairing and disconnecting devices over HTTP.
 
-use std::{error::Error, net::SocketAddr};
-
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-    extract::ConnectInfo,
-    http::{HeaderMap, Request, header},
-};
-use bayun_api::{hash_password, router};
-use bayun_storage::{Database, ProfileId};
+use crate::server::{PASSWORD, Server, TestResult, connected, kind, sign_in};
+use axum::http::header;
 use serde_json::{Value, json};
-use tempfile::TempDir;
-use tower::ServiceExt;
 
-type TestResult<T = ()> = Result<T, Box<dyn Error>>;
-
-const PASSWORD: &str = "correct horse";
-
-struct Server {
-    router: Router,
-    database: Database,
-    profile: ProfileId,
-    _folder: TempDir,
-}
-
-struct Answer {
-    status: u16,
-    headers: HeaderMap,
-    body: Value,
-}
-
-impl Server {
-    /// A server with the accounts `tavi` and `mira`.
-    async fn new() -> TestResult<Self> {
-        let folder = tempfile::tempdir()?;
-        let database = Database::open(&folder.path().join("bayun.db")).await?;
-        let hash = hash_password(PASSWORD)?;
-        let (_, profile) = database.add_admin("tavi", &hash, "Tavi").await?;
-        database.add_user("mira", &hash, "Mira").await?;
-        Ok(Self {
-            router: router(database.clone(), &["10.0.0.1".parse()?]),
-            database,
-            profile,
-            _folder: folder,
-        })
-    }
-
-    async fn send(
-        &self,
-        method: &str,
-        uri: &str,
-        token: &str,
-        client: &str,
-        body: &Value,
-    ) -> TestResult<Answer> {
-        let mut request = Request::builder()
-            .method(method)
-            .uri(format!("/api/v1/{uri}"))
-            .header(header::CONTENT_TYPE, "application/json")
-            .header("x-forwarded-for", client)
-            .extension(ConnectInfo(SocketAddr::from(([10, 0, 0, 1], 5000))));
-        if !token.is_empty() {
-            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
-        }
-        let request = request.body(Body::from(body.to_string()))?;
-        let response = self.router.clone().oneshot(request).await?;
-        let (status, headers) = (response.status().as_u16(), response.headers().clone());
-        let bytes = to_bytes(response.into_body(), usize::MAX).await?;
-        let body = match &*bytes {
-            [] => Value::Null,
-            bytes => serde_json::from_slice(bytes)?,
-        };
-        if status >= 400 {
-            assert_eq!(headers[header::CONTENT_TYPE], "application/problem+json");
-        }
-        Ok(Answer {
-            status,
-            headers,
-            body,
-        })
-    }
-
-    async fn post(&self, uri: &str, token: &str, body: &Value) -> TestResult<Answer> {
-        self.send("POST", uri, token, "203.0.113.1", body).await
-    }
-
-    async fn get(&self, uri: &str, token: &str) -> TestResult<Answer> {
-        self.send("GET", uri, token, "203.0.113.1", &Value::Null)
-            .await
-    }
-
-    async fn disconnect(&self, id: &str, token: &str) -> TestResult<u16> {
-        let uri = format!("tokens/{id}");
-        let answer = self.send("DELETE", &uri, token, "203.0.113.1", &Value::Null);
-        Ok(answer.await?.status)
-    }
-
-    /// Signs in and returns the token and ID of the device.
-    async fn sign_in(&self, login: &str) -> TestResult<(String, String)> {
-        let answer = self.post("tokens", "", &sign_in(login, PASSWORD)).await?;
-        assert_eq!(answer.status, 201);
-        assert_eq!(answer.headers[header::CACHE_CONTROL], "no-store");
-        connected(&answer)
-    }
-}
-
-fn sign_in(login: &str, password: &str) -> Value {
-    json!({"login": login, "password": password, "device_name": "Laptop"})
-}
-
-fn connected(answer: &Answer) -> TestResult<(String, String)> {
-    let token = answer.body["token"].as_str().ok_or("no token")?;
-    let id = answer.body["device"]["id"].as_str().ok_or("no ID")?;
-    Ok((token.into(), id.into()))
-}
-
-fn kind(answer: &Answer) -> (u16, &str) {
-    let kind = answer.body["type"].as_str().unwrap_or_default();
-    (answer.status, kind.rsplit('/').next().unwrap_or_default())
+async fn disconnect(server: &Server, id: &str, token: &str) -> TestResult<u16> {
+    let uri = format!("tokens/{id}");
+    let answer = server.send("DELETE", &uri, token, "203.0.113.1", &Value::Null);
+    Ok(answer.await?.status)
 }
 
 #[tokio::test]
@@ -150,8 +39,8 @@ async fn a_device_is_paired_and_disconnected() -> TestResult {
 
     // A lost device can't leave a code behind.
     let left = server.post("pairing-codes", &reader, &new).await?;
-    assert_eq!(server.disconnect(&reader_id, &laptop).await?, 204);
-    assert_eq!(server.disconnect(&reader_id, &laptop).await?, 404);
+    assert_eq!(disconnect(&server, &reader_id, &laptop).await?, 204);
+    assert_eq!(disconnect(&server, &reader_id, &laptop).await?, 404);
     let left = json!({"code": left.body["code"]});
     let late = server.post("tokens/pair", "", &left).await?;
     assert_eq!(kind(&late), (401, "wrong-code"));
@@ -161,10 +50,10 @@ async fn a_device_is_paired_and_disconnected() -> TestResult {
 
     // Another account can't see or disconnect it.
     let (mira, _) = server.sign_in("mira").await?;
-    assert_eq!(server.disconnect(&laptop_id, &mira).await?, 404);
+    assert_eq!(disconnect(&server, &laptop_id, &mira).await?, 404);
     let devices = server.get("tokens", &mira).await?.body;
     assert_eq!(devices["items"].as_array().map(Vec::len), Some(1));
-    assert_eq!(server.disconnect("nonsense", &mira).await?, 404);
+    assert_eq!(disconnect(&server, "nonsense", &mira).await?, 404);
     Ok(())
 }
 
@@ -187,8 +76,8 @@ async fn a_device_with_one_profile_manages_only_itself() -> TestResult {
     let created = server.post("pairing-codes", &reader, &new).await?;
     assert_eq!(kind(&created), (403, "forbidden"));
     assert_eq!(server.get("tokens", &reader).await?.status, 403);
-    assert_eq!(server.disconnect(&tavi_id, &reader).await?, 403);
-    assert_eq!(server.disconnect(&reader_id, &reader).await?, 204);
+    assert_eq!(disconnect(&server, &tavi_id, &reader).await?, 403);
+    assert_eq!(disconnect(&server, &reader_id, &reader).await?, 204);
     Ok(())
 }
 

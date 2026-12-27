@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO profile_library (profile_id, library_id)\n         SELECT profile.id, user_library.library_id\n         FROM profile JOIN user_library ON user_library.user_id = profile.user_id\n         WHERE profile.id = ? AND user_library.library_id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "742d8b16629c18e0eab7d6795f5c76cc00d64d91e8c9457c4ace4a28db41914c"
+}

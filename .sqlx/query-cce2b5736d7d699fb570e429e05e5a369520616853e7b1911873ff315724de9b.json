@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: ProfileId\", name,\n                      (SELECT json_group_array(profile_library.library_id)\n                       FROM profile_library\n                       JOIN user_library ON user_library.library_id = profile_library.library_id\n                       WHERE profile_library.profile_id = profile.id\n                         AND user_library.user_id = profile.user_id) AS \"libraries!: String\"\n               FROM profile WHERE user_id = ? AND id > ? AND id <= ?\n               ORDER BY id LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: ProfileId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "libraries!: String",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "cce2b5736d7d699fb570e429e05e5a369520616853e7b1911873ff315724de9b"
+}

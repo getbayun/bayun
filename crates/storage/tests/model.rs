@@ -9,8 +9,9 @@ use bayun_domain::{
     Coverage, CoverageUnit, Format, Fraction, Kind, Position, SequenceNumber, TextContext,
 };
 use bayun_storage::{
-    Database, EditionData, EditionId, File, LibraryId, LinePlace, NewLibrary, ProfileId, Progress,
-    ReadingRun, ReadingSession, RenditionId, SeriesId, UnixMillis, UserId, WorkData, WorkId,
+    AccountChange, Database, EditionData, EditionId, File, LibraryId, LinePlace, NewLibrary,
+    ProfileChange, ProfileId, Progress, ReadingRun, ReadingSession, RenditionId, SeriesId,
+    UnixMillis, UserId, WorkData, WorkId,
 };
 use tempfile::TempDir;
 
@@ -454,24 +455,26 @@ async fn profiles_of_one_account_are_separate() -> TestResult {
     let audio = test.rendition(audiobook, Format::Audio, &parts).await?;
 
     let (user, parent) = test.user_with_profile().await?;
-    let child = test.database.add_profile(user, "Child").await?;
     let visible = |profile| test.database.renditions_visible_to(profile, work);
+    let account_scope = |libraries: &[LibraryId]| AccountChange {
+        libraries: Some(libraries.to_vec()),
+        ..AccountChange::default()
+    };
+    let profile_scope = ProfileChange {
+        libraries: Some(vec![books, recordings]),
+        ..ProfileChange::default()
+    };
 
-    test.database.grant_library_to_user(user, books).await?;
-    test.database
-        .grant_library_to_user(user, recordings)
-        .await?;
+    let both = account_scope(&[books, recordings]);
+    assert!(test.database.change_account(user, &both).await?);
     assert_eq!(visible(parent).await?, [], "no entry means no access");
 
-    test.database
-        .grant_library_to_profile(parent, books)
+    let child = test
+        .database
+        .add_profile(user, "Child", &[recordings])
         .await?;
-    test.database
-        .grant_library_to_profile(parent, recordings)
-        .await?;
-    test.database
-        .grant_library_to_profile(child, recordings)
-        .await?;
+    let changed = test.database.change_profile(user, parent, &profile_scope);
+    assert!(changed.await?);
     assert_eq!(visible(parent).await?, [epub, audio]);
     assert_eq!(visible(child).await?, [audio]);
 
@@ -492,15 +495,21 @@ async fn profiles_of_one_account_are_separate() -> TestResult {
         Some(from_child)
     );
 
-    test.database
-        .revoke_library_from_user(user, recordings)
-        .await?;
+    let only_books = account_scope(&[books]);
+    test.database.change_account(user, &only_books).await?;
     assert_eq!(
         visible(parent).await?,
         [epub],
         "the account's scope is the limit"
     );
     assert_eq!(visible(child).await?, []);
+
+    test.database.change_account(user, &both).await?;
+    assert_eq!(
+        visible(child).await?,
+        [],
+        "a library given back stays hidden"
+    );
     Ok(())
 }
 

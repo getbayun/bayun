@@ -115,6 +115,7 @@ version = "0.0.0"
 dependencies = [
  "argon2",
  "axum",
+ "bayun-domain",
  "bayun-storage",
  "blake3",
  "getrandom",

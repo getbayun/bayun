@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT library.id AS \"id: LibraryId\", name, root_path, default_kind,\n                      scan_interval_minutes\n               FROM library JOIN user_library ON library_id = library.id\n               WHERE user_id = ? ORDER BY library.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: LibraryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "root_path",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "root_path"
+          }
+        }
+      },
+      {
+        "name": "default_kind",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "default_kind"
+          }
+        }
+      },
+      {
+        "name": "scan_interval_minutes",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "scan_interval_minutes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a0d96125519874fa563eba13b14a8823d8c64273c2f96d2c8e843d679aa4463b"
+}

@@ -20,6 +20,8 @@ pub struct Device {
 pub struct SignedIn {
     /// The account.
     pub user: UserId,
+    /// Whether the account can manage the server (ADR-0033).
+    pub is_admin: bool,
     /// The token of the device.
     pub token: TokenId,
     /// The only profile the device can use, or none for all of the account.
@@ -63,9 +65,10 @@ impl Database {
     pub async fn signed_in(&self, token_hash: &str) -> Result<Option<SignedIn>> {
         let signed_in = sqlx::query_as!(
             SignedIn,
-            r#"SELECT user_id AS "user: UserId", id AS "token: TokenId",
-                      profile_id AS "profile: ProfileId"
-               FROM api_token WHERE token_hash = ? AND revoked_at IS NULL"#,
+            r#"SELECT user_id AS "user: UserId", is_admin AS "is_admin: bool",
+                      api_token.id AS "token: TokenId", profile_id AS "profile: ProfileId"
+               FROM api_token JOIN user ON user.id = user_id
+               WHERE token_hash = ? AND revoked_at IS NULL"#,
             token_hash,
         )
         .fetch_optional(&self.reader)

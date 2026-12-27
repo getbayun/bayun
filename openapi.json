@@ -10,6 +10,737 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/account": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Get the account",
+        "description": "Sends the account of the device and the libraries that its profiles can get.",
+        "operationId": "account",
+        "responses": {
+          "200": {
+            "description": "The account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/accounts": {
+      "get": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "List accounts",
+        "description": "Sends all accounts, the oldest first.",
+        "operationId": "accounts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of items to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Add an account",
+        "description": "Its first profile gets the name of the login and no libraries.",
+        "operationId": "add_account",
+        "requestBody": {
+          "description": "The account",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The account is added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another account has the login",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/accounts/{id}": {
+      "delete": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Delete an account",
+        "description": "Deletes it with its profiles, devices, progress and history. This can't be undone.",
+        "operationId": "delete_account",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account is deleted"
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This is the last administrator",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Change an account",
+        "operationId": "change_account",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "What to change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The changed account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another account has the login, or this is the last administrator",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/libraries": {
+      "get": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "List all libraries",
+        "description": "Sends every library with its settings, the oldest first.",
+        "operationId": "all_libraries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of items to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All libraries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LibrarySettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Add a library",
+        "description": "Nobody can read it until an account and then a profile get it.",
+        "operationId": "add_library",
+        "requestBody": {
+          "description": "The library",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLibrary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The library is added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, or the server can't open the folder",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another library has the folder, one inside it or one around it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/libraries/{id}": {
+      "delete": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Remove a library",
+        "description": "The server forgets the library. Its files stay on the disk, and so do progress and\nhistory in the database.",
+        "operationId": "remove_library",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the library",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The library is removed"
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Change a library",
+        "operationId": "change_library",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the library",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "What to change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLibrary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The changed library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibrarySettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is unknown or wrong, or the server can't open the folder",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only for administrators",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another library has the folder, one inside it or one around it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/libraries": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List libraries of a profile",
+        "description": "Sends the libraries that the profile can read, the oldest first.",
+        "operationId": "libraries",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of items to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Libraries of the profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Library"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pairing-codes": {
       "post": {
         "tags": [
@@ -73,6 +804,310 @@
         }
       }
     },
+    "/api/v1/profiles": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "List profiles",
+        "description": "Sends the profiles of the account, the oldest first.",
+        "operationId": "profiles",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of items to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profiles of the account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is unknown or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Add a profile",
+        "operationId": "add_profile",
+        "requestBody": {
+          "description": "The profile",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The profile is added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, or the account can't use a library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another profile of the account has the name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Delete a profile",
+        "description": "Deletes it with its progress and history. This can't be undone. Devices limited to it\nare disconnected.",
+        "operationId": "delete_profile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The profile is deleted"
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This is the last profile of the account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Change a profile",
+        "operationId": "change_profile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "What to change",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The changed profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is unknown or wrong, or the account can't use a library",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only one profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another profile of the account has the name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tokens": {
       "get": {
         "tags": [
@@ -85,7 +1120,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "The largest number of devices to send.",
+            "description": "The largest number of items to send.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -286,7 +1321,7 @@
           "devices"
         ],
         "summary": "Disconnect a device",
-        "description": "Its token stops working at once, and so do unused pairing codes of the account. A device that can use only one profile can\ndisconnect only itself.",
+        "description": "Its token stops working at once, and so do unused pairing codes of the\naccount. A device that can use only one profile can disconnect only itself.",
         "operationId": "disconnect",
         "parameters": [
           {
@@ -364,6 +1399,175 @@
   },
   "components": {
     "schemas": {
+      "Account": {
+        "type": "object",
+        "description": "An account and what it can use.",
+        "required": [
+          "id",
+          "login",
+          "is_admin",
+          "library_ids"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the account."
+          },
+          "is_admin": {
+            "type": "boolean",
+            "description": "Whether the account can manage the server."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The libraries that the profiles of the account can get."
+          },
+          "login": {
+            "type": "string",
+            "description": "The name for signing in."
+          }
+        }
+      },
+      "AddAccount": {
+        "type": "object",
+        "description": "An account to add.",
+        "required": [
+          "login",
+          "password"
+        ],
+        "properties": {
+          "is_admin": {
+            "type": "boolean",
+            "description": "Whether the account can manage the server."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The libraries that the profiles of the account can get. None by default."
+          },
+          "login": {
+            "$ref": "#/components/schemas/Login",
+            "description": "The name for signing in."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "The password.",
+            "minLength": 8
+          }
+        },
+        "additionalProperties": false
+      },
+      "AddLibrary": {
+        "type": "object",
+        "description": "A library to add.",
+        "required": [
+          "name",
+          "root_path",
+          "default_kind"
+        ],
+        "properties": {
+          "default_kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "What a file holds when its format doesn't settle it."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name",
+            "description": "The name shown to people."
+          },
+          "root_path": {
+            "type": "string",
+            "description": "The full path of a folder that the server can open. The server only reads it.",
+            "example": "/libraries/comics"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AddProfile": {
+        "type": "object",
+        "description": "A profile to add.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The libraries that the profile can read, all from the account. None by default."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name",
+            "description": "The name, unique in the account."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeAccount": {
+        "type": "object",
+        "description": "What to change in an account. A field that is left out stays as it was.",
+        "properties": {
+          "is_admin": {
+            "type": "boolean",
+            "description": "Whether the account can manage the server."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "All libraries that the profiles of the account can get from now on. The profiles\nlose the others."
+          },
+          "login": {
+            "$ref": "#/components/schemas/Login",
+            "description": "The name for signing in."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeLibrary": {
+        "type": "object",
+        "description": "What to change in a library. A field that is left out stays as it was.",
+        "properties": {
+          "default_kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "What a new file holds when its format doesn't settle it."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name",
+            "description": "The name shown to people."
+          },
+          "root_path": {
+            "type": "string",
+            "description": "The new place of the same folder.",
+            "example": "/libraries/comics"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeProfile": {
+        "type": "object",
+        "description": "What to change in a profile. A field that is left out stays as it was.",
+        "properties": {
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "All libraries that the profile can read from now on, all from the account."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Name",
+            "description": "The name, unique in the account."
+          }
+        },
+        "additionalProperties": false
+      },
       "Device": {
         "type": "object",
         "description": "A device connected to an account.",
@@ -399,13 +1603,6 @@
           }
         }
       },
-      "DeviceName": {
-        "type": "string",
-        "description": "A name that a person gives to a device.",
-        "example": "Tavi's phone",
-        "maxLength": 100,
-        "minLength": 1
-      },
       "Health": {
         "type": "object",
         "description": "Whether the server works.",
@@ -425,11 +1622,83 @@
         "description": "An ID. It is text in the API, so that its kind can change later.",
         "example": "1234"
       },
+      "Kind": {
+        "type": "string",
+        "description": "What a library or an edition holds.",
+        "enum": [
+          "comic",
+          "ebook",
+          "audiobook",
+          "magazine",
+          "podcast"
+        ]
+      },
+      "Library": {
+        "type": "object",
+        "description": "A library that someone can read.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the library."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name given by an administrator."
+          }
+        }
+      },
+      "LibrarySettings": {
+        "type": "object",
+        "description": "A library and its settings.",
+        "required": [
+          "id",
+          "name",
+          "root_path",
+          "default_kind"
+        ],
+        "properties": {
+          "default_kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "What a file holds when its format doesn't settle it."
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the library."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name shown to people."
+          },
+          "root_path": {
+            "type": "string",
+            "description": "The full path of the folder on the server.",
+            "example": "/libraries/comics"
+          }
+        }
+      },
+      "Login": {
+        "type": "string",
+        "description": "A name for signing in.",
+        "example": "tavi",
+        "maxLength": 100,
+        "minLength": 1
+      },
       "Moment": {
         "type": "string",
         "format": "date-time",
         "description": "A moment in UTC with milliseconds.",
         "example": "2026-12-27T01:55:08.123Z"
+      },
+      "Name": {
+        "type": "string",
+        "description": "A name that a person gives to something.",
+        "example": "Tavi",
+        "maxLength": 100,
+        "minLength": 1
       },
       "NewPairingCode": {
         "type": "object",
@@ -439,7 +1708,7 @@
         ],
         "properties": {
           "device_name": {
-            "$ref": "#/components/schemas/DeviceName",
+            "$ref": "#/components/schemas/Name",
             "description": "The name of the new device on the list of devices."
           },
           "profile_id": {
@@ -471,6 +1740,89 @@
           "token": {
             "type": "string",
             "description": "Sent with every request as `Authorization: Bearer`. The server shows it only\nthis once."
+          }
+        }
+      },
+      "OwnAccount": {
+        "type": "object",
+        "description": "The account of the device.",
+        "required": [
+          "id",
+          "login",
+          "is_admin",
+          "libraries"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the account."
+          },
+          "is_admin": {
+            "type": "boolean",
+            "description": "Whether the account can manage the server."
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Library"
+            },
+            "description": "The libraries that the profiles of the account can get."
+          },
+          "login": {
+            "type": "string",
+            "description": "The name for signing in."
+          }
+        }
+      },
+      "Page_Account": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An account and what it can use.",
+              "required": [
+                "id",
+                "login",
+                "is_admin",
+                "library_ids"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "The ID of the account."
+                },
+                "is_admin": {
+                  "type": "boolean",
+                  "description": "Whether the account can manage the server."
+                },
+                "library_ids": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "description": "The libraries that the profiles of the account can get."
+                },
+                "login": {
+                  "type": "string",
+                  "description": "The name for signing in."
+                }
+              }
+            },
+            "description": "The items of this part."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
           }
         }
       },
@@ -516,6 +1868,142 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            },
+            "description": "The items of this part."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Page_Library": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A library that someone can read.",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "The ID of the library."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name given by an administrator."
+                }
+              }
+            },
+            "description": "The items of this part."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Page_LibrarySettings": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A library and its settings.",
+              "required": [
+                "id",
+                "name",
+                "root_path",
+                "default_kind"
+              ],
+              "properties": {
+                "default_kind": {
+                  "$ref": "#/components/schemas/Kind",
+                  "description": "What a file holds when its format doesn't settle it."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "The ID of the library."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name shown to people."
+                },
+                "root_path": {
+                  "type": "string",
+                  "description": "The full path of the folder on the server.",
+                  "example": "/libraries/comics"
+                }
+              }
+            },
+            "description": "The items of this part."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Page_Profile": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A person who reads.",
+              "required": [
+                "id",
+                "name",
+                "library_ids"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "The ID to send in `X-Profile-Id`."
+                },
+                "library_ids": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "description": "The libraries that the profile can read."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name, unique in the account."
                 }
               }
             },
@@ -602,6 +2090,32 @@
           }
         }
       },
+      "Profile": {
+        "type": "object",
+        "description": "A person who reads.",
+        "required": [
+          "id",
+          "name",
+          "library_ids"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID to send in `X-Profile-Id`."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "The libraries that the profile can read."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name, unique in the account."
+          }
+        }
+      },
       "SignIn": {
         "type": "object",
         "description": "A login and password that connect a device.",
@@ -612,7 +2126,7 @@
         ],
         "properties": {
           "device_name": {
-            "$ref": "#/components/schemas/DeviceName",
+            "$ref": "#/components/schemas/Name",
             "description": "The name of this device on the list of devices."
           },
           "login": {
@@ -649,6 +2163,18 @@
     {
       "name": "devices",
       "description": "Signing in and connecting devices"
+    },
+    {
+      "name": "account",
+      "description": "The account and its profiles"
+    },
+    {
+      "name": "library",
+      "description": "What a profile can read"
+    },
+    {
+      "name": "administration",
+      "description": "Libraries and accounts, only for administrators"
     }
   ]
 }

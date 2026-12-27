@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM profile_library\n         WHERE profile_id IN (SELECT id FROM profile WHERE user_id = ?1)\n           AND library_id NOT IN (SELECT library_id FROM user_library WHERE user_id = ?1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "5a674f9313274441a5610cad32626ce6889e4d377ab6fa515a83f406b277b3f8"
+}

@@ -15,8 +15,8 @@ use std::{
 use bayun_domain::{CbzManifest, CoverageUnit, FileState, Fraction, Kind, Position};
 use bayun_scanner::{Problem, ScanError, ScanReport, Scanner};
 use bayun_storage::{
-    Database, LibraryId, NewLibrary, ProfileId, Progress, Publication, RenditionId, SeriesFolder,
-    UnixMillis, Work,
+    AccountChange, Database, LibraryId, NewLibrary, ProfileChange, ProfileId, Progress,
+    Publication, RenditionId, SeriesFolder, UnixMillis, Work,
 };
 use tempfile::TempDir;
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -423,10 +423,17 @@ async fn a_deleted_file_is_missing_until_it_returns() -> TestResult {
         .ok_or("no work")?;
     let database = &library.database;
     let (user, profile) = database.add_user("anna", "no hash", "Anna").await?;
-    database.grant_library_to_user(user, library.id).await?;
-    database
-        .grant_library_to_profile(profile, library.id)
-        .await?;
+    let libraries = Some(vec![library.id]);
+    let scope = AccountChange {
+        libraries: libraries.clone(),
+        ..AccountChange::default()
+    };
+    database.change_account(user, &scope).await?;
+    let scope = ProfileChange {
+        libraries,
+        ..ProfileChange::default()
+    };
+    database.change_profile(user, profile, &scope).await?;
     let visible = || database.renditions_visible_to(profile, work.id);
     assert_eq!(visible().await?, [rendition(work)]);
 
