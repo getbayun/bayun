@@ -4,12 +4,15 @@ WORKDIR /src
 COPY rust-toolchain.toml ./
 RUN rustup toolchain install
 COPY . .
-RUN SQLX_OFFLINE=true cargo build --release --locked --package bayun-server && mkdir /data
+RUN SQLX_OFFLINE=true cargo build --release --locked --package bayun-server && mkdir /data /cache
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /src/target/release/bayun /usr/local/bin/
-# A new volume takes over the owner of this folder, so the server can write to it.
+# A new volume takes over the owner of these folders, so the server can write to them.
 COPY --from=build --chown=nonroot:nonroot /data /data
-ENV BAYUN_DATA_DIR=/data BAYUN_LISTEN=0.0.0.0:7296
+COPY --from=build --chown=nonroot:nonroot /cache /cache
+# Memory of large images goes back to the system. Without it the server grows by hundreds of megabytes.
+ENV GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072
+ENV BAYUN_DATA_DIR=/data BAYUN_CACHE_DIR=/cache BAYUN_LISTEN=0.0.0.0:7296
 EXPOSE 7296
 ENTRYPOINT ["bayun"]

@@ -5,6 +5,7 @@
 mod accounts;
 mod browse;
 mod catalogue;
+mod covers;
 mod devices;
 mod ids;
 mod jobs;
@@ -29,6 +30,7 @@ pub use browse::{
     WorkDetails, WorkInSeries, WorkOrder, WorkSummary,
 };
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
+pub use covers::{CoverAddress, CoverResult, WantedCover};
 pub use devices::{Device, SignedIn};
 pub use ids::{
     EditionId, FileId, JobId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,

@@ -351,7 +351,7 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | POST | `/api/v1/admin/libraries/{id}/scans` | ask for a full scan; it joins one that already waits (admin) |
 | GET | `/api/v1/admin/libraries/{id}/problems` | files that need attention (admin) |
 | GET | `/api/v1/admin/jobs?state=&library_id=&needs_attention=&cursor=` | what the server does in the background (admin) |
-| GET | `/api/v1/admin/server` | the time zone of the server (admin) |
+| GET | `/api/v1/admin/server` | the time zone of the server and the size of the cache (admin) |
 | GET | `/api/v1/series?q=&library_id=&cursor=` | list and search series |
 | GET | `/api/v1/series/{id}` | a series with all its titles |
 | POST | `/api/v1/admin/series/{id}/titles` | add a title to a series (admin) |
@@ -362,7 +362,7 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities` |
 | GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |
-| GET | `/api/v1/renditions/{id}/thumbnail` | thumbnail |
+| GET | `/api/v1/renditions/{id}/thumbnail?size=&version=` | a thumbnail, `small` or `large`; series, works and renditions give its address in `cover` |
 | GET, PUT | `/api/v1/renditions/{id}/progress` | position, `fraction`, event time |
 | GET, PUT | `/api/v1/shelf/...` | status, rating, dates, from stage 5 |
 | PUT, DELETE | `/api/v1/trackers/{provider}/account` | connect and disconnect, from stage 5 |

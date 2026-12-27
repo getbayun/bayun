@@ -8,3 +8,4 @@ mod devices;
 mod jobs;
 mod pages;
 mod server;
+mod thumbnails;

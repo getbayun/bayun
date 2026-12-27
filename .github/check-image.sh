@@ -9,14 +9,15 @@ work=$(mktemp -d)
 trap 'docker logs bayun || true; docker rm --force --volumes bayun >/dev/null || true; rm -r "$work"' EXIT
 
 mkdir -p "$work/library/Senvar"
-echo page >"$work/1.jpg"
-python3 -m zipfile -c "$work/library/Senvar/Senvar 01.cbz" "$work/1.jpg"
+# One red pixel.
+base64 --decode >"$work/1.png" <<<iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4wcAAAAJcAMlDyBJGAAAAAElFTkSuQmCC
+python3 -m zipfile -c "$work/library/Senvar/Senvar 01.cbz" "$work/1.png"
 echo damaged >"$work/library/Senvar/Senvar 02.cbz"
 # The server isn't root, and mktemp lets in only the owner.
 chmod -R a+rX "$work"
 
 docker run --detach --name bayun --read-only --publish 127.0.0.1:7296:7296 \
-  --env TZ=Europe/Warsaw --volume /data --volume "$work/library:/library:ro" "$image"
+  --env TZ=Europe/Warsaw --volume /data --volume /cache --volume "$work/library:/library:ro" "$image"
 curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors "$api/health"
 
 password=$(head -c 16 /dev/urandom | base64)
@@ -37,6 +38,19 @@ for _ in {1..30}; do
 done
 # One file is read and the damaged one is listed.
 jq --exit-status '.result | .error == null and .files_added >= 1 and .needs_attention == 1' <<<"$job"
+
+profile=$(call "$api/api/v1/profiles" | jq --raw-output '.items[0].id')
+library=$(call "$api/api/v1/admin/libraries" | jq "{library_ids: [.items[0].id]}")
+account=$(call "$api/api/v1/account" | jq --raw-output .id)
+call --request PATCH --json "$library" "$api/api/v1/admin/accounts/$account"
+call --request PATCH --json "$library" "$api/api/v1/profiles/$profile"
+for _ in {1..30}; do
+  cover=$(call --header "X-Profile-Id: $profile" "$api/api/v1/series" | jq --raw-output '.items[0].cover.small')
+  [[ $cover == null ]] || break
+  sleep 1
+done
+call --header "X-Profile-Id: $profile" --output "$work/cover.jpg" "$api$cover"
+[[ $(file --brief --mime-type "$work/cover.jpg") == image/jpeg ]]
 
 docker stop bayun
 [[ $(docker inspect --format '{{.State.ExitCode}}' bayun) == 0 ]]

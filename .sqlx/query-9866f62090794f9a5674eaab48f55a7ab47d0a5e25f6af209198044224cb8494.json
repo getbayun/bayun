@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT relative_path AS \"relative_path!\", problem AS \"problem!\", detail\n               FROM (SELECT relative_path, problem, detail FROM scan_problem\n                     WHERE library_id = ?1\n                     UNION ALL\n                     SELECT relative_path, problem, problem_detail FROM file\n                     WHERE library_id = ?1 AND problem IS NOT NULL AND missing_since IS NULL\n                     UNION ALL\n                     SELECT relative_path, cover.problem, cover.problem_detail FROM file\n                     JOIN cover ON cover.file_id = file.id AND cover.fingerprint = file.fingerprint\n                     WHERE library_id = ?1 AND cover.problem IS NOT NULL AND missing_since IS NULL)\n               WHERE (relative_path, problem) > (?2, ?3)\n               ORDER BY relative_path, problem LIMIT ?4",
+  "describe": {
+    "columns": [
+      {
+        "name": "relative_path!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "problem!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "problem"
+          }
+        }
+      },
+      {
+        "name": "detail",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "problem_detail"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "9866f62090794f9a5674eaab48f55a7ab47d0a5e25f6af209198044224cb8494"
+}

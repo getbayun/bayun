@@ -17,6 +17,7 @@ use crate::{
     list::{Cursor, Limit, Page},
     problem::Problem,
     request::{self, Administrator, PathId, Profile, Query},
+    thumbnails::Cover,
     values::{Id, Kind, LanguageTag, NumberUnit, Title},
 };
 
@@ -40,6 +41,10 @@ pub(crate) struct Series {
     /// The year of the newest edition. It doesn't say that the series is finished.
     #[schema(required)]
     last_year: Option<u32>,
+    /// The cover of the first work that has one. `null` when it isn't made yet or there is
+    /// none.
+    #[schema(required)]
+    cover: Option<Cover>,
 }
 
 impl From<SeriesSummary> for Series {
@@ -52,6 +57,7 @@ impl From<SeriesSummary> for Series {
             chapter_count: series.chapters,
             first_year: series.first_year,
             last_year: series.last_year,
+            cover: series.cover.map(Into::into),
         }
     }
 }
@@ -129,6 +135,9 @@ pub(crate) struct Work {
     published: Option<String>,
     /// How many pages it has.
     page_count: u32,
+    /// The cover, or `null` when there is no thumbnail of it, also when it isn't made yet.
+    #[schema(required)]
+    cover: Option<Cover>,
 }
 
 impl From<WorkSummary> for Work {
@@ -142,6 +151,7 @@ impl From<WorkSummary> for Work {
             language: work.language,
             published: work.published,
             page_count: work.pages,
+            cover: work.cover.map(Into::into),
         }
     }
 }
@@ -210,6 +220,9 @@ pub(crate) struct Rendition {
     format: &'static str,
     /// How many pages it has.
     page_count: u32,
+    /// The cover, or `null` when there is no thumbnail of it, also when it isn't made yet.
+    #[schema(required)]
+    cover: Option<Cover>,
 }
 
 impl From<WorkDetails> for FullWork {
@@ -255,6 +268,7 @@ impl From<VisibleRendition> for Rendition {
             id: Id(rendition.id.0),
             format: rendition.format.as_str(),
             page_count: rendition.pages,
+            cover: rendition.cover.map(Into::into),
         }
     }
 }

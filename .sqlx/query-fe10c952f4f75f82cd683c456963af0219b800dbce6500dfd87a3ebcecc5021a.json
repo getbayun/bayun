@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM file\n                   JOIN cover ON cover.file_id = file.id AND cover.fingerprint = file.fingerprint\n                   WHERE file.rendition_id = ?2 AND cover.version = ?3\n                     AND file.missing_since IS NULL\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?1)\n               ) AS \"is_visible!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_visible!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fe10c952f4f75f82cd683c456963af0219b800dbce6500dfd87a3ebcecc5021a"
+}

@@ -106,7 +106,7 @@ async fn serve(settings: Settings) -> Result<(), ServerError> {
     let database = open_database(&settings).await?;
 
     info!("listening on http://{address}");
-    let scans = Scans::new(Scanner::new(database.clone()));
+    let scans = Scans::new(Scanner::new(database.clone()).with_cache_dir(&settings.cache_dir));
     scans.start().await.map_err(ServerError::Libraries)?;
     let router = bayun_api::router(database.clone(), scans.clone(), &settings.trusted_proxies);
     // A scan stops after the file it is reading.

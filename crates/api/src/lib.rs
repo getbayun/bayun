@@ -14,6 +14,7 @@ mod problem;
 mod profiles;
 mod request;
 mod secrets;
+mod thumbnails;
 mod tokens;
 mod values;
 
@@ -125,6 +126,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(catalogue::list_works))
         .routes(routes!(catalogue::one_work))
         .routes(routes!(pages::page))
+        .routes(routes!(thumbnails::thumbnail))
         .routes(routes!(catalogue::add_title))
         .routes(routes!(catalogue::delete_title))
         .routes(routes!(libraries::all_libraries, libraries::add_library))

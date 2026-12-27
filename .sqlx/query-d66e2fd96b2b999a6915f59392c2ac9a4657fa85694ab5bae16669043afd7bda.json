@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO cover (file_id, fingerprint, rules)\n             SELECT id, fingerprint, ?3 FROM file WHERE id = ?1 AND fingerprint = ?2\n             ON CONFLICT (file_id) DO UPDATE SET\n                 problem = CASE WHEN version IS NULL AND fingerprint = excluded.fingerprint\n                                     AND rules = excluded.rules THEN 'cover_crashed' END,\n                 problem_detail = NULL, version = NULL, bytes = 0,\n                 fingerprint = excluded.fingerprint, rules = excluded.rules",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d66e2fd96b2b999a6915f59392c2ac9a4657fa85694ab5bae16669043afd7bda"
+}

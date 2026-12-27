@@ -1,0 +1,145 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT work.id AS \"id!: WorkId\", work.title AS \"title!\", 0 AS \"rank!: i64\",\n                          0.0 AS \"number_sort!: f64\", work.sort_title AS \"name!\",\n                          NULL AS \"number: String\", NULL AS \"unit: String\",\n                          edition.kind, edition.language, edition.published,\n                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS \"pages!: u32\",\n                          rendition.id AS \"rendition!: RenditionId\", cover.version AS \"cover?\"\n                   FROM work\n                   CROSS JOIN file AS shown ON shown.id = (\n                       SELECT file.id FROM edition\n                       JOIN rendition ON rendition.edition_id = edition.id\n                       JOIN file ON file.rendition_id = rendition.id\n                       WHERE edition.work_id = work.id AND file.missing_since IS NULL\n                         AND (?1 IS NULL OR edition.kind = ?1)\n                         AND (?2 IS NULL OR file.library_id = ?2)\n                         AND +file.library_id IN (\n                             SELECT library_id FROM visible_library WHERE profile_id = ?3)\n                       ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)\n                   JOIN rendition ON rendition.id = shown.rendition_id\n                   JOIN edition ON edition.id = rendition.edition_id\n                   LEFT JOIN cover ON cover.file_id = shown.id\n                                  AND cover.fingerprint = shown.fingerprint\n                   WHERE (work.sort_title, work.id) > (?4, ?5)\n                     AND (?6 IS NULL OR instr(work.search_title, ?6) > 0)\n                   ORDER BY work.sort_title, work.id LIMIT ?7",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: WorkId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "rank!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "number_sort!: f64",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": "Expression"
+      },
+      {
+        "name": "name!",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "sort_title"
+          }
+        }
+      },
+      {
+        "name": "number: String",
+        "ordinal": 5,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "unit: String",
+        "ordinal": 6,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "kind",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "language",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "name": "published",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "name": "pages!: u32",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "rendition!: RenditionId",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "cover?",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4d047b8291cc6221ae7199be3d727841ad0cacd9099f94bf0565312980c2add4"
+}

@@ -10,8 +10,8 @@
 use bayun_domain::{CoverageUnit, Format, Kind, search_key};
 
 use crate::{
-    Database, EditionId, Error, LibraryId, ProfileId, RenditionId, Result, SeriesId, TitleId,
-    WorkId, when_taken,
+    CoverAddress, Database, EditionId, Error, LibraryId, ProfileId, RenditionId, Result, SeriesId,
+    TitleId, WorkId, when_taken,
 };
 
 /// The source of titles that an administrator added.
@@ -55,6 +55,8 @@ pub struct SeriesSummary {
     pub first_year: Option<u32>,
     /// The year of its newest edition.
     pub last_year: Option<u32>,
+    /// The thumbnail of the first work that can have one. Nothing until it is made.
+    pub cover: Option<CoverAddress>,
 }
 
 /// A title of a series next to the main one.
@@ -91,6 +93,8 @@ pub struct WorkSummary {
     pub published: Option<String>,
     /// How many pages the file has.
     pub pages: u32,
+    /// The thumbnail of the file, if there is one.
+    pub cover: Option<CoverAddress>,
 }
 
 /// What works are sorted by. In a series, volumes come first, then chapters with numbers
@@ -189,6 +193,8 @@ pub struct VisibleRendition {
     pub format: Format,
     /// How many pages it has.
     pub pages: u32,
+    /// The thumbnail, if there is one.
+    pub cover: Option<CoverAddress>,
 }
 
 /// The columns of [`WorkSummary`] as the database keeps them.
@@ -204,6 +210,8 @@ struct WorkRow {
     language: Option<String>,
     published: Option<String>,
     pages: u32,
+    rendition: RenditionId,
+    cover: Option<String>,
 }
 
 impl TryFrom<WorkRow> for WorkSummary {
@@ -225,6 +233,7 @@ impl TryFrom<WorkRow> for WorkSummary {
             language: row.language,
             published: row.published,
             pages: row.pages,
+            cover: CoverAddress::new(Some(row.rendition), row.cover),
         })
     }
 }
@@ -282,8 +291,9 @@ impl Database {
     ) -> Result<Vec<SeriesSummary>> {
         let text = filter.search_text();
         let (after_title, after_id) = after.unwrap_or(("", SeriesId(0)));
-        let series = sqlx::query_as!(
-            SeriesSummary,
+        // The cover follows the order of `works_visible_to`, but not the filter, so that a
+        // series looks the same in every list.
+        let rows = sqlx::query!(
             r#"WITH listed AS (
                    SELECT id, title, sort_title FROM series
                    WHERE (sort_title, id) > (?1, ?2) AND (?3 IS NULL OR id = ?3)
@@ -311,13 +321,34 @@ impl Database {
                       count(DISTINCT CASE WHEN number_unit = 'chapter'
                                           THEN series_work.work_id END) AS "chapters!: u32",
                       CAST(min(dated.year) AS INTEGER) AS "first_year?: u32",
-                      CAST(max(dated.year) AS INTEGER) AS "last_year?: u32"
+                      CAST(max(dated.year) AS INTEGER) AS "last_year?: u32",
+                      shown.rendition_id AS "cover_rendition?: RenditionId",
+                      cover.version AS "cover?"
                FROM listed
                JOIN series_work ON series_work.series_id = listed.id
                JOIN edition ON edition.work_id = series_work.work_id
                LEFT JOIN dated ON dated.id = edition.id
                JOIN rendition ON rendition.edition_id = edition.id
                JOIN file ON file.rendition_id = rendition.id
+               LEFT JOIN file AS shown ON shown.id = (
+                   SELECT file.id FROM series_work
+                   JOIN edition ON edition.work_id = series_work.work_id
+                   JOIN rendition ON rendition.edition_id = edition.id
+                   JOIN file ON file.rendition_id = rendition.id
+                   LEFT JOIN cover ON cover.file_id = file.id
+                                  AND cover.fingerprint = file.fingerprint
+                   WHERE series_work.series_id = listed.id AND file.missing_since IS NULL
+                     AND file.state = 'ok' AND file.fingerprint IS NOT NULL
+                     AND cover.problem IS NULL
+                     AND +file.library_id IN (
+                         SELECT library_id FROM visible_library WHERE profile_id = ?6)
+                   ORDER BY CASE WHEN number_text IS NULL THEN 4
+                                 ELSE (number_unit IS NOT 'volume') * 2 + (number_sort IS NULL)
+                            END,
+                            COALESCE(number_sort, 0.0), sort_name, series_work.work_id,
+                            rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)
+               LEFT JOIN cover ON cover.file_id = shown.id
+                              AND cover.fingerprint = shown.fingerprint
                WHERE file.missing_since IS NULL AND (?5 IS NULL OR file.library_id = ?5)
                  AND +file.library_id IN (
                      SELECT library_id FROM visible_library WHERE profile_id = ?6)
@@ -332,7 +363,18 @@ impl Database {
         )
         .fetch_all(&self.reader)
         .await?;
-        Ok(series)
+        let series = rows.into_iter().map(|row| SeriesSummary {
+            id: row.id,
+            title: row.title,
+            sort_title: row.sort_title,
+            works: row.works,
+            volumes: row.volumes,
+            chapters: row.chapters,
+            first_year: row.first_year,
+            last_year: row.last_year,
+            cover: CoverAddress::new(row.cover_rendition, row.cover),
+        });
+        Ok(series.collect())
     }
 
     /// Adds a title to a series by hand. Returns nothing when there is no such series.
@@ -420,7 +462,8 @@ impl Database {
                           number_sort AS "number_sort!: f64", sort_name AS "name!",
                           number_text AS number, number_unit AS unit,
                           edition.kind, edition.language, edition.published,
-                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32",
+                          rendition.id AS "rendition!: RenditionId", cover.version AS "cover?"
                    FROM ordered
                    JOIN work ON work.id = ordered.work_id
                    JOIN file AS shown ON shown.id = (
@@ -435,6 +478,8 @@ impl Database {
                        ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)
                    JOIN rendition ON rendition.id = shown.rendition_id
                    JOIN edition ON edition.id = rendition.edition_id
+                   LEFT JOIN cover ON cover.file_id = shown.id
+                                  AND cover.fingerprint = shown.fingerprint
                    WHERE (rank, number_sort, sort_name, work.id) > (?5, ?6, ?7, ?8)
                      AND (?9 IS NULL OR instr(work.search_title, ?9) > 0)
                    ORDER BY rank, number_sort, sort_name, work.id LIMIT ?10"#,
@@ -460,7 +505,8 @@ impl Database {
                           0.0 AS "number_sort!: f64", work.sort_title AS "name!",
                           NULL AS "number: String", NULL AS "unit: String",
                           edition.kind, edition.language, edition.published,
-                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+                          (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32",
+                          rendition.id AS "rendition!: RenditionId", cover.version AS "cover?"
                    FROM work
                    CROSS JOIN file AS shown ON shown.id = (
                        SELECT file.id FROM edition
@@ -474,6 +520,8 @@ impl Database {
                        ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)
                    JOIN rendition ON rendition.id = shown.rendition_id
                    JOIN edition ON edition.id = rendition.edition_id
+                   LEFT JOIN cover ON cover.file_id = shown.id
+                                  AND cover.fingerprint = shown.fingerprint
                    WHERE (work.sort_title, work.id) > (?4, ?5)
                      AND (?6 IS NULL OR instr(work.search_title, ?6) > 0)
                    ORDER BY work.sort_title, work.id LIMIT ?7"#,
@@ -543,7 +591,8 @@ impl Database {
                       edition.id AS "edition: EditionId", edition.kind, edition.title,
                       edition.language, edition.publisher, edition.published,
                       rendition.id AS "rendition: RenditionId", rendition.format,
-                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
+                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32",
+                      cover.version AS "cover?"
                FROM work
                JOIN edition ON edition.work_id = work.id
                JOIN rendition ON rendition.edition_id = edition.id
@@ -553,6 +602,8 @@ impl Database {
                      AND +file.library_id IN (
                          SELECT library_id FROM visible_library WHERE profile_id = ?1)
                    ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)
+               LEFT JOIN cover ON cover.file_id = shown.id
+                              AND cover.fingerprint = shown.fingerprint
                WHERE work.id = ?2
                ORDER BY edition.id, rendition.id"#,
             profile,
@@ -571,6 +622,7 @@ impl Database {
                 id: row.rendition,
                 format: row.format.parse()?,
                 pages: row.pages,
+                cover: CoverAddress::new(Some(row.rendition), row.cover),
             };
             match editions.last_mut() {
                 Some(edition) if edition.id == row.edition => edition.renditions.push(rendition),

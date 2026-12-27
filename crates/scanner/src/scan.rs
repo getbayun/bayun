@@ -22,6 +22,7 @@ use tokio::{
 
 use crate::{
     compare::{Difference, compare},
+    covers::Cache,
     live::Run,
     open::{OpenedComic, open},
     place::place_comics,
@@ -37,6 +38,7 @@ pub struct Scanner {
     pub(crate) database: Database,
     pub(crate) settle_time: Duration,
     pub(crate) one_at_a_time: Mutex<()>,
+    pub(crate) cache: Option<Cache>,
 }
 
 /// What a scan did.
@@ -208,6 +210,7 @@ impl Scanner {
             database,
             settle_time: SETTLE_TIME,
             one_at_a_time: Mutex::new(()),
+            cache: None,
         }
     }
 
@@ -216,6 +219,16 @@ impl Scanner {
     pub fn with_settle_time(self, settle_time: Duration) -> Self {
         Self {
             settle_time,
+            ..self
+        }
+    }
+
+    /// Makes thumbnails and keeps them in this folder, which can be deleted. Without it,
+    /// comics have no covers.
+    #[must_use]
+    pub fn with_cache_dir(self, folder: &Path) -> Self {
+        Self {
+            cache: Some(Cache::new(folder)),
             ..self
         }
     }

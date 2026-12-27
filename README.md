@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The server scans libraries of comics, has accounts and profiles, and sends pages. There is no app to read them in yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
+> **Status: early development.** The server scans libraries of comics, has accounts and profiles, and sends pages and covers. There is no app to read them in yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 
@@ -40,9 +40,12 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 | Variable | Meaning | Default |
 |---|---|---|
 | `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |
+| `BAYUN_CACHE_DIR` | folder for thumbnails, which can be deleted | `cache` in the data folder |
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
+
+On Linux without Docker, also set `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. Otherwise the server keeps hundreds of megabytes of memory after it makes thumbnails. The Docker image has it already.
 
 ### Docker
 
@@ -50,13 +53,13 @@ The image isn't published yet, so build it from the source code. It is made for 
 
 ```sh
 docker build --tag bayun .
-docker run --detach --name bayun --publish 127.0.0.1:7296:7296 --env TZ=Europe/Warsaw --volume bayun-data:/data --volume /path/to/comics:/library:ro bayun
+docker run --detach --name bayun --publish 127.0.0.1:7296:7296 --env TZ=Europe/Warsaw --volume bayun-data:/data --volume bayun-cache:/cache --volume /path/to/comics:/library:ro bayun
 docker exec --interactive --tty bayun bayun admin create tavi
 ```
 
 - `/library` is the path to give when you add the library. `:ro` mounts it read-only.
 - Without `127.0.0.1:`, every device in your network can reach the server.
-- The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
+- The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` or `/cache` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
 - `BAYUN_TRUSTED_PROXIES` needs the address that the container sees. A proxy on the same computer, outside Docker, comes from the gateway of the Docker network, often `172.17.0.1`, and not from `127.0.0.1`. `docker network inspect bridge` shows it. A proxy in another container needs a fixed address.
 
 ### Time zone and HTTPS

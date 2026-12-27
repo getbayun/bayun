@@ -43,7 +43,7 @@ impl Server {
         let hash = hash_password(PASSWORD)?;
         let (_, profile) = database.add_admin("tavi", &hash, "Tavi").await?;
         database.add_user("mira", &hash, "Mira").await?;
-        let scanner = Scanner::new(database.clone());
+        let scanner = Scanner::new(database.clone()).with_cache_dir(&folder.path().join("cache"));
         let scans = Scans::new(scanner.with_settle_time(Duration::from_millis(100)));
         Ok(Self {
             router: router(database.clone(), scans.clone(), &["10.0.0.1".parse()?]),

@@ -314,8 +314,10 @@ pub(crate) struct FileProblem {
     /// The path inside the library. Empty for its folder.
     path: String,
     /// What is wrong: `unreadable`, `name_not_unicode`, `still_changing`, `damaged`,
-    /// `password`, `metadata`, `replaced`, `no_chapter_marker` or `same_number`. New ones
-    /// can come later.
+    /// `password`, `metadata`, `replaced`, `no_chapter_marker` or `same_number`. A comic
+    /// that can be read, but has no thumbnail, has `cover_unsupported`, `cover_too_large`,
+    /// `cover_damaged` or `cover_crashed`, which means that its cover stopped the server
+    /// twice. New ones can come later.
     #[schema(example = "damaged")]
     problem: String,
     /// The path of the other file for `replaced` and `same_number`, otherwise the cause
@@ -397,11 +399,13 @@ pub(crate) struct Server {
     /// How far its clock is from UTC now.
     #[schema(example = "+01:00")]
     utc_offset: String,
+    /// How many bytes the thumbnails take in the cache folder.
+    thumbnail_bytes: i64,
 }
 
 /// Get the server's settings
 ///
-/// Sends what the server takes from its system.
+/// Sends what the server takes from its system, and the size of its cache.
 #[utoipa::path(
     get,
     path = "/api/v1/admin/server",
@@ -414,10 +418,14 @@ pub(crate) struct Server {
             content_type = "application/problem+json"),
     ),
 )]
-pub(crate) async fn server(_: Administrator) -> Json<Server> {
+pub(crate) async fn server(
+    State(app): State<Arc<App>>,
+    _: Administrator,
+) -> Result<Json<Server>, Problem> {
     let now = ZonedDateTime::now();
-    Json(Server {
+    Ok(Json(Server {
         time_zone: now.time_zone().iana_name().map(Into::into),
         utc_offset: now.strftime("%:z").to_string(),
-    })
+        thumbnail_bytes: app.database.cover_bytes().await?,
+    }))
 }
