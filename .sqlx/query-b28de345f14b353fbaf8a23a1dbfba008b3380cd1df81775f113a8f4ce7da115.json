@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO job (kind, started_at, ended_at, error, added, changed, moved, returned,\n                              missing, skipped_cbr, problems)\n             VALUES ('backup', ?, ?, ?, 0, 0, 0, 0, 0, 0, 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b28de345f14b353fbaf8a23a1dbfba008b3380cd1df81775f113a8f4ce7da115"
+}

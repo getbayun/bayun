@@ -20,11 +20,13 @@ axum.workspace = true
 bayun-api.workspace = true
 bayun-scanner.workspace = true
 bayun-storage.workspace = true
+jiff.workspace = true
 rpassword.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["net", "signal"] }
+tokio = { workspace = true, features = ["net", "signal", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+sqlx.workspace = true
 tempfile.workspace = true

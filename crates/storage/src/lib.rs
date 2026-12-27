@@ -3,6 +3,7 @@
 //! The SQLite database: migrations and queries (ADR-0006).
 
 mod accounts;
+mod backups;
 mod browse;
 mod catalogue;
 mod covers;
@@ -23,10 +24,12 @@ use std::path::Path;
 use bayun_domain::{Format, FractionOutOfRange, InvalidCoverage, UnknownName};
 use sqlx::{
     SqlitePool,
+    migrate::Migrator,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 
 pub use accounts::{Account, AccountChange};
+pub use backups::{check_copy, copy_database, outdated_version};
 pub use browse::{
     CatalogueFilter, PagePlace, RenditionDetails, SeriesSummary, SeriesTitle, VisibleEdition,
     VisibleRendition, WorkDetails, WorkInSeries, WorkOrder, WorkSummary,
@@ -38,7 +41,7 @@ pub use ids::{
     EditionId, FileId, JobId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
     TitleId, TokenId, UnixMillis, UserId, WorkId,
 };
-pub use jobs::{FinishedJob, JobFilter, Outcome, ScanCounts};
+pub use jobs::{BackupOutcome, FinishedJob, FinishedWork, JobFilter, Outcome, ScanCounts};
 pub use libraries::{Library, LibraryChange, NewLibrary};
 pub use page_sizes::{PageSize, UnmeasuredPages};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
@@ -49,6 +52,8 @@ pub use scan::{FileContents, KnownFile, MissingFile, Publication};
 
 /// How many reads can run at the same time.
 const READERS: u32 = 4;
+
+static MIGRATIONS: Migrator = sqlx::migrate!();
 
 /// An open database. Clones share the same connections.
 #[derive(Debug, Clone)]
@@ -75,7 +80,7 @@ impl Database {
             .max_connections(1)
             .connect_with(options)
             .await?;
-        sqlx::migrate!().run(&writer).await?;
+        MIGRATIONS.run(&writer).await?;
         let reader = SqlitePoolOptions::new()
             .max_connections(READERS)
             .connect_with(SqliteConnectOptions::new().filename(path).read_only(true))
@@ -122,6 +127,18 @@ pub enum Error {
     /// An account always has a profile.
     #[error("the last profile has to stay")]
     LastProfile,
+    /// The path of a copy has other characters than SQLite takes.
+    #[error("the path isn't valid Unicode")]
+    PathNotUnicode,
+    /// The file is a database, but not of Bayun.
+    #[error("this is not a database of Bayun")]
+    NotBayun,
+    /// A newer version changed this database.
+    #[error("this database is from a newer version of Bayun")]
+    Newer,
+    /// Something in the file is missing or wrong.
+    #[error("this database is damaged")]
+    Damaged,
     /// The schema couldn't be updated.
     #[error("migration failed")]
     Migration(#[from] sqlx::migrate::MigrateError),
@@ -140,6 +157,15 @@ pub enum Error {
     /// A position, list of pages or metadata couldn't be written or read as JSON.
     #[error("invalid JSON")]
     Json(#[from] serde_json::Error),
+}
+
+impl Error {
+    /// Whether SQLite had no space left to write.
+    #[must_use]
+    pub fn is_disk_full(&self) -> bool {
+        // SQLITE_FULL
+        matches!(self, Self::Database(sqlx::Error::Database(cause)) if cause.code().as_deref() == Some("13"))
+    }
 }
 
 /// Replaces the cause when a value that has to be unique is taken.

@@ -13,7 +13,7 @@ use std::{
 
 use bayun_domain::{Kind, QuietHours};
 use bayun_scanner::{ActiveJob, ActiveState, Scanner, Scans};
-use bayun_storage::{Database, JobFilter, LibraryChange, LibraryId, NewLibrary};
+use bayun_storage::{Database, FinishedWork, JobFilter, LibraryChange, LibraryId, NewLibrary};
 use tempfile::TempDir;
 use tokio::time::{sleep, timeout};
 use zip::{ZipWriter, write::SimpleFileOptions};
@@ -86,7 +86,9 @@ impl Server {
             ..JobFilter::default()
         };
         let jobs = self.database.finished_jobs(filter, 100).await?;
-        let full = jobs.iter().filter(|job| job.outcome.folder.is_empty());
+        let full = jobs
+            .iter()
+            .filter(|job| matches!(&job.work, FinishedWork::Scan(scan) if scan.folder.is_empty()));
         Ok(full.count())
     }
 }
@@ -253,21 +255,21 @@ async fn a_failed_scan_is_planned_again_soon() -> TestResult {
     let wait = async {
         loop {
             let jobs = server.database.finished_jobs(failed, 1).await?;
-            if let Some(job) = jobs.into_iter().next() {
-                return TestResult::Ok(job);
+            if let Some(FinishedWork::Scan(scan)) = jobs.into_iter().next().map(|job| job.work) {
+                return TestResult::Ok(scan);
             }
             sleep(Duration::from_millis(5)).await;
         }
     };
     let job = timeout(Duration::from_secs(30), wait).await??;
-    assert_eq!(job.outcome.error.as_deref(), Some("folder_unavailable"));
+    assert_eq!(job.error.as_deref(), Some("folder_unavailable"));
     server
         .wait_until(|jobs| !jobs.is_empty() && is_planned(jobs[0].state))
         .await?;
     let ActiveState::Planned { starts_at } = server.scans.active_jobs()[0].state else {
         return Err("nothing is planned".into());
     };
-    let wait = starts_at.0 - job.outcome.ended_at.0;
+    let wait = starts_at.0 - job.ended_at.0;
     assert!(wait < 60_000, "{wait} ms, not a day");
     server.scans.stop().await;
     Ok(())

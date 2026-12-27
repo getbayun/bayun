@@ -32,7 +32,7 @@ call "$api/api/v1/admin/server" | jq --exit-status '.time_zone == "Europe/Warsaw
 call --json '{"name": "Comics", "root_path": "/library", "default_kind": "comic"}' \
   "$api/api/v1/admin/libraries"
 for _ in {1..30}; do
-  job=$(call "$api/api/v1/admin/jobs?state=finished" | jq '.items[0]')
+  job=$(call "$api/api/v1/admin/jobs?state=finished" | jq 'first(.items[] | select(.kind == "scan")) // null')
   [[ $job == null ]] || break
   sleep 1
 done
