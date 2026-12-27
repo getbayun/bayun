@@ -199,8 +199,7 @@ impl Name {
             .filter(|title| lowercase.starts_with(title))
             .map(<[String]>::len)
             .fold(0, usize::max);
-        let mut found = find_numbers(&words, &lowercase);
-        found.retain(|found| found.first_word >= in_title);
+        let found = find_numbers(&words, &lowercase, in_title);
 
         let with_meaning = |matches: fn(&Meaning) -> bool| -> Vec<&Found> {
             found
@@ -334,7 +333,12 @@ fn title_with_number(files: &[ComicFile], folder_words: &[String]) -> Vec<String
             let plain = split_brackets(&file.name).0;
             let lowercase = lowercase_words(&plain);
             let original: Vec<&str> = words(&plain).collect();
-            let found = find_numbers(&original, &lowercase);
+            let in_folder = if lowercase.starts_with(folder_words) {
+                folder_words.len()
+            } else {
+                0
+            };
+            let found = find_numbers(&original, &lowercase, in_folder);
             (lowercase, found)
         })
         .collect();
@@ -348,7 +352,6 @@ fn title_with_number(files: &[ComicFile], folder_words: &[String]) -> Vec<String
             };
             // Most files share one title, so it is compared with all names only once.
             if title.len() > longest.len()
-                && !(words.starts_with(folder_words) && title.len() <= folder_words.len())
                 && can_be_in_title(words, &found[..=index], marker)
                 && checked.insert((title.len(), &words[..marker.first_word]))
                 && is_shared_title(&names, words, &found[..=index], marker)
@@ -411,9 +414,11 @@ fn is_shared_title(
         })
 }
 
-fn find_numbers(original: &[&str], words: &[String]) -> Vec<Found> {
+/// Reads the numbers after the title. The title is skipped first, because its last
+/// word can look like a marker, as in "V 01".
+fn find_numbers(original: &[&str], words: &[String], title_length: usize) -> Vec<Found> {
     let mut found = Vec::new();
-    let mut index = 0;
+    let mut index = title_length;
     while index < words.len() {
         let next = words
             .get(index + 1)
@@ -1102,6 +1107,32 @@ mod tests {
                 .collect();
             let expected = ["1", "2", "5"].map(|number| (Some(number.into()), volume));
             assert_eq!(comics, expected, "{folder}");
+        }
+    }
+
+    #[test]
+    fn short_titles_are_not_markers() {
+        let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
+        for title in ["X", "Q", "V", "C", "R", "F", "No", "Vol", "#", "Area C"] {
+            let folder = format!("{title} (3-in-1 Edition) (2011-2013) (Digital)");
+            for (names, expected) in [
+                (["v01 (2011)", "v02 (2011)"], [("1", volume), ("2", volume)]),
+                (["01", "02"], [("1", None), ("2", None)]),
+                (["c01", "v02"], [("1", chapter), ("2", volume)]),
+            ] {
+                let names = names.map(|name| format!("{title} {name}"));
+                let read = read_folder(&folder, &files(&names.each_ref().map(String::as_str)));
+                assert_eq!(read.title, format!("{title} (2011)"));
+                let mut comics = read.comics.iter();
+                assert!(comics.all(|comic| comic.replaced_by.is_none()), "{names:?}");
+                let comics: Vec<_> = read
+                    .comics
+                    .into_iter()
+                    .map(|comic| (comic.number.map(|number| number.text), comic.unit))
+                    .collect();
+                let expected = expected.map(|(number, unit)| (Some(number.into()), unit));
+                assert_eq!(comics, expected, "{names:?}");
+            }
         }
     }
 
