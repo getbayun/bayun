@@ -14,6 +14,7 @@ use std::{
     process::ExitCode,
 };
 
+use bayun_scanner::{Scanner, Scans};
 use bayun_storage::Database;
 use tokio::net::TcpListener;
 use tracing::info;
@@ -41,6 +42,8 @@ enum ServerError {
     Listen(SocketAddr, #[source] io::Error),
     #[error("can't open the database {}", .0.display())]
     Database(PathBuf, #[source] bayun_storage::Error),
+    #[error("can't read the libraries")]
+    Libraries(#[source] bayun_storage::Error),
     #[error("can't wait for the signal to stop")]
     Signal(#[source] io::Error),
     #[error("the server stopped working")]
@@ -103,7 +106,14 @@ async fn serve(settings: Settings) -> Result<(), ServerError> {
     let database = open_database(&settings).await?;
 
     info!("listening on http://{address}");
-    let router = bayun_api::router(database.clone(), &settings.trusted_proxies);
+    let scans = Scans::new(Scanner::new(database.clone()));
+    scans.start().await.map_err(ServerError::Libraries)?;
+    let router = bayun_api::router(database.clone(), scans.clone(), &settings.trusted_proxies);
+    // A scan stops after the file it is reading.
+    let stop = async move {
+        stop.await;
+        scans.stop().await;
+    };
     let service = router.into_make_service_with_connect_info::<SocketAddr>();
     // shortcut: waits for a slow client as long as it takes, add a limit when the
     // server sends whole files

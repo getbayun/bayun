@@ -2,7 +2,7 @@
 
 use std::{path::Path, time::Duration};
 
-use bayun_domain::Kind;
+use bayun_domain::{Kind, QuietHours};
 use sqlx::SqliteConnection;
 
 use crate::{Database, Error, LibraryId, ProfileId, Result, UserId};
@@ -31,6 +31,8 @@ pub struct Library {
     pub default_kind: Kind,
     /// How often the whole library is scanned.
     pub scan_interval: Duration,
+    /// When such a scan may start. Without them, at any time (ADR-0073).
+    pub quiet_hours: Option<QuietHours>,
 }
 
 /// What to change in a library. The rest stays as it was.
@@ -42,6 +44,10 @@ pub struct LibraryChange {
     pub root_path: Option<String>,
     /// The kind of new content when the format doesn't settle it.
     pub default_kind: Option<Kind>,
+    /// Minutes between full scans, from a minute to a year.
+    pub scan_interval_minutes: Option<u32>,
+    /// When a full scan that is due may start. The inner nothing removes them.
+    pub quiet_hours: Option<Option<QuietHours>>,
 }
 
 /// The columns of [`Library`] as the database keeps them.
@@ -51,6 +57,8 @@ struct Row {
     root_path: String,
     default_kind: String,
     scan_interval_minutes: i64,
+    quiet_from: Option<u16>,
+    quiet_to: Option<u16>,
 }
 
 impl TryFrom<Row> for Library {
@@ -64,6 +72,10 @@ impl TryFrom<Row> for Library {
             default_kind: row.default_kind.parse()?,
             // The schema allows only positive numbers.
             scan_interval: Duration::from_mins(row.scan_interval_minutes.unsigned_abs()),
+            quiet_hours: row
+                .quiet_from
+                .zip(row.quiet_to)
+                .and_then(|(from, to)| QuietHours::new(from, to)),
         })
     }
 }
@@ -95,21 +107,35 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// When another library has the folder or the database fails.
+    /// When another library has the folder, the interval is wrong or the database fails.
     pub async fn change_library(&self, id: LibraryId, change: &LibraryChange) -> Result<bool> {
         let mut transaction = self.writer.begin().await?;
         if let Some(folder) = &change.root_path {
             require_own_folder(&mut transaction, folder, Some(id)).await?;
         }
         let kind = change.default_kind.map(Kind::as_str);
+        let sets_hours = change.quiet_hours.is_some();
+        let (from, to) = change
+            .quiet_hours
+            .flatten()
+            .map(|hours| (hours.from(), hours.to()))
+            .unzip();
         let result = sqlx::query!(
             "UPDATE library SET name = COALESCE(?, name),
                                 root_path = COALESCE(?, root_path),
-                                default_kind = COALESCE(?, default_kind)
+                                default_kind = COALESCE(?, default_kind),
+                                scan_interval_minutes = COALESCE(?, scan_interval_minutes),
+                                quiet_from = CASE WHEN ? THEN ? ELSE quiet_from END,
+                                quiet_to = CASE WHEN ? THEN ? ELSE quiet_to END
              WHERE id = ?",
             change.name,
             change.root_path,
             kind,
+            change.scan_interval_minutes,
+            sets_hours,
+            from,
+            sets_hours,
+            to,
             id,
         )
         .execute(&mut *transaction)
@@ -140,7 +166,8 @@ impl Database {
         let row = sqlx::query_as!(
             Row,
             r#"SELECT id AS "id: LibraryId", name, root_path, default_kind,
-                      scan_interval_minutes
+                      scan_interval_minutes, quiet_from AS "quiet_from: u16",
+                      quiet_to AS "quiet_to: u16"
                FROM library WHERE id = ?"#,
             id,
         )
@@ -159,7 +186,8 @@ impl Database {
         let rows = sqlx::query_as!(
             Row,
             r#"SELECT id AS "id: LibraryId", name, root_path, default_kind,
-                      scan_interval_minutes
+                      scan_interval_minutes, quiet_from AS "quiet_from: u16",
+                      quiet_to AS "quiet_to: u16"
                FROM library WHERE id > ? ORDER BY id LIMIT ?"#,
             after,
             limit,
@@ -178,7 +206,8 @@ impl Database {
         let rows = sqlx::query_as!(
             Row,
             r#"SELECT library.id AS "id: LibraryId", name, root_path, default_kind,
-                      scan_interval_minutes
+                      scan_interval_minutes, quiet_from AS "quiet_from: u16",
+                      quiet_to AS "quiet_to: u16"
                FROM library JOIN user_library ON library_id = library.id
                WHERE user_id = ? ORDER BY library.id"#,
             user,
@@ -205,7 +234,8 @@ impl Database {
         let rows = sqlx::query_as!(
             Row,
             r#"SELECT library.id AS "id: LibraryId", library.name, root_path, default_kind,
-                      scan_interval_minutes
+                      scan_interval_minutes, quiet_from AS "quiet_from: u16",
+                      quiet_to AS "quiet_to: u16"
                FROM library
                JOIN profile_library ON profile_library.library_id = library.id
                JOIN profile ON profile.id = profile_library.profile_id

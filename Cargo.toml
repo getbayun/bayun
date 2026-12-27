@@ -16,10 +16,16 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 bayun-api = { path = "crates/api" }
 bayun-domain = { path = "crates/domain" }
 bayun-formats = { path = "crates/formats" }
+bayun-scanner = { path = "crates/scanner" }
 bayun-storage = { path = "crates/storage" }
 blake3 = "1.8"
 getrandom = { version = "0.4", features = ["std"] }
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+jiff = { version = "0.2", default-features = false, features = [
+  "std",
+  "tz-system",
+  "tzdb-bundle-always", # Windows and small Docker images have no time zones
+  "tzdb-zoneinfo",
+] }
 notify = "9.0"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 quick-xml = "0.43"

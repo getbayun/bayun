@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT library.id AS \"id: LibraryId\", library.name, root_path, default_kind,\n                      scan_interval_minutes\n               FROM library\n               JOIN profile_library ON profile_library.library_id = library.id\n               JOIN profile ON profile.id = profile_library.profile_id\n               JOIN user_library ON user_library.user_id = profile.user_id\n                                AND user_library.library_id = library.id\n               WHERE profile.id = ? AND library.id > ?\n               ORDER BY library.id LIMIT ?",
+  "query": "SELECT library.id AS \"id: LibraryId\", library.name, root_path, default_kind,\n                      scan_interval_minutes, quiet_from AS \"quiet_from: u16\",\n                      quiet_to AS \"quiet_to: u16\"\n               FROM library\n               JOIN profile_library ON profile_library.library_id = library.id\n               JOIN profile ON profile.id = profile_library.profile_id\n               JOIN user_library ON user_library.user_id = profile.user_id\n                                AND user_library.library_id = library.id\n               WHERE profile.id = ? AND library.id > ?\n               ORDER BY library.id LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,28 @@
             "name": "scan_interval_minutes"
           }
         }
+      },
+      {
+        "name": "quiet_from: u16",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_from"
+          }
+        }
+      },
+      {
+        "name": "quiet_to: u16",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_to"
+          }
+        }
       }
     ],
     "parameters": {
@@ -67,8 +89,10 @@
       false,
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "b05adac9021b2a86dfcb756e7987bbab4bcbf627277057878b46f715ea64a3c8"
+  "hash": "ba0fc3fc188604865c83bd6bde11366e199978e919883003dfb377f3d8c3b2e1"
 }

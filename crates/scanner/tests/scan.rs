@@ -70,6 +70,15 @@ impl TestLibrary {
         Ok(fs::rename(self.path(from), to)?)
     }
 
+    /// The paths that need attention and why.
+    async fn problems(&self) -> TestResult<Vec<String>> {
+        let problems = self.database.file_problems(self.id, None, 100).await?;
+        let problems = problems.into_iter();
+        Ok(problems
+            .map(|it| format!("{} {}", it.relative_path, it.problem))
+            .collect())
+    }
+
     async fn scan(&self) -> TestResult<ScanReport> {
         Ok(self.scanner.scan_library(self.id, NOW).await?)
     }
@@ -348,6 +357,52 @@ async fn a_damaged_file_does_not_stop_the_scan() -> TestResult {
     }
     let report = library.scan().await?;
     assert_eq!((report.unchanged, report.problems.len()), (3, 0));
+
+    // The list keeps what an unchanged file can't tell again.
+    let damaged = ["1 damaged.cbz damaged", "3 text.cbz damaged"];
+    assert_eq!(library.problems().await?, damaged);
+    fs::rename(library.path("3 text.cbz"), library.path("3 text"))?;
+    library.scan().await?;
+    assert_eq!(library.problems().await?, damaged[..1]);
+    fs::rename(library.path("3 text"), library.path("3 text.cbz"))?;
+    assert_eq!(library.scan().await?.returned, 1);
+    assert_eq!(library.problems().await?, damaged);
+    library.write("1 damaged.cbz", &good)?;
+    library.scan().await?;
+    assert_eq!(library.problems().await?, damaged[1..]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_scan_of_a_folder_changes_only_its_problems() -> TestResult {
+    let library = TestLibrary::new().await?;
+    for folder in ["Senvar", "Senvar Deluxe"] {
+        library.write(&format!("{folder}/{folder} c1.cbz"), &comic(&[folder], "")?)?;
+        library.write(
+            &format!("{folder}/{folder} 2.cbz"),
+            &comic(&["2", folder], "")?,
+        )?;
+    }
+    library.scan().await?;
+    let both = [
+        "Senvar Deluxe/Senvar Deluxe 2.cbz no_chapter_marker",
+        "Senvar/Senvar 2.cbz no_chapter_marker",
+    ];
+    assert_eq!(library.problems().await?, both);
+
+    for folder in ["Senvar", "Senvar Deluxe"] {
+        let (old, new) = (
+            format!("{folder}/{folder} 2.cbz"),
+            format!("{folder}/{folder} c2.cbz"),
+        );
+        library.rename(&old, &new)?;
+    }
+    let report = library
+        .scanner
+        .scan_folder(library.id, "Senvar", NOW)
+        .await?;
+    assert_eq!((report.moved, report.gone, report.missing), (1, 1, 0));
+    assert_eq!(library.problems().await?, both[..1]);
     Ok(())
 }
 
@@ -600,7 +655,8 @@ async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
     assert_eq!(file_path(&work), "Senvar/Senvar 003 r2.cbz");
     let kept = library.database.progress(profile, rendition(&work)).await?;
     assert_eq!(kept, Some(progress.clone()));
-    assert_eq!(library.scan().await?.problems.len(), 0, "only one warning");
+    let again = library.scan().await?;
+    assert_eq!((again.problems.len(), again.has_new_problems), (1, false));
 
     // The newest one is gone, so the older one is shown again.
     fs::remove_file(library.path("Senvar/Senvar 003 r2.cbz"))?;
@@ -611,9 +667,8 @@ async fn the_newest_revision_wins_and_keeps_progress() -> TestResult {
     // The older one is replaced when it is already gone too.
     fs::remove_file(library.path("Senvar/Senvar 003.cbz"))?;
     library.write("Senvar/Senvar 003 r3.cbz", &comic(&["a", "d"], "")?)?;
-    let report = library.scan().await?;
-    let replaced = |(_, problem): &(_, _)| matches!(problem, Problem::Replaced { .. });
-    assert!(report.problems.iter().any(replaced));
+    assert_eq!(library.scan().await?.problems.len(), 0);
+    assert_eq!(library.problems().await?, [""; 0]);
     let work = library.only_work().await?;
     assert_eq!(rendition(&work), rendition(&first));
     assert_eq!(file_path(&work), "Senvar/Senvar 003 r3.cbz");
@@ -681,7 +736,7 @@ async fn revisions_split_between_folders_do_not_share_progress() -> TestResult {
                 assert_eq!(newer.map(|newer| newer.rendition), Some(file.rendition));
             }
         }
-        assert_eq!(library.scan().await?.problems.len(), 0);
+        assert!(!library.scan().await?.has_new_problems);
         let after = library.database.catalogued_files(library.id).await?;
         assert_eq!(files, after, "{moved:?}");
     }
@@ -724,7 +779,8 @@ async fn different_comics_with_one_number_stay_separate() -> TestResult {
             if path == "Senvar/Senvar 3 r2.cbz" && other == "Senvar/Senvar 3 f1.cbz"
     ));
     assert_eq!(library.places().await?.len(), 2);
-    assert_eq!(library.scan().await?.problems.len(), 0);
+    let again = library.scan().await?;
+    assert_eq!((again.problems.len(), again.has_new_problems), (1, false));
     Ok(())
 }
 

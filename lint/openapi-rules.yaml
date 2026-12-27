@@ -68,9 +68,9 @@ rules:
       field: application/problem+json
       function: truthy
   bayun-described-bodies:
-    message: A POST, PUT or PATCH describes its body
+    message: A POST, PUT or PATCH describes its body. Asking for a scan has none
     severity: error
-    given: $.paths[*]["post","put","patch"]
+    given: $.paths[?(!@property.match(/\/scans$/))]["post","put","patch"]
     then:
       field: requestBody
       function: truthy

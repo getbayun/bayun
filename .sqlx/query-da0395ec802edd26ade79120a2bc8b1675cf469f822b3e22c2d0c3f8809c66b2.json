@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scan_problem (library_id, relative_path, problem, detail)\n                 VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "da0395ec802edd26ade79120a2bc8b1675cf469f822b3e22c2d0c3f8809c66b2"
+}

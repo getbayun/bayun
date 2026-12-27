@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: LibraryId\", name, root_path, default_kind,\n                      scan_interval_minutes\n               FROM library WHERE id = ?",
+  "query": "SELECT id AS \"id: LibraryId\", name, root_path, default_kind,\n                      scan_interval_minutes, quiet_from AS \"quiet_from: u16\",\n                      quiet_to AS \"quiet_to: u16\"\n               FROM library WHERE id > ? ORDER BY id LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -57,18 +57,42 @@
             "name": "scan_interval_minutes"
           }
         }
+      },
+      {
+        "name": "quiet_from: u16",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_from"
+          }
+        }
+      },
+      {
+        "name": "quiet_to: u16",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_to"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
       false,
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "5d52d3492faec0287e02d10af3bcc98e6fc68fb1018ef92cbb246ee40ebb4d97"
+  "hash": "f47c9c2f84680e4e069701f339dc511c336a750c0da5f8218661077ae44cff7d"
 }

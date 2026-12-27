@@ -6,8 +6,10 @@ mod accounts;
 mod catalogue;
 mod devices;
 mod ids;
+mod jobs;
 mod libraries;
 mod placement;
+mod problems;
 mod profiles;
 mod reading;
 mod scan;
@@ -24,11 +26,13 @@ pub use accounts::{Account, AccountChange};
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use devices::{Device, SignedIn};
 pub use ids::{
-    EditionId, FileId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId, TokenId,
-    UnixMillis, UserId, WorkId,
+    EditionId, FileId, JobId, LibraryId, ProfileId, RenditionId, RunId, SeriesId, SeriesLineId,
+    TokenId, UnixMillis, UserId, WorkId,
 };
+pub use jobs::{FinishedJob, JobFilter, Outcome, ScanCounts};
 pub use libraries::{Library, LibraryChange, NewLibrary};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
+pub use problems::FileProblem;
 pub use profiles::{Profile, ProfileChange};
 pub use reading::{Progress, ReadingRun, ReadingSession};
 pub use scan::{FileContents, KnownFile, MissingFile, Publication};

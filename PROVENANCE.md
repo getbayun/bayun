@@ -70,3 +70,9 @@ Result: the plan of stage 2, ADR-0069 and ADR-0070.
 - https://www.iana.org/assignments/service-names-port-numbers: a port that nobody has registered.
 
 Result: ADR-0071, ADR-0072 and `lint/openapi-rules.yaml`.
+
+## Scans and the list of jobs, 2026-12-27
+
+- The owner's experience as a user of Kavita, and a screenshot of its running app: an administrator sees in one place what the server did, how long it took, what needs attention and what comes next. We took only this need, not the look, the texts or the code.
+
+Result: ADR-0073.

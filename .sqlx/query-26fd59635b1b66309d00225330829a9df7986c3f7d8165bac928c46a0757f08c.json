@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE file SET size = ?, mtime_ns = ?, fingerprint = ?, state = ?,\n                             right_to_left = COALESCE(?, right_to_left),\n                             metadata_json = COALESCE(?, metadata_json),\n                             problem = ?, problem_detail = ?,\n                             missing_since = NULL\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "26fd59635b1b66309d00225330829a9df7986c3f7d8165bac928c46a0757f08c"
+}

@@ -2,7 +2,7 @@
 
 //! A server without a network, for the tests.
 
-use std::{error::Error, net::SocketAddr};
+use std::{error::Error, net::SocketAddr, time::Duration};
 
 use axum::{
     Router,
@@ -11,6 +11,7 @@ use axum::{
     http::{HeaderMap, Request, header},
 };
 use bayun_api::{hash_password, router};
+use bayun_scanner::{Scanner, Scans};
 use bayun_storage::{Database, ProfileId};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -41,8 +42,10 @@ impl Server {
         let hash = hash_password(PASSWORD)?;
         let (_, profile) = database.add_admin("tavi", &hash, "Tavi").await?;
         database.add_user("mira", &hash, "Mira").await?;
+        let scanner = Scanner::new(database.clone());
+        let scans = Scans::new(scanner.with_settle_time(Duration::from_millis(100)));
         Ok(Self {
-            router: router(database.clone(), &["10.0.0.1".parse()?]),
+            router: router(database.clone(), scans, &["10.0.0.1".parse()?]),
             database,
             profile,
             folder,

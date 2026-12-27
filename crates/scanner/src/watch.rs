@@ -11,7 +11,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use bayun_storage::{LibraryId, UnixMillis};
+use bayun_storage::{Library, LibraryId, Outcome, ScanCounts, UnixMillis};
+use jiff::tz::TimeZone;
 use notify::{
     Config, ErrorKind, Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
     event::{CreateKind, ModifyKind},
@@ -24,7 +25,8 @@ use tokio::{
 };
 
 use crate::{
-    Problem, ScanError, ScanReport, Scanner,
+    Live, Problem, ScanError, ScanReport, Scanner,
+    quiet::next_start,
     walk::{is_comic, is_ignored, is_inside},
 };
 
@@ -34,6 +36,9 @@ const LONGEST_WAIT: Duration = Duration::from_secs(60);
 /// ones wait twice as long each.
 const RETRY_FACTOR: u32 = 15;
 const LONGEST_DELAY: Duration = Duration::from_hours(24);
+/// How often the clock is checked for a planned scan. One long wait would miss a
+/// change of the clock or a computer that slept.
+const CLOCK_CHECK: Duration = Duration::from_mins(1);
 
 /// What happened while a library was kept up to date.
 #[derive(Debug)]
@@ -63,49 +68,84 @@ enum Signal {
     Failed(notify::Error),
 }
 
+/// When the next full scan starts.
+struct Schedule {
+    last_full: UnixMillis,
+    /// Missing when they couldn't be read.
+    settings: Option<Library>,
+}
+
+impl Schedule {
+    fn next_full(&self, now: UnixMillis) -> UnixMillis {
+        let settings = self.settings.as_ref();
+        let interval = settings.map_or(LONGEST_WAIT, |settings| settings.scan_interval);
+        let interval = i64::try_from(interval.as_millis()).unwrap_or(i64::MAX);
+        // After the clock was set back, the last scan could seem to be in the future.
+        let due = self.last_full.min(now).0.saturating_add(interval);
+        let hours = settings.and_then(|settings| settings.quiet_hours);
+        next_start(UnixMillis(due).max(now), hours, &TimeZone::system())
+    }
+}
+
 impl Scanner {
-    /// Scans a library now, periodically and after every change in its folders. Runs
-    /// until it is dropped or the library is deleted.
-    ///
-    /// The interval of the periodic scan is read before each one, so a shorter one
-    /// needs a new call to work at once.
+    /// Scans a library now, periodically, on request and after every change in its
+    /// folders. Saves what the scans did in the history. Runs until it is dropped or
+    /// stopped, or the library is deleted.
     ///
     /// # Errors
     ///
-    /// When the library doesn't exist. Other problems are only reported.
+    /// When it was stopped or the library doesn't exist. Other problems are only
+    /// reported.
     pub async fn keep_up_to_date(
         &self,
         library: LibraryId,
+        live: &Live,
         report: impl Fn(Notice),
     ) -> Result<Infallible, ScanError> {
         let (sender, mut signals) = unbounded_channel();
         let mut watcher = None;
         let mut folders = BTreeSet::from([String::new()]);
-        let mut next_full = Instant::now();
+        let mut schedule = Schedule {
+            last_full: now(),
+            settings: None,
+        };
         let mut retry = Retry::new(self.settle_time * RETRY_FACTOR);
         loop {
             for folder in outermost(&folders) {
+                live.wait(folder, now());
+                let turn = self.one_at_a_time.lock().await;
+                let started_at = now();
+                let run = live.start(folder, started_at)?;
                 if folder.is_empty() {
-                    let settings = self.database.library(library).await;
-                    let interval = match settings {
+                    schedule.last_full = started_at;
+                    schedule.settings = match self.database.library(library).await {
                         Ok(Some(settings)) => {
                             // Watching starts before the scan, so that nothing is missed
                             // between them. It starts again every time, because it ends
                             // quietly when a disk is disconnected. The old one goes first,
                             // because the system limits their number.
                             drop(watcher.take());
-                            watcher = watch(settings.root_path.into(), &sender, &report).await?;
-                            settings.scan_interval
+                            let root = settings.root_path.clone().into();
+                            watcher = watch(root, &sender, &report).await?;
+                            Some(settings)
                         }
                         Ok(None) => return Err(ScanError::NoLibrary),
                         Err(error) => {
                             report(Notice::Failed(error.into()));
-                            LONGEST_WAIT
+                            None
                         }
                     };
-                    next_full = Instant::now() + interval;
                 }
-                match self.scan_folder(library, folder, now()).await {
+                let result = self.scan(library, folder, started_at, &run).await;
+                drop(turn);
+                live.end();
+                if result.is_err() && live.is_stopped() {
+                    return Err(ScanError::Stopped);
+                }
+                if let Err(error) = self.save_job(library, folder, started_at, &result).await {
+                    report(Notice::Failed(error.into()));
+                }
+                match result {
                     Ok(result) => {
                         retry.scanned(folder, &result);
                         report(Notice::Scanned {
@@ -121,22 +161,68 @@ impl Scanner {
                 }
             }
             folders = self
-                .next_folders(&mut signals, next_full, &mut retry, &report)
-                .await;
+                .next_folders(
+                    library,
+                    live,
+                    &mut signals,
+                    &mut schedule,
+                    &mut retry,
+                    &report,
+                )
+                .await?;
         }
+    }
+
+    async fn save_job(
+        &self,
+        library: LibraryId,
+        folder: &str,
+        started_at: UnixMillis,
+        result: &Result<ScanReport, ScanError>,
+    ) -> Result<(), bayun_storage::Error> {
+        let (error, counts) = match result {
+            Ok(report) if !folder.is_empty() && !report.found_something() => return Ok(()),
+            Ok(report) => (None, counts(report)),
+            Err(error) => (Some(error.name().into()), ScanCounts::default()),
+        };
+        let problems = self.database.count_file_problems(library, folder).await?;
+        let job = Outcome {
+            library,
+            folder: folder.into(),
+            started_at,
+            ended_at: now(),
+            error,
+            counts: ScanCounts { problems, ..counts },
+        };
+        self.database.add_job(&job).await
     }
 
     /// Waits for something to scan.
     async fn next_folders(
         &self,
+        library: LibraryId,
+        live: &Live,
         signals: &mut UnboundedReceiver<Signal>,
-        next_full: Instant,
+        schedule: &mut Schedule,
         retry: &mut Retry,
         report: &impl Fn(Notice),
-    ) -> BTreeSet<String> {
+    ) -> Result<BTreeSet<String>, ScanError> {
+        let everything = || BTreeSet::from([String::new()]);
         let mut folders = BTreeSet::new();
         while folders.is_empty() {
-            let retry_at = retry.at.unwrap_or(next_full);
+            let clock = now();
+            let next_full = schedule.next_full(clock);
+            live.plan(
+                retry
+                    .next_full(clock)
+                    .map_or(next_full, |at| at.min(next_full)),
+            );
+            if next_full <= clock {
+                return Ok(everything());
+            }
+            let wait = Duration::from_millis((next_full.0 - clock.0).unsigned_abs());
+            let clock_check = Instant::now() + wait.min(CLOCK_CHECK);
+            let retry_at = retry.at.unwrap_or(clock_check);
             select! {
                 signal = signals.recv() => match signal {
                     Some(Signal::Changed(folder)) => {
@@ -147,19 +233,50 @@ impl Scanner {
                         retry.add_after_watch_error();
                     }
                     // Not possible, because `keep_up_to_date` holds a sender.
-                    None => sleep_until(next_full).await,
+                    None => sleep_until(clock_check).await,
                 },
-                () = sleep_until(next_full) => {
-                    folders.insert(String::new());
+                () = live.woken() => {
+                    if live.is_stopped() {
+                        return Err(ScanError::Stopped);
+                    }
+                    match self.database.library(library).await {
+                        Ok(Some(new)) => {
+                            let old = schedule.settings.as_ref();
+                            let is_moved = old.is_none_or(|old| old.root_path != new.root_path);
+                            schedule.settings = Some(new);
+                            if is_moved || live.is_requested() {
+                                return Ok(everything());
+                            }
+                        }
+                        Ok(None) => return Err(ScanError::NoLibrary),
+                        Err(error) => {
+                            report(Notice::Failed(error.into()));
+                            if live.is_requested() {
+                                return Ok(everything());
+                            }
+                        }
+                    }
                 }
-                () = sleep_until(retry_at) => folders.extend(retry.take()),
+                () = sleep_until(clock_check) => {}
+                () = sleep_until(retry_at), if retry.at.is_some() => folders.extend(retry.take()),
             }
         }
         // Copying a folder causes many changes. One scan after the last is enough.
         let latest = Instant::now() + LONGEST_WAIT;
         loop {
             let quiet = (Instant::now() + self.settle_time).min(latest);
-            match timeout_at(quiet, signals.recv()).await {
+            let signal = select! {
+                signal = timeout_at(quiet, signals.recv()) => signal,
+                () = live.woken() => {
+                    // Handled after these folders, unless a full scan covers them.
+                    live.wake();
+                    if live.is_requested() {
+                        return Ok(everything());
+                    }
+                    return Ok(folders);
+                }
+            };
+            match signal {
                 Ok(Some(Signal::Changed(folder))) => {
                     folders.insert(folder);
                 }
@@ -167,12 +284,25 @@ impl Scanner {
                     report(notice(error));
                     retry.add_after_watch_error();
                 }
-                Ok(None) | Err(_) => return folders,
+                Ok(None) | Err(_) => return Ok(folders),
             }
             if Instant::now() >= latest {
-                return folders;
+                return Ok(folders);
             }
         }
+    }
+}
+
+fn counts(report: &ScanReport) -> ScanCounts {
+    let count = |files: usize| i64::try_from(files).unwrap_or(i64::MAX);
+    ScanCounts {
+        added: count(report.added),
+        changed: count(report.changed),
+        moved: count(report.moved),
+        returned: count(report.returned),
+        missing: count(report.missing),
+        skipped_cbr: count(report.skipped_cbr),
+        problems: 0,
     }
 }
 
@@ -214,6 +344,13 @@ impl Retry {
             self.at = Some(Instant::now() + self.delay);
             self.delay = (self.delay * 2).min(LONGEST_DELAY);
         }
+    }
+
+    /// When it scans the whole library.
+    fn next_full(&self, now: UnixMillis) -> Option<UnixMillis> {
+        let at = self.at.filter(|_| self.folders.contains(""))?;
+        let wait = at.saturating_duration_since(Instant::now()).as_millis();
+        Some(UnixMillis(now.0 + i64::try_from(wait).ok()?))
     }
 
     fn take(&mut self) -> BTreeSet<String> {
@@ -349,7 +486,7 @@ fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(parent, _)| parent)
 }
 
-fn now() -> UnixMillis {
+pub(crate) fn now() -> UnixMillis {
     let time = SystemTime::now().duration_since(UNIX_EPOCH);
     let time = time.unwrap_or_default().as_millis();
     UnixMillis(i64::try_from(time).unwrap_or(i64::MAX))

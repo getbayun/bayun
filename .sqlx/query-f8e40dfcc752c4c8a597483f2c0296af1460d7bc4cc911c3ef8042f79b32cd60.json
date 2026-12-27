@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT library.id AS \"id: LibraryId\", name, root_path, default_kind,\n                      scan_interval_minutes\n               FROM library JOIN user_library ON library_id = library.id\n               WHERE user_id = ? ORDER BY library.id",
+  "query": "SELECT library.id AS \"id: LibraryId\", name, root_path, default_kind,\n                      scan_interval_minutes, quiet_from AS \"quiet_from: u16\",\n                      quiet_to AS \"quiet_to: u16\"\n               FROM library JOIN user_library ON library_id = library.id\n               WHERE user_id = ? ORDER BY library.id",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,28 @@
             "name": "scan_interval_minutes"
           }
         }
+      },
+      {
+        "name": "quiet_from: u16",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_from"
+          }
+        }
+      },
+      {
+        "name": "quiet_to: u16",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "library",
+            "name": "quiet_to"
+          }
+        }
       }
     ],
     "parameters": {
@@ -67,8 +89,10 @@
       false,
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "a0d96125519874fa563eba13b14a8823d8c64273c2f96d2c8e843d679aa4463b"
+  "hash": "f8e40dfcc752c4c8a597483f2c0296af1460d7bc4cc911c3ef8042f79b32cd60"
 }

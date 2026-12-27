@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE library SET name = COALESCE(?, name),\n                                root_path = COALESCE(?, root_path),\n                                default_kind = COALESCE(?, default_kind),\n                                scan_interval_minutes = COALESCE(?, scan_interval_minutes),\n                                quiet_from = CASE WHEN ? THEN ? ELSE quiet_from END,\n                                quiet_to = CASE WHEN ? THEN ? ELSE quiet_to END\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "a086184355c183126df12508f42da121d0cc03be1360eeae3252f4e904caefd1"
+}

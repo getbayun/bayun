@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO job (kind, library_id, folder, started_at, ended_at, error, added,\n                              changed, moved, returned, missing, skipped_cbr, problems)\n             VALUES ('scan', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "956fd3d6c920651be17d25b1b47ba2edb7ae4af3a15b8520d1fd9ec3d469e4f0"
+}

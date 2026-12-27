@@ -4,4 +4,5 @@
 
 mod access;
 mod devices;
+mod jobs;
 mod server;
