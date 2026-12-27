@@ -148,8 +148,13 @@ async fn a_device_is_paired_and_disconnected() -> TestResult {
     assert_eq!(second["items"].as_array().map(Vec::len), Some(1));
     assert_eq!(second["next_cursor"], Value::Null);
 
+    // A lost device can't leave a code behind.
+    let left = server.post("pairing-codes", &reader, &new).await?;
     assert_eq!(server.disconnect(&reader_id, &laptop).await?, 204);
     assert_eq!(server.disconnect(&reader_id, &laptop).await?, 404);
+    let left = json!({"code": left.body["code"]});
+    let late = server.post("tokens/pair", "", &left).await?;
+    assert_eq!(kind(&late), (401, "wrong-code"));
     let lost = server.get("tokens", &reader).await?;
     assert_eq!(kind(&lost), (401, "unauthorized"));
     assert_eq!(lost.headers[header::WWW_AUTHENTICATE], "Bearer");

@@ -32,7 +32,7 @@ The server then answers at <http://127.0.0.1:7296/health>. Ctrl+C stops it.
 Create an account in a second terminal. The command asks for a password:
 
 ```sh
-BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi
+BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: $env:BAYUN_DATA_DIR = "./data"; cargo run --release -- admin create tavi
 ```
 
 `admin reset-password tavi` sets a new password. It doesn't disconnect devices.

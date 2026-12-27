@@ -259,7 +259,7 @@ pub(crate) async fn devices(
 
 /// Disconnect a device
 ///
-/// Its token stops working at once. A device that can use only one profile can
+/// Its token stops working at once, and so do unused pairing codes of the account. A device that can use only one profile can
 /// disconnect only itself.
 #[utoipa::path(
     delete,

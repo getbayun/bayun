@@ -286,7 +286,7 @@
           "devices"
         ],
         "summary": "Disconnect a device",
-        "description": "Its token stops working at once. A device that can use only one profile can\ndisconnect only itself.",
+        "description": "Its token stops working at once, and so do unused pairing codes of the account. A device that can use only one profile can\ndisconnect only itself.",
         "operationId": "disconnect",
         "parameters": [
           {

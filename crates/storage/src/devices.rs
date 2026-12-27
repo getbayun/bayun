@@ -101,7 +101,8 @@ impl Database {
         Ok(devices)
     }
 
-    /// Disconnects a device and returns whether the account had it.
+    /// Disconnects a device and returns whether the account had it. Unused pairing codes
+    /// of the account stop working too, because a lost device could have made them.
     ///
     /// # Errors
     ///
@@ -112,6 +113,7 @@ impl Database {
         device: TokenId,
         now: UnixMillis,
     ) -> Result<bool> {
+        let mut transaction = self.writer.begin().await?;
         let result = sqlx::query!(
             "UPDATE api_token SET revoked_at = ?
              WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
@@ -119,9 +121,19 @@ impl Database {
             device,
             user,
         )
-        .execute(&self.writer)
+        .execute(&mut *transaction)
         .await?;
-        Ok(result.rows_affected() > 0)
+        let existed = result.rows_affected() > 0;
+        if existed {
+            sqlx::query!(
+                "DELETE FROM pairing_code WHERE user_id = ? AND used_at IS NULL",
+                user,
+            )
+            .execute(&mut *transaction)
+            .await?;
+        }
+        transaction.commit().await?;
+        Ok(existed)
     }
 
     /// Saves a one-time code that connects a device, and forgets the expired ones.
