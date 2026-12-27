@@ -44,9 +44,9 @@ jobs:
         run: vacuum lint --no-update-check --ruleset lint/openapi-rules.yaml --fail-severity warn --details openapi.json
       - name: Our rules for the API find mistakes
         run: |
-          vacuum lint --no-update-check --no-style --ruleset lint/openapi-rules.yaml --details lint/broken-openapi.json > report.txt || true
+          vacuum lint --no-update-check --ruleset lint/openapi-rules.yaml --format json lint/broken-openapi.json > report.json || true
           grep -oE '^  bayun-[a-z-]+' lint/openapi-rules.yaml | while read -r rule; do
-            grep -q "rule: $rule " report.txt || { echo "$rule found nothing"; exit 1; }
+            grep -qF "\"$rule\"" report.json || { echo "$rule found nothing"; exit 1; }
           done
       - name: Workflow security
         run: zizmor .github/workflows
