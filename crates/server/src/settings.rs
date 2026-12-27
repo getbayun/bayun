@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::{ffi::OsString, net::SocketAddr, path::PathBuf};
+
+use tracing::Level;
+
+const DATA_DIR: &str = "BAYUN_DATA_DIR";
+const LISTEN: &str = "BAYUN_LISTEN";
+const LOG: &str = "BAYUN_LOG";
+
+/// What the server needs before it opens the database (ADR-0072).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Settings {
+    /// Holds the database and everything that can't be rebuilt.
+    pub(crate) data_dir: PathBuf,
+    pub(crate) listen: SocketAddr,
+    pub(crate) log: Level,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum SettingsError {
+    #[error("{DATA_DIR} is missing, set it to the folder for the database")]
+    NoDataDir,
+    #[error("{0} is not a setting of this version, check its name")]
+    Unknown(String),
+    #[error("{LISTEN} has to be an IP address with a port, such as 127.0.0.1:7296")]
+    Listen,
+    #[error("{LOG} has to be error, warn, info, debug or trace")]
+    Log,
+}
+
+impl Settings {
+    /// Reads the settings from environment variables. Others are ignored.
+    pub(crate) fn read(
+        variables: impl IntoIterator<Item = (OsString, OsString)>,
+    ) -> Result<Self, SettingsError> {
+        let mut data_dir = PathBuf::new();
+        let mut listen = SocketAddr::from(([127, 0, 0, 1], 7296));
+        let mut log = Level::INFO;
+        for (name, value) in variables {
+            let text = value.to_str();
+            match &*name.to_string_lossy() {
+                DATA_DIR => data_dir = value.into(),
+                LISTEN => {
+                    let address = text.and_then(|text| text.parse().ok());
+                    listen = address.ok_or(SettingsError::Listen)?;
+                }
+                LOG => {
+                    let level = text.and_then(|text| text.parse().ok());
+                    log = level.ok_or(SettingsError::Log)?;
+                }
+                name if name.starts_with("BAYUN_") => {
+                    return Err(SettingsError::Unknown(name.into()));
+                }
+                _ => {}
+            }
+        }
+        if data_dir.as_os_str().is_empty() {
+            return Err(SettingsError::NoDataDir);
+        }
+        Ok(Self {
+            data_dir,
+            listen,
+            log,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(variables: &[(&str, &str)]) -> Result<Settings, SettingsError> {
+        let variables = variables.iter();
+        Settings::read(variables.map(|(name, value)| (name.into(), value.into())))
+    }
+
+    #[test]
+    fn only_the_data_folder_is_required() {
+        let settings = read(&[("PATH", "/bin"), (DATA_DIR, "/data")]).unwrap();
+        assert_eq!(settings.data_dir, PathBuf::from("/data"));
+        assert_eq!(settings.listen.to_string(), "127.0.0.1:7296");
+        assert_eq!(settings.log, Level::INFO);
+
+        let settings = read(&[(DATA_DIR, "/data"), (LISTEN, "[::]:80"), (LOG, "debug")]).unwrap();
+        assert_eq!(settings.listen.to_string(), "[::]:80");
+        assert_eq!(settings.log, Level::DEBUG);
+    }
+
+    #[test]
+    fn mistakes_stop_the_start() {
+        let unknown = SettingsError::Unknown("BAYUN_LISTENN".into());
+        for (name, value, error) in [
+            (DATA_DIR, "", SettingsError::NoDataDir),
+            ("BAYUN_LISTENN", "0.0.0.0:80", unknown),
+            (LISTEN, "7296", SettingsError::Listen),
+            (LOG, "loud", SettingsError::Log),
+        ] {
+            assert_eq!(read(&[(DATA_DIR, "/data"), (name, value)]), Err(error));
+        }
+        assert_eq!(read(&[]), Err(SettingsError::NoDataDir));
+    }
+}

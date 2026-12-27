@@ -51,7 +51,7 @@ cargo fmt
 cargo clippy --all-targets
 ```
 
-CI treats warnings as errors. It also runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (licenses and advisories), [cargo-shear](https://github.com/Boshen/cargo-shear) (unused dependencies), [typos](https://github.com/crate-ci/typos) (spelling) and [zizmor](https://github.com/zizmorcore/zizmor) (workflow security).
+CI treats warnings as errors. It also runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (licenses and advisories), [cargo-shear](https://github.com/Boshen/cargo-shear) (unused dependencies), [typos](https://github.com/crate-ci/typos) (spelling), [vacuum](https://github.com/daveshanley/vacuum) (description of the API) and [zizmor](https://github.com/zizmorcore/zizmor) (workflow security).
 
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:
 
@@ -62,6 +62,14 @@ cargo sqlx prepare --workspace
 ```
 
 Never edit a migration that is on `main`. Add a new one.
+
+`openapi.json` is made from the code, and a test compares them. After changing the API, refresh the file and commit it:
+
+```sh
+UPDATE_OPENAPI=1 cargo test -p bayun-api    # PowerShell: $env:UPDATE_OPENAPI = 1
+```
+
+Our own rules for the API are in `lint/openapi-rules.yaml` (ADR-0071). A new rule also needs a mistake in `lint/broken-openapi.json`, which shows that the rule works.
 
 The repository uses the SHA-256 object format, so you need Git 2.29 or later.
 

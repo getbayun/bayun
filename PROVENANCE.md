@@ -61,3 +61,12 @@ Format description: https://anansi-project.github.io/docs/comicinfo/documentatio
 - The owner's experience as a user of Kavita: it never uses an ID again, because of problems with synchronization.
 
 Result: the plan of stage 2, ADR-0069 and ADR-0070.
+
+## Rules of the API, 2026-12-27
+
+- https://jsonapi.org: the owner asked about this standard, and we chose simpler answers.
+- https://www.rfc-editor.org/rfc/rfc9457: the shape of errors.
+- https://quobix.com/vacuum and https://github.com/oasdiff/oasdiff: tools that check a description of an API.
+- https://www.iana.org/assignments/service-names-port-numbers: a port that nobody has registered.
+
+Result: ADR-0071, ADR-0072 and `lint/openapi-rules.yaml`.

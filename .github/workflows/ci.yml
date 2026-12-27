@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-deny@0.22.3,cargo-shear@1.14.1,typos@1.53.0,zizmor@1.33.1
+          tool: cargo-deny@0.22.3,cargo-shear@1.14.1,typos@1.53.0,vacuum@0.43.2,zizmor@1.33.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Formatting
         run: cargo fmt --all --check
@@ -40,6 +40,14 @@ jobs:
         run: cargo shear
       - name: Spelling
         run: typos
+      - name: Description of the API
+        run: vacuum lint --no-update-check --ruleset lint/openapi-rules.yaml --fail-severity warn --details openapi.json
+      - name: Our rules for the API find mistakes
+        run: |
+          vacuum lint --no-update-check --no-style --ruleset lint/openapi-rules.yaml --details lint/broken-openapi.json > report.txt || true
+          grep -oE '^  bayun-[a-z-]+' lint/openapi-rules.yaml | while read -r rule; do
+            grep -q "rule: $rule " report.txt || { echo "$rule found nothing"; exit 1; }
+          done
       - name: Workflow security
         run: zizmor .github/workflows
 

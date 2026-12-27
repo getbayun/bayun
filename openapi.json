@@ -1,0 +1,60 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bayun API",
+    "description": "The API of a Bayun server. It can change until server version 1.0.",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "1"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "summary": "Check the server",
+        "description": "Says only that the server works. It needs no token.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The server works",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "description": "Whether the server works.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `ok`. A server that doesn't work doesn't answer.",
+            "example": "ok"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "server",
+      "description": "The server itself"
+    }
+  ]
+}
