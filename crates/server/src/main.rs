@@ -32,6 +32,7 @@ enum ServerError {
     #[error(
         "unknown arguments, use `bayun` to start the server, \
          `bayun admin create <login>`, `bayun admin reset-password <login>`, \
+         `bayun admin pair <login> <address of the server> [<profile>]`, \
          `bayun backup create`, `bayun backup list` or `bayun backup restore <name>`"
     )]
     Arguments,
@@ -81,7 +82,7 @@ fn with_causes(error: &dyn Error) -> String {
 /// What to do, from the arguments.
 enum Command<'a> {
     Serve,
-    Admin(Action, &'a str),
+    Admin(Action<'a>, &'a str),
     CreateBackup,
     ListBackups,
     RestoreBackup(&'a str),
@@ -96,6 +97,16 @@ async fn run() -> Result<(), ServerError> {
         [Some("admin"), Some("reset-password"), Some(login)] => {
             Command::Admin(Action::ResetPassword, login)
         }
+        [Some("admin"), Some("pair"), Some(login), Some(address)] => {
+            Command::Admin(Action::Pair(address, None), login)
+        }
+        [
+            Some("admin"),
+            Some("pair"),
+            Some(login),
+            Some(address),
+            Some(profile),
+        ] => Command::Admin(Action::Pair(address, Some(profile)), login),
         [Some("backup"), Some("create")] => Command::CreateBackup,
         [Some("backup"), Some("list")] => Command::ListBackups,
         [Some("backup"), Some("restore"), Some(name)] => Command::RestoreBackup(name),

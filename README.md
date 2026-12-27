@@ -37,6 +37,8 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 
 `admin reset-password tavi` sets a new password. It doesn't disconnect devices.
 
+`admin pair tavi https://bayun.example.org` prints a link that connects Mihon to the server at this address. It works once, within 10 minutes. When the account has more than one profile, add the name of the one that will read at the end.
+
 | Variable | Meaning | Default |
 |---|---|---|
 | `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |

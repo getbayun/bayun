@@ -109,6 +109,66 @@ fn administrators_are_managed_with_commands() -> TestResult {
 }
 
 #[test]
+fn a_link_connects_a_device_once() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let mut create = bayun(folder.path())
+        .args(["admin", "create", "tavi"])
+        .stdin(Stdio::piped())
+        .spawn()?;
+    writeln!(create.stdin.take().ok_or("no input")?, "long enough")?;
+    assert!(create.wait()?.success());
+
+    let mut server = Server(bayun(folder.path()).spawn()?);
+    let mut logs = BufReader::new(server.0.stdout.take().ok_or("no output")?);
+    let mut line = String::new();
+    while !line.contains("listening on") {
+        line.clear();
+        assert_ne!(logs.read_line(&mut line)?, 0, "the server stopped");
+    }
+    let (_, address) = line.trim_end().split_once("http://").ok_or("no address")?;
+    let pair = |arguments: &[&str]| -> Result<_, Box<dyn Error>> {
+        let output = bayun(folder.path())
+            .args(["admin", "pair"])
+            .args(arguments)
+            .output()?;
+        let error = String::from_utf8(output.stderr)?;
+        Ok((String::from_utf8(output.stdout)?, error))
+    };
+    let send = |code: &str| -> Result<String, Box<dyn Error>> {
+        let body = format!(r#"{{"code":"{code}"}}"#);
+        let mut connection = TcpStream::connect(address)?;
+        write!(
+            connection,
+            "POST /api/v1/tokens/pair HTTP/1.1\r\nHost: bayun\r\nConnection: close\r\n\
+             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )?;
+        let mut answer = String::new();
+        connection.read_to_string(&mut answer)?;
+        Ok(answer)
+    };
+
+    let (text, error) = pair(&["tavi", "http://home.example.org:7296/"])?;
+    let (_, code) = text
+        .trim_end()
+        .split_once("\nhttp://home.example.org:7296/connect#")
+        .ok_or(format!("no link in {text}{error}"))?;
+    let answer = send(code)?;
+    assert!(answer.starts_with("HTTP/1.1 201"), "{answer}");
+    // The only profile of the account.
+    assert!(answer.contains(r#""profile_id":"1""#), "{answer}");
+    assert!(send(code)?.starts_with("HTTP/1.1 401"), "used twice");
+
+    let (_, error) = pair(&["mira", "http://home.example.org"])?;
+    assert!(error.contains("no account mira"), "{error}");
+    let (_, error) = pair(&["tavi", "home.example.org"])?;
+    assert!(error.contains("has to look like"), "{error}");
+    let (_, error) = pair(&["tavi", "http://home.example.org", "Mira"])?;
+    assert!(error.contains("no profile Mira"), "{error}");
+    Ok(())
+}
+
+#[test]
 fn backups_are_made_and_restored_with_commands() -> TestResult {
     let folder = tempfile::tempdir()?;
     let run = |arguments: &[&str]| -> Result<_, Box<dyn Error>> {

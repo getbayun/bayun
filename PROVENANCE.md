@@ -91,3 +91,11 @@ Result: ADR-0076.
 - https://docs.github.com/en/communities: how issue forms, an accessibility page and reports of content work on GitHub.
 
 Result: `CODE_OF_CONDUCT.md`, `ACCESSIBILITY.md` and `.github/ISSUE_TEMPLATE/`.
+
+## Mihon extension, 2026-12-27
+
+- https://github.com/mihonapp/tachiyomix: the public library for extensions, its README and changelog. We use it as a dependency.
+- https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md and https://mihon.app/docs, the guides about tracking and backups: what trackers send, since which version JPEG XL works and what a backup holds.
+- `CONTRIBUTING.md` of https://github.com/keiyoushi/extensions-source: when Mihon calls an extension and what it expects. We didn't open the code of any extension, and of Mihon we read only the documentation and the changelog.
+
+Result: ADR-0014 and ADR-0078.
