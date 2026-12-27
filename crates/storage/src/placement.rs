@@ -2,7 +2,7 @@
 
 //! The place of comics in the catalogue: series, numbers and revisions (ADR-0065).
 
-use bayun_domain::{FileMetadata, SequenceNumber};
+use bayun_domain::{CoverageUnit, FileMetadata, SequenceNumber};
 use sqlx::SqliteConnection;
 
 use crate::{
@@ -55,6 +55,8 @@ pub struct SeriesPlace {
     pub series: SeriesId,
     /// The number, if it is known.
     pub number: Option<SequenceNumber>,
+    /// Whether the number is a volume or a chapter, if it is known.
+    pub unit: Option<CoverageUnit>,
     /// Sorts comics without a number.
     pub sort_name: String,
 }
@@ -90,6 +92,7 @@ impl Database {
                       edition.locked_fields,
                       series_work.series_id AS "series?: SeriesId",
                       series_work.number_text, series_work.number_sort,
+                      series_work.number_unit,
                       series_work.sort_name AS "sort_name?"
                FROM file
                JOIN rendition ON rendition.id = file.rendition_id
@@ -107,6 +110,7 @@ impl Database {
             .map(|row| {
                 let metadata = row.metadata_json.as_deref().map(serde_json::from_str);
                 let number = sequence_number(row.number_text, row.number_sort);
+                let unit = row.number_unit.map(|unit| unit.parse()).transpose()?;
                 Ok(CataloguedFile {
                     id: row.id,
                     relative_path: row.relative_path,
@@ -127,6 +131,7 @@ impl Database {
                         series: row.series.map(|series| SeriesPlace {
                             series,
                             number,
+                            unit,
                             sort_name: row.sort_name.unwrap_or_default(),
                         }),
                     },
@@ -182,15 +187,17 @@ impl Database {
         if let Some(place) = &place.series {
             let text = place.number.as_ref().map(|number| &number.text);
             let sort = place.number.as_ref().and_then(|number| number.sort);
+            let unit = place.unit.map(CoverageUnit::as_str);
             // A person may have put the work in the same series. Their entry stays.
             sqlx::query!(
                 "INSERT INTO series_work (series_id, work_id, number_text, number_sort,
-                                          sort_name, from_folder)
-                 VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING",
+                                          number_unit, sort_name, from_folder)
+                 VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING",
                 place.series,
                 work,
                 text,
                 sort,
+                unit,
                 place.sort_name,
             )
             .execute(&mut *transaction)

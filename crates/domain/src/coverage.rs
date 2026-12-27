@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use crate::kind::{UnknownName, find_by_name};
 
-/// What the base numbering of a series counts.
+/// What a number in a series counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverageUnit {
     /// Volumes.

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT file.id AS \"id: FileId\", file.relative_path,\n                      file.missing_since IS NOT NULL AS \"is_missing!: bool\",\n                      file.replaced_by AS \"replaced_by: FileId\", file.metadata_json,\n                      rendition.id AS \"rendition: RenditionId\",\n                      edition.id AS \"edition: EditionId\", work.id AS \"work: WorkId\",\n                      work.title, work.sort_title,\n                      edition.language, edition.publisher, edition.published,\n                      edition.locked_fields,\n                      series_work.series_id AS \"series?: SeriesId\",\n                      series_work.number_text, series_work.number_sort,\n                      series_work.sort_name AS \"sort_name?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN work ON work.id = edition.work_id\n               LEFT JOIN series_work ON series_work.work_id = work.id\n                                    AND series_work.from_folder = 1\n               WHERE file.library_id = ? AND rendition.format = 'cbz'\n               ORDER BY file.relative_path",
+  "query": "SELECT file.id AS \"id: FileId\", file.relative_path,\n                      file.missing_since IS NOT NULL AS \"is_missing!: bool\",\n                      file.replaced_by AS \"replaced_by: FileId\", file.metadata_json,\n                      rendition.id AS \"rendition: RenditionId\",\n                      edition.id AS \"edition: EditionId\", work.id AS \"work: WorkId\",\n                      work.title, work.sort_title,\n                      edition.language, edition.publisher, edition.published,\n                      edition.locked_fields,\n                      series_work.series_id AS \"series?: SeriesId\",\n                      series_work.number_text, series_work.number_sort,\n                      series_work.number_unit,\n                      series_work.sort_name AS \"sort_name?\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               JOIN work ON work.id = edition.work_id\n               LEFT JOIN series_work ON series_work.work_id = work.id\n                                    AND series_work.from_folder = 1\n               WHERE file.library_id = ? AND rendition.format = 'cbz'\n               ORDER BY file.relative_path",
   "describe": {
     "columns": [
       {
@@ -186,8 +186,19 @@
         }
       },
       {
-        "name": "sort_name?",
+        "name": "number_unit",
         "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_unit"
+          }
+        }
+      },
+      {
+        "name": "sort_name?",
+        "ordinal": 18,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -218,8 +229,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "f41202aeaf19db94518a390519ab1884a9b6addfebb49cba61c86dd3a439aca3"
+  "hash": "4bf82ed0a4e15f078c9e195e35e316f2b3774da57c024ba0dfb2787307d51d2e"
 }

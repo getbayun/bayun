@@ -84,6 +84,10 @@ pub enum Problem {
         /// The path of the newer file.
         by: String,
     },
+    /// The name has a number without `c`, but other files in the folder are marked
+    /// as chapters. The comic is shown among them. Every scan reports it.
+    #[error("the number has no chapter marker, unlike in other files of the folder")]
+    NoChapterMarker,
     /// Another comic in the series has the same number. Both are shown.
     #[error("another comic has the same number: {other}")]
     SameNumber {
@@ -197,7 +201,7 @@ impl Scanner {
         let moved_out = moved_out(&target.root, outside, &difference.added).await?;
         difference.gone.extend(moved_out);
         self.save(&target, difference, now, &mut report).await?;
-        place_comics(&self.database, target.id, now, &mut report.problems).await?;
+        place_comics(&self.database, target.id, folder, now, &mut report.problems).await?;
         Ok(report)
     }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! What a folder and the names of its files say about a series (ADR-0065).
+//! What a folder and the names of its files say about a series (ADR-0065, ADR-0067).
 //!
 //! The folder already decided which files belong together. Names are messy, so
 //! anything ambiguous is left empty instead of guessed.
@@ -11,9 +11,12 @@ use std::{
     ops::RangeInclusive,
 };
 
+use crate::CoverageUnit;
+
 /// Numbers in this range are taken for years.
 const YEARS: RangeInclusive<u32> = 1900..=2100;
-const NUMBER_MARKERS: [&str; 9] = ["chapter", "ch.", "ch", "c", "no.", "no", "nr.", "nr", "#"];
+const CHAPTER_MARKERS: [&str; 4] = ["chapter", "ch.", "ch", "c"];
+const NUMBER_MARKERS: [&str; 5] = ["no.", "no", "nr.", "nr", "#"];
 const VOLUME_MARKERS: [&str; 5] = ["volume", "vol.", "vol", "v.", "v"];
 
 /// A number in a series or a publication line.
@@ -55,6 +58,13 @@ pub struct FolderSeries {
 pub struct ComicInFolder {
     /// The number, unless it is unknown or ambiguous.
     pub number: Option<SequenceNumber>,
+    /// What the number counts, if it is known.
+    pub unit: Option<CoverageUnit>,
+    /// The only year in brackets in the file name.
+    pub year: Option<String>,
+    /// Whether the name has a number without a marker, although other files in the
+    /// folder are marked as chapters.
+    pub lacks_marker: bool,
     /// The index of a newer revision of the same scan, which is shown instead.
     pub replaced_by: Option<usize>,
 }
@@ -72,15 +82,22 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
     let mut numbers: Vec<_> = files
         .iter()
         .zip(&names)
-        .map(|(file, name)| metadata_number(file).or_else(|| name.number.clone()))
+        .map(|(file, name)| number_with_unit(file, name))
         .collect();
     let present: Vec<usize> = (0..files.len())
         .filter(|&index| !files[index].is_missing)
         .collect();
-    if present.iter().all(|&index| numbers[index].is_none())
-        && are_distinct_volumes(&names, &present, &replaced_by)
+    let has_chapters = present.iter().any(|&index| names[index].is_chapter);
+    if has_chapters
+        || (present.iter().all(|&index| numbers[index].is_none())
+            && are_distinct_volumes(&names, &present, &replaced_by))
     {
-        numbers = names.iter().map(|name| name.lone_volume.clone()).collect();
+        for (number, name) in numbers.iter_mut().zip(&names) {
+            if number.is_none() {
+                let volume = name.lone_volume.clone();
+                *number = volume.map(|volume| (volume, Some(CoverageUnit::Volume)));
+            }
+        }
     }
 
     let title = metadata_title(present.iter().map(|&index| &files[index]))
@@ -89,9 +106,16 @@ pub fn read_folder(folder: &str, files: &[ComicFile]) -> FolderSeries {
     let comics = numbers
         .into_iter()
         .zip(replaced_by)
-        .map(|(number, replaced_by)| ComicInFolder {
-            number,
-            replaced_by,
+        .zip(names)
+        .map(|((number, replaced_by), name)| {
+            let (number, unit) = number.unzip();
+            ComicInFolder {
+                number,
+                unit: unit.flatten(),
+                year: name.year,
+                lacks_marker: has_chapters && name.has_plain_number,
+                replaced_by,
+            }
         })
         .collect();
     FolderSeries { title, comics }
@@ -126,6 +150,12 @@ pub fn sort_key(title: &str) -> String {
 struct Name {
     /// The only number that can be the number in the series.
     number: Option<SequenceNumber>,
+    /// Whether the number is marked as a chapter.
+    is_chapter: bool,
+    /// Whether the number has no marker at all.
+    has_plain_number: bool,
+    /// The only year in brackets.
+    year: Option<String>,
     /// The volume, when the name has one volume and no other number.
     lone_volume: Option<SequenceNumber>,
     /// The text before the number or volume.
@@ -152,6 +182,7 @@ struct Found {
 enum Meaning {
     Plain(SequenceNumber),
     Marked(SequenceNumber),
+    Chapter(SequenceNumber),
     Volume(SequenceNumber),
     Revision(Revision),
 }
@@ -175,7 +206,8 @@ impl Name {
                 .filter(|found| matches(&found.meaning))
                 .collect()
         };
-        let marked = with_meaning(|meaning| matches!(meaning, Meaning::Marked(_)));
+        let marked =
+            with_meaning(|meaning| matches!(meaning, Meaning::Marked(_) | Meaning::Chapter(_)));
         let plain = with_meaning(|meaning| matches!(meaning, Meaning::Plain(_)));
         let volumes = with_meaning(|meaning| matches!(meaning, Meaning::Volume(_)));
         let chosen = only(if marked.is_empty() { &plain } else { &marked });
@@ -208,6 +240,10 @@ impl Name {
         );
         Self {
             number: chosen.and_then(Found::number),
+            is_chapter: chosen.is_some_and(|found| matches!(found.meaning, Meaning::Chapter(_))),
+            has_plain_number: chosen
+                .is_some_and(|found| matches!(found.meaning, Meaning::Plain(_))),
+            year: only_year(&tags),
             lone_volume: lone_volume.and_then(Found::number),
             title,
             revision,
@@ -219,9 +255,10 @@ impl Name {
 impl Found {
     fn number(&self) -> Option<SequenceNumber> {
         match &self.meaning {
-            Meaning::Plain(number) | Meaning::Marked(number) | Meaning::Volume(number) => {
-                Some(number.clone())
-            }
+            Meaning::Plain(number)
+            | Meaning::Marked(number)
+            | Meaning::Chapter(number)
+            | Meaning::Volume(number) => Some(number.clone()),
             Meaning::Revision(_) => None,
         }
     }
@@ -240,7 +277,7 @@ fn find_revision(
     anchor: &Found,
     tags: &[String],
 ) -> (Option<Revision>, Option<usize>) {
-    let after_a_number = matches!(anchor.meaning, Meaning::Plain(_) | Meaning::Marked(_));
+    let after_a_number = !matches!(anchor.meaning, Meaning::Volume(_));
     let in_words = found
         .iter()
         .rev()
@@ -289,6 +326,9 @@ fn find_numbers(original: &[&str], words: &[String]) -> Vec<Found> {
             (Some(meaning), _) => (Some(meaning), 1),
             // The total in "3 of 6".
             (None, Some(_)) if words[index] == "of" => (None, 2),
+            (None, Some(number)) if CHAPTER_MARKERS.contains(&words[index].as_str()) => {
+                (Some(Meaning::Chapter(number)), 2)
+            }
             (None, Some(number)) if NUMBER_MARKERS.contains(&words[index].as_str()) => {
                 (Some(Meaning::Marked(number)), 2)
             }
@@ -324,6 +364,7 @@ fn read_word(word: &str) -> Option<Meaning> {
     after(&NUMBER_MARKERS)
         .or_else(|| parse_signed_number(word.strip_prefix('#')?))
         .map(Meaning::Marked)
+        .or_else(|| after(&CHAPTER_MARKERS).map(Meaning::Chapter))
         .or_else(|| after(&VOLUME_MARKERS).map(Meaning::Volume))
         .or_else(|| parse_revision(word, false).map(Meaning::Revision))
 }
@@ -390,15 +431,41 @@ fn parse_number(text: &str) -> Option<SequenceNumber> {
     })
 }
 
-fn metadata_number(file: &ComicFile) -> Option<SequenceNumber> {
-    if let Some(number) = &file.number {
-        return Some(
-            parse_signed_number(number).unwrap_or_else(|| SequenceNumber {
-                text: number.clone(),
-                sort: None,
-            }),
-        );
+/// The number of a comic, except for a lone volume in the name, which depends on
+/// the other files.
+fn number_with_unit(
+    file: &ComicFile,
+    name: &Name,
+) -> Option<(SequenceNumber, Option<CoverageUnit>)> {
+    let chapter = name.number.clone().filter(|_| name.is_chapter);
+    if let Some(number) = metadata_number(file) {
+        // The metadata doesn't say what it counts, but the name may.
+        let unit = if chapter.as_ref() == Some(&number) {
+            Some(CoverageUnit::Chapter)
+        } else if name.lone_volume.as_ref() == Some(&number) {
+            Some(CoverageUnit::Volume)
+        } else {
+            None
+        };
+        return Some((number, unit));
     }
+    chapter
+        .map(|chapter| (chapter, Some(CoverageUnit::Chapter)))
+        .or_else(|| metadata_volume(file).map(|volume| (volume, Some(CoverageUnit::Volume))))
+        .or_else(|| name.number.clone().map(|number| (number, None)))
+}
+
+fn metadata_number(file: &ComicFile) -> Option<SequenceNumber> {
+    let number = file.number.as_ref()?;
+    Some(
+        parse_signed_number(number).unwrap_or_else(|| SequenceNumber {
+            text: number.clone(),
+            sort: None,
+        }),
+    )
+}
+
+fn metadata_volume(file: &ComicFile) -> Option<SequenceNumber> {
     let volume = u32::try_from(file.volume?).ok()?;
     (!YEARS.contains(&volume)).then(|| SequenceNumber {
         text: volume.to_string(),
@@ -509,18 +576,34 @@ fn longer_title<'a>(
 }
 
 /// The folder's name without tags. A year in brackets stays, because it tells
-/// apart series with the same title.
+/// apart series with the same title. A range gives its first year.
 fn folder_title(folder: &str) -> String {
     let (plain, tags) = split_brackets(folder);
     let mut title = words(&plain).collect::<Vec<_>>().join(" ");
-    let is_year = |tag: &&String| tag.parse().is_ok_and(|year| YEARS.contains(&year));
     if title.is_empty() {
         return folder.trim().to_owned();
     }
-    for year in tags.iter().filter(is_year) {
+    for year in tags.iter().filter_map(|tag| first_year(tag)) {
         let _ = write!(title, " ({year})");
     }
     title
+}
+
+fn is_year(text: &str) -> bool {
+    text.parse().is_ok_and(|year| YEARS.contains(&year))
+}
+
+/// The year in "2018", "2018-2026" or "2018-".
+fn first_year(tag: &str) -> Option<&str> {
+    let (first, last) = tag.split_once(['-', '–']).unwrap_or((tag, ""));
+    let (first, last) = (first.trim(), last.trim());
+    (is_year(first) && (last.is_empty() || is_year(last))).then_some(first)
+}
+
+fn only_year(tags: &[String]) -> Option<String> {
+    let mut years = tags.iter().filter(|tag| is_year(tag));
+    let year = years.next()?;
+    years.next().is_none().then(|| year.clone())
 }
 
 /// Splits a name into the text outside brackets and the lowercase texts inside.
@@ -800,6 +883,99 @@ mod tests {
             "[x]Senvar 003",
         ] {
             assert_eq!(numbers("Senvar", &[name]), [Some("3".into())], "{name}");
+        }
+    }
+
+    fn units(files: &[ComicFile]) -> Vec<(String, Option<CoverageUnit>)> {
+        let comics = read_folder("Senvar", files).comics;
+        comics
+            .into_iter()
+            .map(|comic| {
+                let text = comic.number.map(|number| number.text);
+                (text.unwrap_or_default(), comic.unit)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn volumes_and_chapters_are_told_apart() {
+        let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
+        let names = [
+            "Senvar v01 (2022) (Digital)",
+            "Senvar v12 (2026) (Digital)",
+            "Senvar c012 (2026)",
+            "Senvar 213",
+            "Senvar #214",
+            "Senvar Special",
+        ];
+        let mixed = files(&names);
+        let expected = [
+            ("1".into(), volume),
+            ("12".into(), volume),
+            ("12".into(), chapter),
+            ("213".into(), None),
+            ("214".into(), None),
+            (String::new(), None),
+        ];
+        assert_eq!(units(&mixed), expected);
+        let comics = read_folder("Senvar", &mixed).comics;
+        let lacks_marker: Vec<_> = comics.iter().map(|comic| comic.lacks_marker).collect();
+        assert_eq!(lacks_marker, [false, false, false, true, false, false]);
+
+        // Without marked chapters, a number alone is normal and `vX` is doubtful.
+        let comics = read_folder("Senvar", &files(&["Senvar v01", "Senvar 2"])).comics;
+        assert!(comics.iter().all(|comic| !comic.lacks_marker));
+        assert_eq!(comics[0].number, None);
+        assert_eq!(
+            units(&files(&["Senvar v1", "Senvar v2"])),
+            [("1".into(), volume), ("2".into(), volume)]
+        );
+    }
+
+    #[test]
+    fn the_name_says_what_the_metadata_counts() {
+        let (volume, chapter) = (Some(CoverageUnit::Volume), Some(CoverageUnit::Chapter));
+        for (name, number, stated_volume, expected) in [
+            ("Senvar c212", None, Some(12), ("212", chapter)),
+            ("Senvar c212", Some("212"), Some(12), ("212", chapter)),
+            ("Senvar c212", Some("5"), None, ("5", None)),
+            ("Senvar v03", Some("3"), None, ("3", volume)),
+            ("Senvar", None, Some(3), ("3", volume)),
+            ("Senvar 003", Some("3"), None, ("3", None)),
+        ] {
+            let file = ComicFile {
+                name: name.into(),
+                number: number.map(Into::into),
+                volume: stated_volume,
+                ..ComicFile::default()
+            };
+            let (text, unit) = expected;
+            assert_eq!(units(&[file]), [(text.into(), unit)], "{name}");
+        }
+    }
+
+    #[test]
+    fn years_in_brackets_are_read() {
+        for (folder, title) in [
+            ("Harbor Chronicle (2018-2026)", "Harbor Chronicle (2018)"),
+            ("Harbor Chronicle (2018–2026)", "Harbor Chronicle (2018)"),
+            (
+                "Harbor Chronicle (2018-) (Digital)",
+                "Harbor Chronicle (2018)",
+            ),
+            ("Harbor Chronicle (2018-05)", "Harbor Chronicle"),
+            ("Harbor Chronicle (100-200)", "Harbor Chronicle"),
+        ] {
+            assert_eq!(read_folder(folder, &files(&["1"])).title, title);
+        }
+        for (name, year) in [
+            ("Senvar v10 (2025) (Digital)", Some("2025")),
+            ("Senvar 2025", None),
+            ("Senvar v10 (2024) (2025)", None),
+            ("Senvar v10 (2024-2025)", None),
+        ] {
+            let comics = read_folder("Senvar", &files(&[name])).comics;
+            assert_eq!(comics[0].year.as_deref(), year, "{name}");
         }
     }
 

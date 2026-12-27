@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO series_work (series_id, work_id, number_text, number_sort,\n                                          number_unit, sort_name, from_folder)\n                 VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "2518ad928177dfd55b90da420b75191581d2c76037abb5b9d8b302bf25606f5d"
+}
