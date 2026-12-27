@@ -19,6 +19,7 @@
         "description": "The code connects one device within 10 minutes.",
         "operationId": "create_pairing_code",
         "requestBody": {
+          "description": "The device to connect",
           "content": {
             "application/json": {
               "schema": {
@@ -156,6 +157,7 @@
         "description": "Connects a device with a login and password.",
         "operationId": "sign_in",
         "requestBody": {
+          "description": "The account and the name of the device",
           "content": {
             "application/json": {
               "schema": {
@@ -221,6 +223,7 @@
         "description": "Connects a device with a one-time code from a device that is already connected.",
         "operationId": "pair",
         "requestBody": {
+          "description": "The code from the other device",
           "content": {
             "application/json": {
               "schema": {

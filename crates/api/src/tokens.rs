@@ -124,7 +124,7 @@ pub(crate) struct DevicesQuery {
 #[utoipa::path(
     post,
     path = "/api/v1/tokens",
-    request_body = SignIn,
+    request_body(content = SignIn, description = "The account and the name of the device"),
     tag = "devices",
     operation_id = "sign_in",
     security(()),
@@ -185,7 +185,7 @@ pub(crate) async fn sign_in(
 #[utoipa::path(
     post,
     path = "/api/v1/tokens/pair",
-    request_body = Pairing,
+    request_body(content = Pairing, description = "The code from the other device"),
     tag = "devices",
     security(()),
     responses(
@@ -301,7 +301,7 @@ pub(crate) async fn disconnect(
 #[utoipa::path(
     post,
     path = "/api/v1/pairing-codes",
-    request_body = NewPairingCode,
+    request_body(content = NewPairingCode, description = "The device to connect"),
     tag = "devices",
     responses(
         (status = 201, description = "The code is ready", body = PairingCode),
