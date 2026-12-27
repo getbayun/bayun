@@ -119,6 +119,7 @@ bayun/
 | 0065 | How a CBZ file gets into the catalogue | Accepted |
 | 0066 | CC0-1.0 and BSL-1.0 for folder watching | Accepted |
 | 0067 | Volumes and chapters in one series | Accepted |
+| 0068 | Brackets, volumes and ranges in names | Accepted |
 
 ## 5. MVP scope
 
