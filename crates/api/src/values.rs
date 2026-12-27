@@ -5,6 +5,8 @@ use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 use utoipa::ToSchema;
 
+use crate::problem::Problem;
+
 /// An ID. It is text in the API, so that its kind can change later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(try_from = "String")]
@@ -26,13 +28,37 @@ impl Serialize for Id {
 }
 
 /// A moment in UTC with milliseconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(try_from = "String")]
 #[schema(value_type = String, format = DateTime, example = "2026-12-27T01:55:08.123Z")]
 pub(crate) struct Moment(pub(crate) UnixMillis);
 
 impl Moment {
     pub(crate) fn now() -> Self {
         Self(UnixMillis(Timestamp::now().as_millisecond()))
+    }
+
+    /// The same moment, or now when it is a little ahead, because clocks differ. One that
+    /// is far ahead is a problem with `field` (ADR-0077).
+    pub(crate) fn not_ahead(self, field: &str) -> Result<Self, Problem> {
+        const TOLERANCE: i64 = 5 * 60 * 1000;
+        let now = Self::now();
+        if self.0.0 > now.0.0 + TOLERANCE {
+            let detail = format!("{field}: it is more than 5 minutes ahead of the server");
+            return Err(Problem::invalid_request(detail));
+        }
+        Ok(Self(self.0.min(now.0)))
+    }
+}
+
+impl TryFrom<String> for Moment {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let moment: Timestamp = text
+            .parse()
+            .map_err(|_| "a time has to look like 2026-12-27T01:55:08.123Z")?;
+        Ok(Self(UnixMillis(moment.as_millisecond())))
     }
 }
 

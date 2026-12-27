@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE reading_session SET rendition_id = ? WHERE rendition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0ac163412d3244be81cd64a9f5f48eb3abedfe727d884bdf3332eb9594249234"
+}

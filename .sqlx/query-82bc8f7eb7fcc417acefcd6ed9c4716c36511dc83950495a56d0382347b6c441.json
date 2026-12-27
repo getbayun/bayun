@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM reading_run WHERE profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "82bc8f7eb7fcc417acefcd6ed9c4716c36511dc83950495a56d0382347b6c441"
+}

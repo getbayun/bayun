@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO reading_run (profile_id, rendition_id, started_at, finished_at,\n                                          abandoned_at)\n                 VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "f8fbe390849ca8b33647162b2a1efdc03fd8acac6c28d7c910a452da68b19fd9"
+}

@@ -15,6 +15,7 @@ mod placement;
 mod problems;
 mod profiles;
 mod reading;
+mod reading_rules;
 mod scan;
 
 use std::path::Path;
@@ -43,7 +44,7 @@ pub use page_sizes::{PageSize, UnmeasuredPages};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
 pub use problems::FileProblem;
 pub use profiles::{Profile, ProfileChange};
-pub use reading::{Progress, ReadingRun, ReadingSession};
+pub use reading::{PlaceReport, Progress, ReadingRun, ReadingSession};
 pub use scan::{FileContents, KnownFile, MissingFile, Publication};
 
 /// How many reads can run at the same time.

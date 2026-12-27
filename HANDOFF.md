@@ -125,7 +125,10 @@ bayun/
 | 0071 | Rules of the API | Accepted |
 | 0072 | Running the server | Accepted |
 | 0073 | Scan queue, quiet hours and the list of jobs | Accepted |
+| 0074 | Creating thumbnails | Accepted |
+| 0075 | Pages for devices without JPEG XL | Accepted |
 | 0076 | More titles of a series, and search | Accepted |
+| 0077 | How progress becomes a reading | Accepted |
 
 ## 5. MVP scope
 
@@ -141,7 +144,7 @@ The main schema and the reading history are in the first migration: [`crates/sto
 
 - Tables are `STRICT`, so SQLite checks column types (ADR-0064).
 - `*_at` and `missing_since` are Unix time in milliseconds, UTC. `mtime_ns` is in nanoseconds.
-- The reading history tables came with stage 0, because the model test covers a reread. The API uses them from stage 2 (ADR-0041).
+- The reading history tables came with stage 0, because the model test covers a reread. The API uses them from stage 2 (ADR-0041). `reading_rules.rs` in `bayun-storage` decides when a reading begins and ends (ADR-0077), and nothing else writes readings.
 
 ### Model rules
 
@@ -363,7 +366,11 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |
 | GET | `/api/v1/renditions/{id}/thumbnail?size=&version=` | a thumbnail, `small` or `large`; series, works and renditions give its address in `cover` |
-| GET, PUT | `/api/v1/renditions/{id}/progress` | position, `fraction`, event time |
+| GET, PUT | `/api/v1/renditions/{id}/progress` | position, `fraction`, whether it is read, how many times; `PUT` sends the position and its time; also in `progress` of a rendition |
+| DELETE | `/api/v1/renditions/{id}/progress?marked_at=` | mark as not read |
+| GET, POST | `/api/v1/renditions/{id}/readings` | the readings of a profile, or begin a new one |
+| POST | `/api/v1/renditions/{id}/sessions` | save one sitting |
+| DELETE | `/api/v1/readings/{id}`, `/api/v1/readings` | delete one reading, or the whole history of a profile |
 | GET, PUT | `/api/v1/shelf/...` | status, rating, dates, from stage 5 |
 | PUT, DELETE | `/api/v1/trackers/{provider}/account` | connect and disconnect, from stage 5 |
 | GET, PUT | `/api/v1/trackers/{provider}/links/...` | suggest and confirm links, from stage 5 |

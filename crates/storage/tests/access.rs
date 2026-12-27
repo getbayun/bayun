@@ -109,6 +109,7 @@ async fn an_account_shares_only_its_libraries() -> TestResult {
         let change = ProfileChange {
             name: Some("Renamed".into()),
             libraries: Some(vec![wrong]),
+            ..ProfileChange::default()
         };
         let changed = database.change_profile(tavi, child, &change).await;
         assert!(matches!(changed, Err(Error::NoLibrary)));

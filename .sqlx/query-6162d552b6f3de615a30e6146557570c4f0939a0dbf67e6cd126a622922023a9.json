@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE reading_run SET started_at = ?, finished_at = ?, abandoned_at = ?\n                 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6162d552b6f3de615a30e6146557570c4f0939a0dbf67e6cd126a622922023a9"
+}

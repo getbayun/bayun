@@ -6,7 +6,7 @@ use std::error::Error;
 
 use bayun_domain::{FileState, Fraction, Kind, Position};
 use bayun_storage::{
-    Database, FileContents, NewLibrary, Progress, Publication, ReadingSession, UnixMillis,
+    Database, FileContents, NewLibrary, PlaceReport, Publication, ReadingSession, UnixMillis,
 };
 
 fn contents() -> FileContents {
@@ -21,19 +21,18 @@ fn contents() -> FileContents {
     }
 }
 
-fn progress(index: u32, fraction: Fraction, updated_at: i64) -> Progress {
-    Progress {
+fn report(index: u32, fraction: Fraction, at: i64) -> PlaceReport {
+    PlaceReport {
         position: Position::Page { index },
         fraction,
-        completed: false,
-        device_name: None,
-        updated_at: UnixMillis(updated_at),
+        at: UnixMillis(at),
     }
 }
 
 #[tokio::test]
 async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
-    let half = Fraction::try_from(0.5)?;
+    let (start, half) = (Fraction::try_from(0.01)?, Fraction::try_from(0.5)?);
+    let whole = Fraction::try_from(1.0)?;
     let folder = tempfile::tempdir()?;
     let database = Database::open(&folder.path().join("bayun.db")).await?;
     let library = NewLibrary {
@@ -58,17 +57,19 @@ async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
     for (name, on_first, on_second) in [("anna", 10, 20), ("jan", 40, 30)] {
         let (_, profile) = database.add_user(name, "no hash", name).await?;
         for (rendition, time) in [(first.rendition, on_first), (second.rendition, on_second)] {
-            let page = u32::try_from(time)?;
+            // One reading is finished, one ends when the third begins.
             database
-                .save_progress(profile, rendition, &progress(page, half, time))
+                .save_progress(profile, rendition, &report(99, whole, time))
                 .await?;
-            let finished = database
-                .start_run(profile, rendition, UnixMillis(time))
-                .await?;
-            database.finish_run(finished, UnixMillis(time + 1)).await?;
-            let open = database
-                .start_run(profile, rendition, UnixMillis(time + 2))
-                .await?;
+            for at in [time + 1, time + 2] {
+                database
+                    .start_reading(profile, rendition, &report(0, start, at))
+                    .await?;
+                let page = u32::try_from(time)?;
+                database
+                    .save_progress(profile, rendition, &report(page, half, at))
+                    .await?;
+            }
             let session = ReadingSession {
                 client_id: format!("{name} {time}"),
                 started_at: UnixMillis(time + 2),
@@ -76,10 +77,21 @@ async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
                 start_fraction: half,
                 end_fraction: half,
             };
-            database.add_session(open, &session).await?;
+            database.add_session(profile, rendition, &session).await?;
         }
         profiles.push((profile, on_first.max(on_second), on_first.min(on_second)));
     }
+    // Read, but the other file was marked as not read later.
+    let (_, unread) = database.add_user("mira", "no hash", "mira").await?;
+    database
+        .save_progress(unread, first.rendition, &report(99, whole, 10))
+        .await?;
+    database
+        .save_progress(unread, second.rendition, &report(5, half, 11))
+        .await?;
+    database
+        .mark_unread(unread, second.rendition, UnixMillis(12))
+        .await?;
     // A corrected edition isn't deleted, also when nothing is left in it.
     database
         .correct_publication(
@@ -95,17 +107,27 @@ async fn a_replaced_file_passes_on_its_history() -> Result<(), Box<dyn Error>> {
 
     for (profile, later, earlier) in profiles {
         let kept = database.progress(profile, first.rendition).await?;
-        assert_eq!(kept, Some(progress(u32::try_from(later)?, half, later)));
+        let page = Position::Page {
+            index: u32::try_from(later)?,
+        };
+        assert_eq!(kept.place, Some((page, half)));
+        assert_eq!(kept.updated_at, Some(UnixMillis(later + 2)));
+        assert_eq!((kept.is_read, kept.times_read), (true, 2));
         let runs = database.runs(profile, first.rendition).await?;
-        assert_eq!(runs.len(), 3, "two finished and one open");
+        let unfinished = runs.iter().filter(|run| run.abandoned_at.is_some());
+        assert_eq!((runs.len(), unfinished.count()), (5, 2));
         let open: Vec<_> = runs
             .iter()
-            .filter(|run| run.finished_at.is_none())
+            .filter(|run| run.finished_at.is_none() && run.abandoned_at.is_none())
             .collect();
         assert_eq!(open.len(), 1);
         assert_eq!(open[0].started_at, UnixMillis(earlier + 2));
-        assert_eq!(database.sessions(open[0].id).await?.len(), 2);
+        let sessions = database.sessions(profile, first.rendition).await?;
+        assert_eq!(sessions.len(), 2);
     }
+    let marked = database.progress(unread, first.rendition).await?;
+    assert_eq!((marked.place, marked.is_read), (None, false));
+    assert_eq!(marked.times_read, 1, "the history stays");
     let files = database.catalogued_files(library).await?;
     assert!(files.iter().all(|file| file.rendition == first.rendition));
     assert!(database.work(second.work).await?.is_some());

@@ -13,6 +13,8 @@ pub struct Profile {
     pub name: String,
     /// The libraries it can use.
     pub libraries: Vec<LibraryId>,
+    /// Whether its history of reading is saved (ADR-0077).
+    pub saves_history: bool,
 }
 
 /// What to change in a profile. The rest stays as it was.
@@ -22,6 +24,8 @@ pub struct ProfileChange {
     pub name: Option<String>,
     /// All libraries it can use from now on.
     pub libraries: Option<Vec<LibraryId>>,
+    /// Whether its history of reading is saved. What was saved earlier stays.
+    pub saves_history: Option<bool>,
 }
 
 impl Database {
@@ -60,7 +64,7 @@ impl Database {
         limit: u32,
     ) -> Result<Vec<Profile>> {
         let rows = sqlx::query!(
-            r#"SELECT id AS "id: ProfileId", name,
+            r#"SELECT id AS "id: ProfileId", name, history_enabled AS "history_enabled: bool",
                       (SELECT json_group_array(profile_library.library_id)
                        FROM profile_library
                        JOIN user_library ON user_library.library_id = profile_library.library_id
@@ -81,6 +85,7 @@ impl Database {
                     id: row.id,
                     name: row.name,
                     libraries: accounts::library_ids(&row.libraries)?,
+                    saves_history: row.history_enabled,
                 })
             })
             .collect()
@@ -134,8 +139,11 @@ impl Database {
     ) -> Result<bool> {
         let mut transaction = self.writer.begin().await?;
         let result = sqlx::query!(
-            "UPDATE profile SET name = COALESCE(?, name) WHERE id = ? AND user_id = ?",
+            "UPDATE profile SET name = COALESCE(?, name),
+                                history_enabled = COALESCE(?, history_enabled)
+             WHERE id = ? AND user_id = ?",
             change.name,
+            change.saves_history,
             profile,
             user,
         )
@@ -147,6 +155,9 @@ impl Database {
         }
         if let Some(libraries) = &change.libraries {
             set_libraries(&mut transaction, profile, libraries).await?;
+        }
+        if change.saves_history == Some(false) {
+            end_readings(&mut transaction, profile).await?;
         }
         transaction.commit().await?;
         Ok(true)
@@ -182,6 +193,27 @@ impl Database {
         transaction.commit().await?;
         Ok(true)
     }
+}
+
+/// Ends open readings as unfinished, because nothing will say when they end.
+async fn end_readings(connection: &mut SqliteConnection, profile: ProfileId) -> Result<()> {
+    sqlx::query!(
+        "UPDATE reading_run SET abandoned_at = max(started_at, COALESCE((
+             SELECT updated_at FROM progress
+             WHERE progress.profile_id = reading_run.profile_id
+               AND progress.rendition_id = reading_run.rendition_id), started_at))
+         WHERE profile_id = ? AND finished_at IS NULL AND abandoned_at IS NULL",
+        profile,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "UPDATE progress SET returned_at = NULL WHERE profile_id = ?",
+        profile,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 pub(crate) async fn insert_profile(

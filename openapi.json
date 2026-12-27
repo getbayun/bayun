@@ -1563,6 +1563,143 @@
         }
       }
     },
+    "/api/v1/readings": {
+      "delete": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Delete the history",
+        "description": "Deletes all readings and sessions of the profile. This can't be undone. Places stay,\nand what is read stays read.",
+        "operationId": "delete_history",
+        "parameters": [
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The history is deleted"
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/readings/{id}": {
+      "delete": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Delete a reading",
+        "description": "Deletes it with its sessions. This can't be undone. When it was the only finished one,\nthe comic isn't read any more, and a place on the last page is forgotten.",
+        "operationId": "delete_reading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the reading",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The reading is deleted"
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The profile has no such reading",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/renditions/{id}": {
       "get": {
         "tags": [
@@ -1778,6 +1915,547 @@
           },
           "503": {
             "description": "The file is gone or changed after the last scan. The client can try again later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/renditions/{id}/progress": {
+      "get": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Get progress",
+        "description": "Sends where the profile is. For a comic that wasn't opened yet the place is `null`.",
+        "operationId": "progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Save progress",
+        "description": "The latest `read_at` wins, so an older report doesn't move the place. The last page\nfinishes a reading, also in an older report. After that, going back to the first 10% and\nthen past 25% begins a new one. The answer is the current progress.",
+        "operationId": "save_progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Where the person was",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The current progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, there is no such page, the time is more than 5 minutes ahead, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Mark as not read",
+        "description": "Forgets the place and ends an open reading as unfinished. The history stays. Nothing\nhappens when the profile read something after `marked_at`. The answer is the current\nprogress.",
+        "operationId": "mark_unread",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "marked_at",
+            "in": "query",
+            "description": "When the person marked it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-27T01:55:08.123Z"
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The time is missing, wrong or more than 5 minutes ahead, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/renditions/{id}/readings": {
+      "get": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "List readings",
+        "description": "Sends every reading of a rendition by the profile, the oldest first. Nobody else can\nsee them.",
+        "operationId": "readings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All readings in one part",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Reading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Begin a reading",
+        "description": "For a button such as \"Read again\". The place moves to the first page, and an open\nreading ends as unfinished. Sending the same request again changes nothing, and neither\ndoes one older than the current place. The answer is the current progress.",
+        "operationId": "start_reading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The reading",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReading"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The current progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, the time is more than 5 minutes ahead, the rendition has no pages, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/renditions/{id}/sessions": {
+      "post": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Save a session",
+        "description": "Saves one sitting for the history. It doesn't move the place and doesn't begin a\nreading. Nothing is saved when the profile has its history turned off.",
+        "operationId": "save_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The session",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Session"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The session is saved, or was saved before"
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, there is no such page, it ends before it begins or more than 5 minutes ahead, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such rendition, or the profile can't read it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2813,9 +3491,20 @@
           "name": {
             "$ref": "#/components/schemas/Name",
             "description": "The name, unique in the account."
+          },
+          "saves_history": {
+            "type": "boolean",
+            "description": "Whether its history of reading is saved from now on. What was saved earlier stays\nuntil it is deleted."
           }
         },
         "additionalProperties": false
+      },
+      "ClientId": {
+        "type": "string",
+        "description": "An identifier that a client chooses.",
+        "example": "01JG3Z8Q6T",
+        "maxLength": 100,
+        "minLength": 1
       },
       "Cover": {
         "type": "object",
@@ -2969,7 +3658,8 @@
           "capabilities",
           "right_to_left",
           "cover",
-          "pages"
+          "pages",
+          "progress"
         ],
         "properties": {
           "capabilities": {
@@ -3012,6 +3702,10 @@
               "$ref": "#/components/schemas/PageSize"
             },
             "description": "The pages in reading order. The number of the first one is 0."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReadingProgress",
+            "description": "Where the profile is in it."
           },
           "right_to_left": {
             "type": "boolean",
@@ -3663,6 +4357,29 @@
           }
         }
       },
+      "Page_Reading": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
       "Page_Series": {
         "type": "object",
         "description": "A part of a list. Every list has this shape.",
@@ -3782,6 +4499,34 @@
           }
         }
       },
+      "Position": {
+        "type": "object",
+        "description": "A place in a comic. Other formats will have other fields.",
+        "required": [
+          "type",
+          "index"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the page, from 0.",
+            "minimum": 0
+          },
+          "type": {
+            "$ref": "#/components/schemas/PositionKind",
+            "description": "What the place is."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PositionKind": {
+        "type": "string",
+        "description": "What a place is. New ones can come later.",
+        "enum": [
+          "page"
+        ]
+      },
       "Problem": {
         "type": "object",
         "description": "Why a request failed (RFC 9457).",
@@ -3826,7 +4571,8 @@
         "required": [
           "id",
           "name",
-          "library_ids"
+          "library_ids",
+          "saves_history"
         ],
         "properties": {
           "id": {
@@ -3843,6 +4589,10 @@
           "name": {
             "type": "string",
             "description": "The name, unique in the account."
+          },
+          "saves_history": {
+            "type": "boolean",
+            "description": "Whether its history of reading is saved."
           }
         }
       },
@@ -3888,6 +4638,99 @@
         },
         "additionalProperties": false
       },
+      "Reading": {
+        "type": "object",
+        "description": "One reading from the start to the end.",
+        "required": [
+          "id",
+          "started_at",
+          "finished_at",
+          "is_open"
+        ],
+        "properties": {
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the person got to the end. `null` when that didn't happen."
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the reading."
+          },
+          "is_open": {
+            "type": "boolean",
+            "description": "Whether it still goes on. One that doesn't and has no `finished_at` was left\nunfinished."
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When it began."
+          }
+        }
+      },
+      "ReadingProgress": {
+        "type": "object",
+        "description": "Where a profile is in a rendition.",
+        "required": [
+          "position",
+          "fraction",
+          "is_read",
+          "times_read",
+          "last_finished_at",
+          "updated_at"
+        ],
+        "properties": {
+          "fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The current place as a share of the whole, from 0 to 1.",
+            "maximum": 1,
+            "minimum": 0
+          },
+          "is_read": {
+            "type": "boolean",
+            "description": "Whether it is read. Reading it again doesn't change this."
+          },
+          "last_finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was last read to the end, as far as the history knows."
+          },
+          "position": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Position",
+                "description": "The current place. `null` when it wasn't opened yet or is marked as not read."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "times_read": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many times it was read to the end, as far as the history knows.",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The time of the report that this comes from."
+          }
+        }
+      },
       "Rendition": {
         "type": "object",
         "description": "An edition in one format.",
@@ -3895,7 +4738,8 @@
           "id",
           "format",
           "page_count",
-          "cover"
+          "cover",
+          "progress"
         ],
         "properties": {
           "cover": {
@@ -3923,8 +4767,31 @@
             "format": "int32",
             "description": "How many pages it has.",
             "minimum": 0
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReadingProgress",
+            "description": "Where the profile is in it."
           }
         }
+      },
+      "Report": {
+        "type": "object",
+        "description": "Where the person was.",
+        "required": [
+          "position",
+          "read_at"
+        ],
+        "properties": {
+          "position": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The place. With two pages on the screen, the later one."
+          },
+          "read_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When the person was there."
+          }
+        },
+        "additionalProperties": false
       },
       "ScanInterval": {
         "type": "integer",
@@ -4058,6 +4925,40 @@
           }
         }
       },
+      "Session": {
+        "type": "object",
+        "description": "One sitting.",
+        "required": [
+          "client_id",
+          "started_at",
+          "ended_at",
+          "start_position",
+          "end_position"
+        ],
+        "properties": {
+          "client_id": {
+            "$ref": "#/components/schemas/ClientId",
+            "description": "Chosen by the client and different for every session of the profile, so that the\nsame one sent again isn't saved twice."
+          },
+          "end_position": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The place at the end."
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When it ended."
+          },
+          "start_position": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The place at the start."
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When it began. The client leaves out long breaks."
+          }
+        },
+        "additionalProperties": false
+      },
       "SignIn": {
         "type": "object",
         "description": "A login and password that connect a device.",
@@ -4079,6 +4980,20 @@
             "type": "string",
             "format": "password",
             "description": "The password of the account."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StartReading": {
+        "type": "object",
+        "description": "A reading to begin.",
+        "required": [
+          "started_at"
+        ],
+        "properties": {
+          "started_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "When the person asked for it."
           }
         },
         "additionalProperties": false
@@ -4208,6 +5123,10 @@
     {
       "name": "library",
       "description": "What a profile can read"
+    },
+    {
+      "name": "reading",
+      "description": "Progress and history of a profile"
     },
     {
       "name": "administration",

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE progress SET returned_at = NULL WHERE profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "633a3a8fa29fc79fcad0c810386f0f0e78dd011a2c814051a5a42eb9042894e1"
+}

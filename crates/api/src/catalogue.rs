@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use axum::{Json, extract::State, http::StatusCode};
 use bayun_storage::{
-    CatalogueFilter, LibraryId, SeriesId, SeriesSummary, SeriesTitle, TitleId, VisibleEdition,
-    VisibleRendition, WorkDetails, WorkId, WorkInSeries, WorkOrder, WorkSummary,
+    CatalogueFilter, LibraryId, RenditionId, SeriesId, SeriesSummary, SeriesTitle, TitleId,
+    VisibleEdition, VisibleRendition, WorkDetails, WorkId, WorkInSeries, WorkOrder, WorkSummary,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -16,6 +16,7 @@ use crate::{
     App,
     list::{Cursor, Limit, Page},
     problem::Problem,
+    reading::{ReadingProgress, current},
     request::{self, Administrator, PathId, Profile, Query},
     thumbnails::Cover,
     values::{Id, Kind, LanguageTag, NumberUnit, Title},
@@ -223,6 +224,8 @@ pub(crate) struct Rendition {
     /// The cover, or `null` when there is no thumbnail of it, also when it isn't made yet.
     #[schema(required)]
     cover: Option<Cover>,
+    /// Where the profile is in it.
+    progress: ReadingProgress,
 }
 
 impl From<WorkDetails> for FullWork {
@@ -269,6 +272,7 @@ impl From<VisibleRendition> for Rendition {
             format: rendition.format.as_str(),
             page_count: rendition.pages,
             cover: rendition.cover.map(Into::into),
+            progress: ReadingProgress::default(),
         }
     }
 }
@@ -476,8 +480,13 @@ pub(crate) async fn one_work(
     PathId(id): PathId,
 ) -> Result<Json<FullWork>, Problem> {
     let work = app.database.work_visible_to(profile, WorkId(id)).await?;
-    work.map(|work| Json(work.into()))
-        .ok_or_else(Problem::not_found)
+    let mut work: FullWork = work.ok_or_else(Problem::not_found)?.into();
+    for edition in &mut work.editions {
+        for rendition in &mut edition.renditions {
+            rendition.progress = current(&app, profile, RenditionId(rendition.id.0)).await?;
+        }
+    }
+    Ok(Json(work))
 }
 
 /// Add a title to a series

@@ -19,6 +19,7 @@ use utoipa::ToSchema;
 use crate::{
     App, in_turn,
     problem::Problem,
+    reading::{ReadingProgress, current},
     request::{PathId, Profile},
     thumbnails::Cover,
     values::{Id, Kind},
@@ -44,6 +45,8 @@ pub(crate) struct FullRendition {
     cover: Option<Cover>,
     /// The pages in reading order. The number of the first one is 0.
     pages: Vec<PageSize>,
+    /// Where the profile is in it.
+    progress: ReadingProgress,
 }
 
 /// The dimensions of a page in pixels, as in the header of the image. Both are `null` until
@@ -111,6 +114,7 @@ pub(crate) async fn rendition(
         right_to_left: rendition.right_to_left,
         cover: rendition.cover.map(Into::into),
         pages: pages.collect(),
+        progress: current(&app, profile, RenditionId(id)).await?,
     }))
 }
 

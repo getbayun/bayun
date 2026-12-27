@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT count(*) AS \"times: u32\", max(finished_at) AS \"last: UnixMillis\"\n               FROM reading_run\n               WHERE profile_id = ? AND rendition_id = ? AND finished_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "times: u32",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "last: UnixMillis",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "124f67cd7d20e9c8d6fd315e97629312b6ff1f2a4586492400ae98bac086543a"
+}

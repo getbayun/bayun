@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE progress SET position_json = NULL, fraction = NULL, updated_at = ?\n                 WHERE profile_id = ? AND rendition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "ce115f782c5fe87007175101d1262d9a123e6b1a6a1be694c0a51e71500fcd4f"
+}

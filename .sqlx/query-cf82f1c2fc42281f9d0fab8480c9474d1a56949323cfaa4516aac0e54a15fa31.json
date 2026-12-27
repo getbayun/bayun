@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE progress SET completed = ?, returned_at = ?, unread_at = ?\n         WHERE profile_id = ? AND rendition_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "cf82f1c2fc42281f9d0fab8480c9474d1a56949323cfaa4516aac0e54a15fa31"
+}

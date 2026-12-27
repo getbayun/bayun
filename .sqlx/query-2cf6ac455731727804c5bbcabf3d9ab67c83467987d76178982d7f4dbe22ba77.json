@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT count(*) FROM page WHERE file_id = file.id) AS \"pages!: u32\"\n               FROM file\n               WHERE file.rendition_id = ?2 AND file.missing_since IS NULL\n                 AND +file.library_id IN (\n                     SELECT library_id FROM visible_library WHERE profile_id = ?1)\n               ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "pages!: u32",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2cf6ac455731727804c5bbcabf3d9ab67c83467987d76178982d7f4dbe22ba77"
+}

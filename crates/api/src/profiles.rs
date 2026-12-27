@@ -25,6 +25,8 @@ pub(crate) struct Profile {
     name: String,
     /// The libraries that the profile can read.
     library_ids: Vec<Id>,
+    /// Whether its history of reading is saved.
+    saves_history: bool,
 }
 
 impl From<bayun_storage::Profile> for Profile {
@@ -33,6 +35,7 @@ impl From<bayun_storage::Profile> for Profile {
             id: Id(profile.id.0),
             name: profile.name,
             library_ids: profile.libraries.iter().map(|id| Id(id.0)).collect(),
+            saves_history: profile.saves_history,
         }
     }
 }
@@ -60,6 +63,11 @@ pub(crate) struct ChangeProfile {
     #[serde(default, deserialize_with = "not_null")]
     #[schema(nullable = false)]
     library_ids: Option<Vec<Id>>,
+    /// Whether its history of reading is saved from now on. What was saved earlier stays
+    /// until it is deleted.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(nullable = false)]
+    saves_history: Option<bool>,
 }
 
 /// List profiles
@@ -157,6 +165,7 @@ pub(crate) async fn change_profile(
     let change = ProfileChange {
         name: body.name.map(|Name(name)| name),
         libraries: body.library_ids.as_deref().map(library_ids),
+        saves_history: body.saves_history,
     };
     // When the account has no such profile, reading it below says so.
     app.database

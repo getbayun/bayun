@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT history_enabled AS \"history_enabled: bool\" FROM profile WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "history_enabled: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "history_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ce12aa8393a8404407d85a4f78ea08b8965c496499b84c8108d4fd5ff8f62ded"
+}

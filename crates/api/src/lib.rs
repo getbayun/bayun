@@ -12,6 +12,7 @@ mod list;
 mod pages;
 mod problem;
 mod profiles;
+mod reading;
 mod request;
 mod secrets;
 mod thumbnails;
@@ -89,6 +90,7 @@ async fn in_turn<T: Send + 'static>(
         (name = "devices", description = "Signing in and connecting devices"),
         (name = "account", description = "The account and its profiles"),
         (name = "library", description = "What a profile can read"),
+        (name = "reading", description = "Progress and history of a profile"),
         (name = "administration", description = "Libraries and accounts, only for administrators"),
     ),
     security(("token" = [])),
@@ -128,6 +130,15 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(pages::rendition))
         .routes(routes!(pages::page))
         .routes(routes!(thumbnails::thumbnail))
+        .routes(routes!(
+            reading::progress,
+            reading::save_progress,
+            reading::mark_unread
+        ))
+        .routes(routes!(reading::readings, reading::start_reading))
+        .routes(routes!(reading::save_session))
+        .routes(routes!(reading::delete_reading))
+        .routes(routes!(reading::delete_history))
         .routes(routes!(catalogue::add_title))
         .routes(routes!(catalogue::delete_title))
         .routes(routes!(libraries::all_libraries, libraries::add_library))
