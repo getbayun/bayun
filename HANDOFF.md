@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, and get the pages of comics.
+Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2.
 
 ## 1. Goal
 
@@ -413,8 +413,9 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 - Source texts in English, first translation Polish (ADR-0054).
 - `packages/design` based on Material 3 Expressive (ADR-0035). First check the `material_ui` changelog again.
 - Reader: webtoon, double page, page thumbnails, moving to the next volume, settings per series (ADR-0044).
+- Volumes covered by a finished collected volume show "read in Deluxe 1" and don't return as next to read (ADR-0026). The server computes it for each profile from the saved coverage.
 - Collections and reading lists (ADR-0039), universes (ADR-0059).
-- **Done when** manga opens right to left without changing comic settings, progress saved offline reaches the server after the network returns, and the main paths pass the ADR-0063 checks.
+- **Done when** manga opens right to left without changing comic settings, progress saved offline reaches the server after the network returns, volumes 1–3 show as read in a finished Deluxe volume that covers them, and the main paths pass the ADR-0063 checks.
 
 ### Stage 5: shelf and trackers
 - Profile shelf, send queue, MangaBaka adapter (ADR-0027, 0028, 0029).
