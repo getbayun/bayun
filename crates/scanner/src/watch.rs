@@ -212,7 +212,11 @@ impl Scanner {
         while folders.is_empty() {
             let clock = now();
             let next_full = schedule.next_full(clock);
-            live.plan(next_full);
+            live.plan(
+                retry
+                    .next_full(clock)
+                    .map_or(next_full, |at| at.min(next_full)),
+            );
             if next_full <= clock {
                 return Ok(everything());
             }
@@ -340,6 +344,13 @@ impl Retry {
             self.at = Some(Instant::now() + self.delay);
             self.delay = (self.delay * 2).min(LONGEST_DELAY);
         }
+    }
+
+    /// When it scans the whole library.
+    fn next_full(&self, now: UnixMillis) -> Option<UnixMillis> {
+        let at = self.at.filter(|_| self.folders.contains(""))?;
+        let wait = at.saturating_duration_since(Instant::now()).as_millis();
+        Some(UnixMillis(now.0 + i64::try_from(wait).ok()?))
     }
 
     fn take(&mut self) -> BTreeSet<String> {

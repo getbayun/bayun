@@ -238,3 +238,37 @@ async fn quiet_hours_leave_the_first_scan_alone() -> TestResult {
     server.scans.stop().await;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_failed_scan_is_planned_again_soon() -> TestResult {
+    let server = Server::new().await?;
+    let library = server.library("First").await?;
+    fs::remove_dir_all(server.path("First"))?;
+    server.scans.start().await?;
+    let failed = JobFilter {
+        needs_attention: true,
+        library: Some(library),
+        ..JobFilter::default()
+    };
+    let wait = async {
+        loop {
+            let jobs = server.database.finished_jobs(failed, 1).await?;
+            if let Some(job) = jobs.into_iter().next() {
+                return TestResult::Ok(job);
+            }
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let job = timeout(Duration::from_secs(30), wait).await??;
+    assert_eq!(job.outcome.error.as_deref(), Some("folder_unavailable"));
+    server
+        .wait_until(|jobs| !jobs.is_empty() && is_planned(jobs[0].state))
+        .await?;
+    let ActiveState::Planned { starts_at } = server.scans.active_jobs()[0].state else {
+        return Err("nothing is planned".into());
+    };
+    let wait = starts_at.0 - job.outcome.ended_at.0;
+    assert!(wait < 60_000, "{wait} ms, not a day");
+    server.scans.stop().await;
+    Ok(())
+}
