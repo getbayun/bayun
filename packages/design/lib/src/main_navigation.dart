@@ -111,6 +111,9 @@ class _MainNavigationState extends State<MainNavigation> {
 
   Widget _rail(ColorScheme colors) => ExpressiveNavigationRail(
     backgroundColor: colors.surfaceContainer,
+    // Material says 44, but then the menu is lower than the way back, which is in
+    // the first 64 dp of a screen.
+    topSpace: 8,
     expanded: _expanded,
     menu: IconButton(
       tooltip: _expanded ? widget.collapseLabel : widget.expandLabel,

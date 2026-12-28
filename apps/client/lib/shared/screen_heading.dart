@@ -11,6 +11,6 @@ class ScreenHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     headingLevel: 1,
-    child: Text(text, style: Theme.of(context).textTheme.headlineLarge),
+    child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
   );
 }
