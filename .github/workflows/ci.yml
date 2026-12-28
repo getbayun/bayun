@@ -263,5 +263,7 @@ jobs:
           export KEYSTORE_PASSWORD=not-a-secret
           keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" \
             -alias test -keyalg RSA -keysize 2048 -dname CN=Test
-          bash release/sign.sh "$RUNNER_TEMP/test.p12"
+          certificate=$(keytool -list -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" |
+            sed -n 's/^Certificate fingerprint (SHA-256): //p')
+          bash release/sign.sh "$RUNNER_TEMP/test.p12" "$certificate"
           cat signed/app.json

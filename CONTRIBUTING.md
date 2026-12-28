@@ -96,6 +96,12 @@ The server and the app have one version and one release (ADR-0088).
 3. The project owner approves the `Sign` job. It signs the app and prepares a draft of the release.
 4. The project owner checks the draft and publishes it. A published release can't be changed.
 
+Every package is signed with a certificate that has this SHA-256 fingerprint. The release stops when the key is another one:
+
+```
+A5:CB:28:AE:CB:44:55:3B:56:74:C5:5C:37:15:8A:C4:ED:44:3F:79:4E:3E:A6:74:2E:5F:68:92:E3:60:2A:7C
+```
+
 The scripts are in `.github/release`. Every pull request that changes the app runs them with a test key.
 
 ### The database and the API
