@@ -456,3 +456,39 @@ async fn lists_show_progress_and_what_to_read_next() -> TestResult {
     assert_eq!(reader.list("series", "read_count").await?, [1, 3]);
     Ok(())
 }
+
+#[tokio::test]
+async fn finished_series_do_not_hide_an_older_one() -> TestResult {
+    let (reader, _) = with_comics([
+        (
+            "Comics",
+            &[
+                "Moon-Lantern/Moon-Lantern v01.cbz",
+                "Mira/Mira v01.cbz",
+                "Tavi/Tavi v01.cbz",
+                "Senvar/Senvar v01.cbz",
+            ],
+        ),
+        ("Hidden", &["Alone.cbz"]),
+    ])
+    .await?;
+    for (title, at) in [("senvar", 1), ("lantern", 2), ("mira", 3), ("tavi", 4)] {
+        let id = &reader.list(&format!("works?q={title}"), "id").await?[0];
+        let id = id.as_str().ok_or("no ID")?;
+        let work = reader.get(&format!("works/{id}")).await?.body;
+        let rendition = &work["editions"][0]["renditions"][0];
+        let pages = rendition["page_count"].as_u64().ok_or("no pages")?;
+        // The first one is only started.
+        let page = if at == 1 {
+            0
+        } else {
+            u32::try_from(pages)? - 1
+        };
+        let rendition = rendition["id"].as_str().ok_or("no rendition")?;
+        reader.read(rendition, page, &on(at)).await?;
+    }
+    // More of them are finished than fit on a page.
+    let shown = reader.list("continue-reading?limit=1", "series").await?;
+    assert_eq!(shown[0]["title"], "Senvar");
+    Ok(())
+}

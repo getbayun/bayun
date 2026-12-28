@@ -1,0 +1,64 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT max(progress.updated_at) AS \"time!: i64\",\n                      COALESCE(series_work.series_id, -edition.work_id) AS \"place!: i64\",\n                      series_work.series_id AS \"series?\", edition.work_id AS \"work!\",\n                      progress.rendition_id AS \"rendition!\"\n               FROM progress\n               JOIN rendition ON rendition.id = progress.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               LEFT JOIN series_work ON series_work.work_id = edition.work_id\n               WHERE progress.profile_id = ?1 AND progress.position_json IS NOT NULL\n                 AND EXISTS (\n                     SELECT 1 FROM file\n                     WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL\n                       AND +file.library_id IN (\n                           SELECT library_id FROM visible_library WHERE profile_id = ?1))\n               GROUP BY 2 ORDER BY 1 DESC, 2",
+  "describe": {
+    "columns": [
+      {
+        "name": "time!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "place!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "series?",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "work!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "work_id"
+          }
+        }
+      },
+      {
+        "name": "rendition!",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "rendition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e0dae5bc9bfcecc041d3c8d328df6fed1507e750e536cd1bacd72130e4e83df2"
+}

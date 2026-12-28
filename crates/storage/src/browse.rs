@@ -7,9 +7,13 @@
 //! through every file of the library for each series or work, which takes minutes when
 //! there are 60,000 files.
 
-use std::collections::HashMap;
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+};
 
 use bayun_domain::{CoverageUnit, Format, Fraction, Kind, Position, search_key};
+use serde::Serialize;
 
 use crate::{
     CoverAddress, Database, EditionDetails, EditionId, Error, FileId, LibraryId, ProfileId,
@@ -127,8 +131,23 @@ pub struct WorkToContinue {
     pub work: WorkSummary,
     /// Its series and the main title of that.
     pub series: Option<(SeriesId, String)>,
-    /// When the profile last read the series, or the work when it has none.
-    pub opened_at: UnixMillis,
+    /// Where it stands in the list.
+    pub order: ContinueOrder,
+}
+
+/// What the works to go on with are sorted by: when the profile last read the series, the
+/// latest first, then the series. A work without one has its own identifier below zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ContinueOrder(pub Reverse<UnixMillis>, pub i64);
+
+/// The rendition that a profile opened last in a series, or in a work without one.
+#[derive(Serialize)]
+struct LastOpened {
+    time: i64,
+    place: i64,
+    series: Option<i64>,
+    work: i64,
+    rendition: i64,
 }
 
 /// What works are sorted by. In a series, volumes come first, then chapters with numbers
@@ -602,7 +621,8 @@ impl Database {
     async fn add_progress(&self, profile: ProfileId, works: &mut [WorkSummary]) -> Result<()> {
         let ids: Vec<_> = works.iter().map(|work| work.id.0).collect();
         let ids = serde_json::to_string(&ids)?;
-        // The pages are those of the file that `page_count_visible_to` counts.
+        // CROSS JOIN makes SQLite start from the works, not from everything that the profile
+        // has read. The pages are those of the file that `page_count_visible_to` counts.
         let rows = sqlx::query!(
             r#"SELECT edition.work_id AS "work: WorkId",
                       progress.rendition_id AS "rendition: RenditionId",
@@ -610,9 +630,9 @@ impl Database {
                       completed AS "completed: bool", updated_at AS "updated_at: UnixMillis",
                       (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32"
                FROM edition
-               JOIN rendition ON rendition.edition_id = edition.id
-               JOIN progress ON progress.rendition_id = rendition.id
-                            AND progress.profile_id = ?1
+               CROSS JOIN rendition ON rendition.edition_id = edition.id
+               CROSS JOIN progress ON progress.rendition_id = rendition.id
+                                  AND progress.profile_id = ?1
                JOIN file AS shown ON shown.id = (
                    SELECT file.id FROM file
                    WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL
@@ -649,58 +669,124 @@ impl Database {
         Ok(())
     }
 
-    /// At most `limit` works to go on with, the last read first, starting after the time
-    /// and the work in `after` (ADR-0086).
+    /// At most `limit` works to go on with, the last read first, starting after the place in
+    /// `after` (ADR-0086).
     ///
     /// # Errors
     ///
     /// When the database fails.
-    #[expect(clippy::too_many_lines, reason = "most of it is one query")]
     pub async fn works_to_continue(
         &self,
         profile: ProfileId,
-        after: Option<(UnixMillis, WorkId)>,
+        after: Option<ContinueOrder>,
         limit: u32,
     ) -> Result<Vec<WorkToContinue>> {
-        let (after_time, after_id) = after.unwrap_or((UnixMillis(i64::MAX), WorkId(0)));
-        // `opened` has the last used rendition of each work, `latest` the last opened work
-        // of each series, and `chosen` that work or the next one. CROSS JOIN makes SQLite
-        // start from the next work, not from everything that the profile has read.
+        let opened = self.last_opened(profile).await?;
+        let mut rest = &opened[..];
+        let limit = limit as usize;
+        let mut size = limit;
+        // A work of two series is shown once, also when they are in different parts, so
+        // every part starts from the beginning.
+        let mut seen = HashSet::new();
+        let mut found = Vec::with_capacity(limit);
+        // Looking for the next work is slow, so it stops as soon as there are enough. Many
+        // series can have nothing left to read, so it takes more and more of them.
+        while found.len() < limit && !rest.is_empty() {
+            let (some, others) = rest.split_at(size.min(rest.len()));
+            for next in self.next_works(profile, some).await? {
+                if seen.insert(next.work.id) && after.is_none_or(|after| next.order > after) {
+                    found.push(next);
+                }
+            }
+            rest = others;
+            size *= 2;
+        }
+        found.truncate(limit);
+        let (mut works, places): (Vec<_>, Vec<_>) = found
+            .into_iter()
+            .map(|next| (next.work, (next.series, next.order)))
+            .unzip();
+        self.add_progress(profile, &mut works).await?;
+        let works = works.into_iter().zip(places);
+        let works = works.map(|(work, (series, order))| WorkToContinue {
+            work,
+            series,
+            order,
+        });
+        Ok(works.collect())
+    }
+
+    /// The last opened rendition of each series, and of each work without one, in the order
+    /// of [`ContinueOrder`].
+    async fn last_opened(&self, profile: ProfileId) -> Result<Vec<LastOpened>> {
+        // SQLite takes the other columns from the row with the largest time.
+        let rows = sqlx::query_as!(
+            LastOpened,
+            r#"SELECT max(progress.updated_at) AS "time!: i64",
+                      COALESCE(series_work.series_id, -edition.work_id) AS "place!: i64",
+                      series_work.series_id AS "series?", edition.work_id AS "work!",
+                      progress.rendition_id AS "rendition!"
+               FROM progress
+               JOIN rendition ON rendition.id = progress.rendition_id
+               JOIN edition ON edition.id = rendition.edition_id
+               LEFT JOIN series_work ON series_work.work_id = edition.work_id
+               WHERE progress.profile_id = ?1 AND progress.position_json IS NOT NULL
+                 AND EXISTS (
+                     SELECT 1 FROM file
+                     WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL
+                       AND +file.library_id IN (
+                           SELECT library_id FROM visible_library WHERE profile_id = ?1))
+               GROUP BY 2 ORDER BY 1 DESC, 2"#,
+            profile,
+        )
+        .fetch_all(&self.reader)
+        .await?;
+        Ok(rows)
+    }
+
+    /// For each of the last opened works, itself when it is started, or the next one in its
+    /// series. Without those that have nothing left, and without their progress.
+    #[expect(clippy::too_many_lines, reason = "most of it is one query")]
+    async fn next_works(
+        &self,
+        profile: ProfileId,
+        opened: &[LastOpened],
+    ) -> Result<Vec<WorkToContinue>> {
+        let opened = serde_json::to_string(opened)?;
+        // CROSS JOIN makes SQLite start from the work, not from everything that the profile
+        // has read.
         let rows = sqlx::query!(
             r#"WITH readable AS MATERIALIZED (
                    SELECT library_id FROM visible_library WHERE profile_id = ?1),
                opened AS (
-                   SELECT edition.work_id, progress.rendition_id, progress.updated_at,
-                          max(progress.completed) OVER (PARTITION BY edition.work_id) AS is_read,
-                          row_number() OVER (PARTITION BY edition.work_id
-                              ORDER BY progress.updated_at DESC, progress.rendition_id) AS nth
-                   FROM progress
-                   JOIN rendition ON rendition.id = progress.rendition_id
-                   JOIN edition ON edition.id = rendition.edition_id
-                   WHERE progress.profile_id = ?1 AND progress.position_json IS NOT NULL
-                     AND EXISTS (
-                         SELECT 1 FROM file
-                         WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL
-                           AND +file.library_id IN readable)),
+                   SELECT value ->> 'time' AS time, value ->> 'place' AS place,
+                          value ->> 'series' AS series_id, value ->> 'work' AS work_id,
+                          value ->> 'rendition' AS rendition_id
+                   FROM json_each(?2)),
                latest AS (
-                   SELECT opened.work_id, opened.updated_at, series_work.series_id,
-                          series_work.number_unit, series_work.number_text IS NULL AS unnumbered,
-                          series_work.number_sort IS NULL AS unsorted,
-                          COALESCE(series_work.number_sort, 0.0) AS number_sort,
-                          series_work.sort_name,
-                          NOT opened.is_read OR EXISTS (
+                   SELECT opened.*, number_unit, number_text IS NULL AS unnumbered,
+                          number_sort IS NULL AS unsorted,
+                          COALESCE(number_sort, 0.0) AS number_sort, sort_name,
+                          NOT EXISTS (
+                              SELECT 1 FROM edition
+                              CROSS JOIN rendition ON rendition.edition_id = edition.id
+                              CROSS JOIN progress ON progress.rendition_id = rendition.id
+                                                 AND progress.profile_id = ?1
+                              JOIN file ON file.rendition_id = rendition.id
+                              WHERE edition.work_id = opened.work_id AND progress.completed
+                                AND progress.position_json IS NOT NULL
+                                AND file.missing_since IS NULL
+                                AND +file.library_id IN readable)
+                          OR EXISTS (
                               SELECT 1 FROM reading_run
                               WHERE reading_run.profile_id = ?1
                                 AND reading_run.rendition_id = opened.rendition_id
-                                AND finished_at IS NULL AND abandoned_at IS NULL) AS is_started,
-                          row_number() OVER (
-                              PARTITION BY COALESCE(series_work.series_id, -opened.work_id)
-                              ORDER BY opened.updated_at DESC, opened.work_id) AS nth
+                                AND finished_at IS NULL AND abandoned_at IS NULL) AS is_started
                    FROM opened
-                   LEFT JOIN series_work ON series_work.work_id = opened.work_id
-                   WHERE opened.nth = 1),
+                   LEFT JOIN series_work ON series_work.series_id = opened.series_id
+                                        AND series_work.work_id = opened.work_id),
                chosen AS MATERIALIZED (
-                   SELECT latest.updated_at, latest.series_id,
+                   SELECT time, place, series_id,
                           CASE WHEN is_started THEN latest.work_id ELSE (
                               SELECT next.work_id FROM series_work AS next
                               WHERE next.series_id = latest.series_id
@@ -728,24 +814,20 @@ impl Database {
                                       AND +file.library_id IN readable)
                               ORDER BY next.number_sort IS NULL, COALESCE(next.number_sort, 0.0),
                                        next.sort_name, next.work_id LIMIT 1) END AS work_id
-                   FROM latest WHERE nth = 1),
-               listed AS (
-                   SELECT *, row_number() OVER (
-                              PARTITION BY work_id ORDER BY updated_at DESC, series_id) AS nth
-                   FROM chosen WHERE work_id IS NOT NULL)
-               SELECT listed.updated_at AS "opened_at!: UnixMillis",
-                      listed.series_id AS "series?: SeriesId", series.title AS "series_title?",
+                   FROM latest)
+               SELECT chosen.time AS "time!: UnixMillis", chosen.place AS "place!: i64",
+                      chosen.series_id AS "series?: SeriesId", series.title AS "series_title?",
                       work.id AS "id!: WorkId", work.title AS "title!",
                       work.sort_title AS "sort_title!",
                       series_work.number_text AS "number?", series_work.number_unit AS "unit?",
                       edition.kind AS "kind!", edition.language, edition.published,
                       (SELECT count(*) FROM page WHERE file_id = shown.id) AS "pages!: u32",
                       rendition.id AS "rendition!: RenditionId", cover.version AS "cover?"
-               FROM listed
-               JOIN work ON work.id = listed.work_id
-               LEFT JOIN series ON series.id = listed.series_id
-               LEFT JOIN series_work ON series_work.series_id = listed.series_id
-                                    AND series_work.work_id = listed.work_id
+               FROM chosen
+               JOIN work ON work.id = chosen.work_id
+               LEFT JOIN series ON series.id = chosen.series_id
+               LEFT JOIN series_work ON series_work.series_id = chosen.series_id
+                                    AND series_work.work_id = chosen.work_id
                JOIN file AS shown ON shown.id = (
                    SELECT file.id FROM edition
                    JOIN rendition ON rendition.edition_id = edition.id
@@ -757,21 +839,14 @@ impl Database {
                JOIN edition ON edition.id = rendition.edition_id
                LEFT JOIN cover ON cover.file_id = shown.id
                               AND cover.fingerprint = shown.fingerprint
-               WHERE listed.nth = 1 AND (listed.updated_at < ?2
-                     OR (listed.updated_at = ?2 AND listed.work_id > ?3))
-               ORDER BY listed.updated_at DESC, listed.work_id LIMIT ?4"#,
+               ORDER BY chosen.time DESC, chosen.place"#,
             profile,
-            after_time,
-            after_id,
-            limit,
+            opened,
         )
         .fetch_all(&self.reader)
         .await?;
-        let mut works = Vec::with_capacity(rows.len());
-        let mut places = Vec::with_capacity(rows.len());
-        for row in rows {
-            places.push((row.series.zip(row.series_title), row.opened_at));
-            works.push(WorkSummary::try_from(WorkRow {
+        let works = rows.into_iter().map(|row| {
+            let work = WorkSummary::try_from(WorkRow {
                 id: row.id,
                 title: row.title,
                 rank: 0,
@@ -785,16 +860,14 @@ impl Database {
                 pages: row.pages,
                 rendition: row.rendition,
                 cover: row.cover,
-            })?);
-        }
-        self.add_progress(profile, &mut works).await?;
-        let works = works.into_iter().zip(places);
-        let works = works.map(|(work, (series, opened_at))| WorkToContinue {
-            work,
-            series,
-            opened_at,
+            })?;
+            Ok(WorkToContinue {
+                work,
+                series: row.series.zip(row.series_title),
+                order: ContinueOrder(Reverse(row.time), row.place),
+            })
         });
-        Ok(works.collect())
+        works.collect()
     }
 
     /// The page with this number, from 0, in the file that [`Self::work_visible_to`]

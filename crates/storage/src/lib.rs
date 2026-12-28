@@ -33,9 +33,9 @@ use sqlx::{
 pub use accounts::{Account, AccountChange};
 pub use backups::{check_copy, copy_database, outdated_version};
 pub use browse::{
-    CatalogueFilter, PagePlace, RenditionDetails, SeriesSummary, SeriesTitle, VisibleEdition,
-    VisibleRendition, WorkDetails, WorkInSeries, WorkOrder, WorkProgress, WorkSummary,
-    WorkToContinue,
+    CatalogueFilter, ContinueOrder, PagePlace, RenditionDetails, SeriesSummary, SeriesTitle,
+    VisibleEdition, VisibleRendition, WorkDetails, WorkInSeries, WorkOrder, WorkProgress,
+    WorkSummary, WorkToContinue,
 };
 pub use catalogue::{Edition, EditionData, File, LinePlace, Rendition, Work, WorkData};
 pub use covers::{CoverAddress, CoverResult, WantedCover};

@@ -2,14 +2,14 @@
 
 //! Series and works, as a profile sees them (ADR-0033, ADR-0076, ADR-0086).
 
-use std::sync::Arc;
+use std::{cmp::Reverse, sync::Arc};
 
 use axum::{Json, extract::State, http::StatusCode};
 use bayun_domain::{self as domain, Fraction};
 use bayun_storage::{
-    CatalogueFilter, LibraryId, RenditionId, SeriesId, SeriesSummary, SeriesTitle, TitleId,
-    UnixMillis, VisibleEdition, VisibleRendition, WorkDetails, WorkId, WorkInSeries, WorkOrder,
-    WorkSummary, WorkToContinue,
+    CatalogueFilter, ContinueOrder, LibraryId, RenditionId, SeriesId, SeriesSummary, SeriesTitle,
+    TitleId, UnixMillis, VisibleEdition, VisibleRendition, WorkDetails, WorkId, WorkInSeries,
+    WorkOrder, WorkSummary, WorkToContinue,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -553,13 +553,14 @@ pub(crate) async fn continue_reading(
 ) -> Result<Json<Page<NextWork>>, Problem> {
     let after = query
         .cursor
-        .map(|Cursor((time, id))| (UnixMillis(time), WorkId(id)));
+        .map(|Cursor((time, place))| ContinueOrder(Reverse(UnixMillis(time)), place));
     let works = app
         .database
         .works_to_continue(profile, after, query.limit.0 + 1)
         .await?;
     Ok(Json(Page::from_rows(works, query.limit, |last| {
-        Cursor((last.opened_at.0, last.work.id.0)).to_string()
+        let ContinueOrder(Reverse(time), place) = last.order;
+        Cursor((time.0, place)).to_string()
     })))
 }
 
