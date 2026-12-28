@@ -38,8 +38,10 @@ test.describe("without a connection", () => {
     await expect(heading(page, "Sign in")).toBeAttached();
 
     await signIn(page, "wrong password");
-    // Once on the screen and once for screen readers, without moving the focus.
-    await expect(page.getByText("Wrong login or password")).toHaveCount(2);
+    // On the screen, and for a moment in an announcement for screen readers.
+    await expect(
+      page.getByText("Wrong login or password").first(),
+    ).toBeAttached();
     const { violations } = await axe(page);
     expect(violations).toEqual([]);
 

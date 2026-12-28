@@ -70,9 +70,20 @@ void main() {
     await startApp(tester, server: server);
     await findServer(tester, '192.168.1.10:7296');
     expect(find.textContaining("isn't encrypted"), findsOneWidget);
+    expect(tester.widget<TextField>(field('Server address')).readOnly, isTrue);
 
     await press(tester, find.text('Change server'));
     expect(find.text('192.168.1.10:7296'), findsOneWidget);
+  });
+
+  testWidgets('does not warn about a server on the same device', (
+    tester,
+  ) async {
+    server.address = Uri.parse('http://127.0.0.1:7296');
+    await startApp(tester, server: server);
+    await findServer(tester, '127.0.0.1:7296');
+    expect(heading('Sign in'), findsOneWidget);
+    expect(find.textContaining("isn't encrypted"), findsNothing);
   });
 
   testWidgets('shows the password only when asked', (tester) async {

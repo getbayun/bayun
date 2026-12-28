@@ -2,6 +2,7 @@
 
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/connect/connect_controller.dart';
+import 'package:bayun/features/connect/not_encrypted_warning.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/narrow_screen.dart';
 import 'package:bayun/shared/server_problem_text.dart';
@@ -145,14 +146,21 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     return Form(
       key: _form,
       child: AutofillGroup(
         child: NarrowScreen(
           title: l10n.signInTitle,
           children: [
-            Text(widget.server.toString()),
+            TextFormField(
+              initialValue: widget.server.toString(),
+              readOnly: true,
+              decoration: InputDecoration(
+                labelText: l10n.serverAddress,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (ref.watch(ownServerProvider) == null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -163,18 +171,8 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                   child: Text(l10n.changeServer),
                 ),
               ),
-            if (!widget.server.isScheme('https'))
-              Card.filled(
-                color: colors.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    l10n.notEncrypted,
-                    style: TextStyle(color: colors.onErrorContainer),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            NotEncryptedWarning(widget.server),
             TextFormField(
               controller: _login,
               autofocus: true,
