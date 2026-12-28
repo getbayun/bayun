@@ -10,6 +10,7 @@ import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/progress_button.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/server_problem_text.dart';
+import 'package:bayun/shared/top_row.dart';
 import 'package:bayun/shared/warning_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,24 +26,31 @@ class AddDeviceScreen extends ConsumerWidget {
     final link = ref.watch(addDeviceControllerProvider).value;
     final server = ref.watch(connectionProvider)?.server;
     return Scaffold(
-      appBar: AppBar(),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ScreenHeading(l10n.addDeviceTitle),
-                  const SizedBox(height: 16),
-                  if (server != null && isOnThisDevice(server))
-                    WarningCard(l10n.addressOnlyHere),
-                  if (link == null) const _Form() else _LinkView(link),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TopRow.back(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ScreenHeading(l10n.addDeviceTitle),
+                        const SizedBox(height: 16),
+                        if (server != null && isOnThisDevice(server))
+                          WarningCard(l10n.addressOnlyHere),
+                        if (link == null) const _Form() else _LinkView(link),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

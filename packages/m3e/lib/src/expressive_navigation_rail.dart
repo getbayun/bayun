@@ -62,6 +62,7 @@ class ExpressiveNavigationRail extends StatelessWidget {
     required this.expanded,
     this.menu,
     this.backgroundColor,
+    this.topSpace = 44,
     super.key,
   });
 
@@ -83,10 +84,12 @@ class ExpressiveNavigationRail extends StatelessWidget {
   /// [ColorScheme.surface] by default.
   final Color? backgroundColor;
 
+  /// Above [menu], or above the first destination without it.
+  final double topSpace;
+
   static const _collapsedWidth = 96.0;
   static const _expandedWidth = 220.0;
   static const _maxWidth = 360.0;
-  static const _topSpace = 44.0;
   static const _menuSpace = 40.0;
 
   @override
@@ -110,7 +113,7 @@ class ExpressiveNavigationRail extends StatelessWidget {
             height: double.infinity,
             child: SingleChildScrollView(
               primary: false,
-              padding: const EdgeInsets.only(top: _topSpace),
+              padding: EdgeInsets.only(top: topSpace),
               child: Spring(target: expanded ? 1 : 0, builder: _content),
             ),
           ),

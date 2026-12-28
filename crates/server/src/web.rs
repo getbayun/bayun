@@ -8,7 +8,7 @@ use axum::{
     Router,
     extract::Request,
     http::{HeaderValue, StatusCode, Uri, header},
-    middleware::map_response,
+    middleware::{Next, from_fn},
     response::Response,
 };
 use tower::{ServiceExt, service_fn};
@@ -50,7 +50,7 @@ pub(crate) fn with_web_app(api: Router, folder: &Path) -> Router {
     let files = ServeDir::new(folder).precompressed_gzip().fallback(screens);
     let web = Router::new()
         .fallback_service(files)
-        .layer(map_response(with_headers));
+        .layer(from_fn(with_headers));
     // Not two routes, because `{*path}` would become one more parameter for the API.
     let choose = service_fn(move |request: Request| {
         let path = request.uri().path();
@@ -67,14 +67,23 @@ fn is_file(address: &Uri) -> bool {
     name.is_some_and(|name| name.contains('.'))
 }
 
-async fn with_headers(mut answer: Response) -> Response {
+async fn with_headers(request: Request, next: Next) -> Response {
+    // Only the fonts have their version in the address: `/fonts/name/v1/file` (ADR-0087).
+    let font = request.uri().path().strip_prefix("/fonts/");
+    let is_versioned = font.is_some_and(|font| font.contains('/'));
+    let mut answer = next.run(request).await;
+    let status = answer.status();
+    let caching = if is_versioned && (status.is_success() || status == StatusCode::NOT_MODIFIED) {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
     let headers = answer.headers_mut();
     for (name, value) in [
         (header::CONTENT_SECURITY_POLICY, SECURITY_POLICY),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "no-referrer"),
-        // The names of the files don't change with the version of the app.
-        (header::CACHE_CONTROL, "no-cache"),
+        (header::CACHE_CONTROL, caching),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
@@ -107,6 +116,9 @@ mod tests {
         let folder = tempfile::tempdir()?;
         fs::write(folder.path().join(START_PAGE), "start")?;
         fs::write(folder.path().join("app.wasm"), "program")?;
+        fs::create_dir_all(folder.path().join("fonts/noto/v1"))?;
+        fs::write(folder.path().join("fonts/noto/v1/a.woff2"), "letters")?;
+        fs::write(folder.path().join("fonts/OFL.txt"), "license")?;
         let api = Router::new()
             .route("/health", get(async || "health"))
             .route(
@@ -137,6 +149,18 @@ mod tests {
         assert_eq!(headers[header::CONTENT_SECURITY_POLICY], SECURITY_POLICY);
         let (_, headers, _) = ask(&router, "/app.wasm").await?;
         assert_eq!(headers[header::CONTENT_TYPE], "application/wasm");
+        for (uri, caching) in [
+            (
+                "/fonts/noto/v1/a.woff2",
+                "public, max-age=31536000, immutable",
+            ),
+            ("/fonts/noto/v1/missing.woff2", "no-cache"),
+            ("/fonts/OFL.txt", "no-cache"),
+            ("/app.wasm", "no-cache"),
+        ] {
+            let (_, headers, _) = ask(&router, uri).await?;
+            assert_eq!(headers[header::CACHE_CONTROL], caching, "{uri}");
+        }
         let (_, headers, _) = ask(&router, "/health").await?;
         assert!(!headers.contains_key(header::CONTENT_SECURITY_POLICY));
         Ok(())

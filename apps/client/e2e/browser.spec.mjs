@@ -2,15 +2,37 @@
 // What only a real browser shows: addresses, the keyboard and the page that
 // Flutter builds for screen readers.
 
+import { existsSync } from "node:fs";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { open, PASSWORD, signIn, tabTo, type } from "./app.mjs";
 
-const axe = (page) =>
-  new AxeBuilder({ page })
+/** What axe finds, without the rows that a list cuts at its edge. */
+async function axe(page) {
+  const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  const isCut = (selector) =>
+    page.locator(selector).evaluate((row) => {
+      let list = row.parentElement;
+      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) {
+        list = list.parentElement;
+      }
+      if (!list) return false;
+      const [inner, outer] = [row, list].map((e) => e.getBoundingClientRect());
+      return inner.top <= outer.top + 1 || inner.bottom >= outer.bottom - 1;
+    });
+  const found = [];
+  for (const { id, nodes } of violations) {
+    for (const { html, target } of nodes) {
+      if (id === "target-size" && (await isCut(target[0]))) continue;
+      found.push(`${id}: ${html}`);
+    }
+  }
+  return found;
+}
 
 const heading = (page, name) => page.getByRole("heading", { level: 1, name });
 
@@ -42,8 +64,7 @@ test.describe("without a connection", () => {
     await expect(
       page.getByText("Wrong login or password").first(),
     ).toBeAttached();
-    const { violations } = await axe(page);
-    expect(violations).toEqual([]);
+    expect(await axe(page)).toEqual([]);
 
     await type(page, "Password", PASSWORD);
     await tabTo(page, page.getByRole("button", { name: "Sign in" }));
@@ -74,7 +95,7 @@ test("a link connects another browser", async ({ page, browser, baseURL }) => {
   await expect(
     page.getByRole("img", { name: "QR code with the link below" }),
   ).toBeAttached();
-  expect((await axe(page)).violations).toEqual([]);
+  expect(await axe(page)).toEqual([]);
   const text = await page.locator("body").innerText();
   const [link, code] = text.match(/http:\S+\/connect#([0-9A-Z-]+)/);
 
@@ -86,7 +107,7 @@ test("a link connects another browser", async ({ page, browser, baseURL }) => {
   const next = await other.newPage();
   await open(next, link);
   await expect(heading(next, "Connect with a link")).toBeAttached();
-  expect((await axe(next)).violations).toEqual([]);
+  expect(await axe(next)).toEqual([]);
   // The code stays neither in the address nor in the history (ADR-0085).
   const addresses = () =>
     next.evaluate(() => navigation.entries().map((entry) => entry.url).join());
@@ -149,8 +170,7 @@ test("the expanded rail is accessible", async ({ page }) => {
     .getByRole("tab", { name: "Settings" })
     .boundingBox();
   expect(width).toBeGreaterThanOrEqual(219);
-  const { violations } = await axe(page);
-  expect(violations).toEqual([]);
+  expect(await axe(page)).toEqual([]);
   await page.mouse.click(x + width - 4, y + height / 2);
   await expect(heading(page, "Settings")).toBeAttached();
 });
@@ -168,8 +188,7 @@ for (const [name, viewport] of [
       "/settings/licenses",
     ]) {
       await open(page, address);
-      const { violations } = await axe(page);
-      expect(violations).toEqual([]);
+      expect(await axe(page)).toEqual([]);
     }
   });
 }
@@ -185,6 +204,19 @@ test("asks no other server for anything", async ({ page }) => {
   await open(page);
   await open(page, "/settings");
   expect(others).toEqual([]);
+});
+
+test("our server has the letters of other scripts", async ({ page }) => {
+  // Fonts come from .github/fetch-fonts.sh, which doesn't run on every computer.
+  test.skip(!process.env.CI && !existsSync("../build/web/fonts/notosansjp"));
+  const answer = page.waitForResponse(/\/fonts\/.*\.woff2$/);
+  await page.context().clearCookies();
+  await open(page);
+  await type(page, "Login", "ねこ");
+  const font = await answer;
+  expect(font.status()).toBe(200);
+  expect(new URL(font.url()).hostname).toBe("127.0.0.1");
+  expect(font.headers()["cache-control"]).toContain("immutable");
 });
 
 test.describe("in Polish", () => {

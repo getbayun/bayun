@@ -11,10 +11,11 @@ FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a63
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates curl git unzip xz-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY .github/install-flutter.sh .github/
+COPY .github/install-flutter.sh .github/fetch-fonts.sh .github/
 COPY pubspec.yaml ./
 RUN RUNNER_TEMP=/opt GITHUB_PATH=/dev/null .github/install-flutter.sh
 ENV PATH="/opt/flutter/bin:$PATH"
+RUN .github/fetch-fonts.sh /fonts
 COPY . .
 RUN flutter pub get --enforce-lockfile
 WORKDIR /src/apps/client
@@ -24,6 +25,7 @@ RUN flutter build web --release --no-web-resources-cdn && find build/web -type f
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /src/target/release/bayun /usr/local/bin/
 COPY --from=web /src/apps/client/build/web /web
+COPY --from=web /fonts /web/fonts
 # A new volume takes over the owner of these folders, so the server can write to them.
 COPY --from=build --chown=nonroot:nonroot /data /data
 COPY --from=build --chown=nonroot:nonroot /cache /cache
