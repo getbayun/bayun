@@ -107,3 +107,13 @@ Result: ADR-0014 and ADR-0078.
 - The documentation of https://github.com/guidepup/guidepup: how to run NVDA in a test.
 
 Result: ADR-0005.
+
+## Foundation of the app, 2026-12-28
+
+- https://github.com/google/fonts, commit 908abf8, folders `ofl/sofiasans` and `ofl/sofiasanscondensed`: the variable fonts Sofia Sans and Sofia Sans Condensed under the SIL OFL 1.1. We use them unchanged, under shorter file names.
+- https://pub.dev/packages/material_ui/changelog and https://pub.dev/packages/material_3_expressive: which expressive components exist.
+- https://docs.flutter.dev/app-architecture: how Flutter advises to divide an app.
+- `flutter create --empty`: the files for Android and the web.
+- The owner's list of packages from other projects.
+
+Result: ADR-0030, ADR-0031, ADR-0035, ADR-0080 and ADR-0081.

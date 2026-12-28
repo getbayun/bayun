@@ -55,6 +55,23 @@ Debug builds hold only file names and line numbers, which keeps the build folder
 
 CI treats warnings as errors. It also runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (licenses and advisories), [cargo-shear](https://github.com/Boshen/cargo-shear) (unused dependencies), [typos](https://github.com/crate-ci/typos) (spelling), [vacuum](https://github.com/daveshanley/vacuum) (description of the API), [zizmor](https://github.com/zizmorcore/zizmor) (workflow security), [hadolint](https://github.com/hadolint/hadolint) (Dockerfile) and [ShellCheck](https://github.com/koalaman/shellcheck) (shell scripts). Then it builds the Docker image and scans a small library with it.
 
+### The app
+
+The app is in `apps/client` and its look in `packages/design` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
+
+```sh
+flutter pub get
+dart format apps packages
+flutter analyze
+cd apps/client
+flutter test
+flutter run
+```
+
+CI also checks the licenses of packages with [very_good_cli](https://github.com/VeryGoodOpenSource/very_good_cli), and builds the app for the web and Android. A pull request runs only the checks for the folders it changes.
+
+### The database and the API
+
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:
 
 ```sh

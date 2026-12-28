@@ -19,6 +19,31 @@ env:
   SQLX_OFFLINE: "true"
 
 jobs:
+  # A pull request runs only the checks for the folders it changes (ADR-0060).
+  changes:
+    name: Changed folders
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.folders.outputs.server }}
+      app: ${{ steps.folders.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: folders
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Without a base this is a push to main, which runs everything.
+          differs() {
+            if [ -n "$BASE" ] && git diff --quiet "$BASE...HEAD" -- "$@" ':!*.md'; then echo false; else echo true; fi
+          }
+          {
+            echo "app=$(differs apps packages 'pubspec.*' analysis_options.yaml openapi.json .github)"
+            echo "server=$(differs . ':!apps' ':!packages' ':!pubspec.*' ':!analysis_options.yaml')"
+          } >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -58,6 +83,9 @@ jobs:
 
   test:
     name: Test
+    needs: changes
+    # When the first job fails, its answer is empty and the check runs.
+    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,6 +109,9 @@ jobs:
 
   queries:
     name: Queries match the migrations
+    needs: changes
+    # When the first job fails, its answer is empty and the check runs.
+    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: sqlite:///tmp/check.db
@@ -99,6 +130,9 @@ jobs:
 
   image:
     name: Docker image
+    needs: changes
+    # When the first job fails, its answer is empty and the check runs.
+    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,3 +142,57 @@ jobs:
         run: docker build --tag bayun .
       - name: Scan a library that is read-only
         run: .github/check-image.sh bayun
+
+  app:
+    name: App
+    needs: changes
+    # When the first job fails, its answer is empty and the check runs.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: .github/install-flutter.sh
+      - name: Install packages
+        run: flutter pub get --enforce-lockfile
+      - name: Formatting
+        run: dart format --output none --set-exit-if-changed apps packages
+      - name: Analysis
+        run: flutter analyze --fatal-infos --fatal-warnings
+      - name: Tests of the design package
+        working-directory: packages/design
+        run: flutter test
+      - name: Tests of the app
+        working-directory: apps/client
+        run: flutter test
+      - name: Licenses of packages
+        run: |
+          dart pub global activate very_good_cli 1.8.0
+          # Other licenses need an ADR (ADR-0016, ADR-0080).
+          very_good packages check licenses \
+            --dependency-type=direct-main,direct-dev,transitive \
+            --allowed=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,Zlib
+      - name: Build for the web
+        working-directory: apps/client
+        # Without the last option the app would load a part of itself from Google.
+        run: flutter build web --release --no-web-resources-cdn
+
+  android:
+    name: App for Android
+    needs: changes
+    # When the first job fails, its answer is empty and the check runs.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: .github/install-flutter.sh
+      - name: Install packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build
+        working-directory: apps/client
+        run: flutter build apk --debug

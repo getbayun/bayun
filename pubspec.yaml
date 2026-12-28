@@ -1,0 +1,15 @@
+name: bayun_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+  # Exact, because every new version goes through the test with NVDA (ADR-0005).
+  # CI installs this version.
+  flutter: 3.50.4
+
+workspace:
+  - apps/client
+  - packages/design
+
+dev_dependencies:
+  very_good_analysis: ^11.1.0

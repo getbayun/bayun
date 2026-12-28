@@ -1,0 +1,11 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+include: ../../analysis_options.yaml
+
+linter:
+  rules:
+    # Packages describe every public name. In the app only what isn't obvious.
+    public_member_api_docs: false

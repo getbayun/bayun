@@ -81,12 +81,12 @@ bayun/
 | 0027 | Tracker architecture | Proposed |
 | 0028 | MangaBaka as the first tracker | Proposed |
 | 0029 | Storing tracker tokens | Proposed |
-| 0030 | Visual language of the app | Proposed |
-| 0031 | Navigation and layout on different screens | Proposed |
+| 0030 | Visual language of the app | Accepted |
+| 0031 | Navigation and layout on different screens | Accepted |
 | 0032 | Accounts and profiles | Accepted |
 | 0033 | Roles and library access | Accepted |
 | 0034 | The clean room covers every similar project | Accepted |
-| 0035 | Theme based on Material 3 Expressive | Proposed |
+| 0035 | Theme based on Material 3 Expressive | Accepted |
 | 0036 | Accepting the list of ideas | Accepted |
 | 0037 | Podcasts and magazines in the model, support later | Accepted |
 | 0038 | Podcast and magazine model | Accepted |
@@ -131,6 +131,8 @@ bayun/
 | 0077 | How progress becomes a reading | Accepted |
 | 0078 | How the Mihon extension works | Accepted |
 | 0079 | Publishing the Mihon extension | Accepted |
+| 0080 | What the app is built from | Accepted |
+| 0081 | Layout of the app's code | Accepted |
 
 ## 5. MVP scope
 
@@ -494,4 +496,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Set up the Flutter app ([issue 61](https://github.com/getbayun/bayun/issues/61)). The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Set up the Flutter app ([issue 61](https://github.com/getbayun/bayun/issues/61)). The empty app with its theme is there. The API client, the navigation and the translations are next. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).

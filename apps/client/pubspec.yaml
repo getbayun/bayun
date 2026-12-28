@@ -1,0 +1,22 @@
+name: bayun
+description: Bayun, the app for reading and listening to your own library.
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  design:
+    path: ../../packages/design
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
