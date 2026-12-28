@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/features/settings/licenses_screen.dart';
+import 'package:bayun/routes.dart';
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,40 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LicensesScreen), findsNothing);
     expect(heading('Settings'), findsOneWidget);
+  });
+
+  testWidgets('the first row stands level with the menu of the rail', (
+    tester,
+  ) async {
+    const size = Size(1280, 800);
+    Rect at(Finder finder) => tester.getRect(finder);
+    final menu = find.byIcon(Icons.menu);
+    for (final (address, title) in [
+      (Routes.library, 'Library'),
+      (Routes.settings, 'Settings'),
+    ]) {
+      await startApp(
+        tester,
+        connection: connectedToTavi,
+        address: address,
+        size: size,
+      );
+      expect(at(heading(title)).center.dy, at(menu).center.dy);
+    }
+    for (final (address, title) in [
+      (Routes.addDevice, 'Connect a device'),
+      (Routes.licenses, 'Open source licenses'),
+    ]) {
+      await startApp(
+        tester,
+        connection: connectedToTavi,
+        address: address,
+        size: size,
+      );
+      final arrow = at(find.byType(BackButtonIcon));
+      expect(arrow.center.dy, at(menu).center.dy);
+      expect(at(heading(title)).left, arrow.left);
+    }
   });
 
   testWidgets('sets the title of the window', (tester) async {
