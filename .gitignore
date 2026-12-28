@@ -3,3 +3,6 @@
 *.db-shm
 *.db-wal
 .env
+.dart_tool/
+build/
+coverage/

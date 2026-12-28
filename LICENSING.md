@@ -5,7 +5,8 @@
 | `apps/` and `packages/` (app, design package, API client) | [MPL-2.0](LICENSES/MPL-2.0.txt) |
 | everything else, including the server in `crates/` | [AGPL-3.0-only](LICENSE) |
 | `CODE_OF_CONDUCT.md` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| `assets/logo/` and the name Bayun | not covered by the code licenses |
+| `packages/design/fonts/` | [SIL OFL 1.1](packages/design/fonts/OFL.txt) |
+| `assets/logo/`, its copies among the icons of the app and the name Bayun | not covered by the code licenses |
 
 The logo is in the repository so that Bayun can be built and documented. Usage rules for the name and logo will be published in a brand book. The wordmark was made with Sofia Sans Condensed, licensed under the [SIL OFL 1.1](assets/logo/OFL-Sofia-Sans.txt).
 
