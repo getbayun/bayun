@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:bayun/data/connection.dart';
 import 'package:bayun/features/devices/qr_code.dart';
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
@@ -25,11 +26,12 @@ void main() {
     WidgetTester tester, {
     Palette palette = Palette.light,
     double text = 1,
+    Connection? connection,
   }) async {
     await startApp(
       tester,
       server: server,
-      connection: connectedToTavi,
+      connection: connection ?? connectedToTavi,
       palette: palette,
       text: text,
       address: '/settings',
@@ -79,6 +81,23 @@ void main() {
       'device_name': 'Phone of Mira',
       'profile_id': '2',
     });
+  });
+
+  testWidgets('warns about an address of this device', (tester) async {
+    final warning = find.textContaining('works only on this device');
+    await start(tester);
+    expect(warning, findsNothing);
+    await start(
+      tester,
+      connection: Connection(
+        server: Uri.parse('http://127.0.0.1:7296'),
+        token: 'secret',
+        deviceId: '7',
+        profileId: '1',
+        profileName: 'Tavi',
+      ),
+    );
+    expect(warning, findsOneWidget);
   });
 
   testWidgets('hides a link that no longer works', (tester) async {
