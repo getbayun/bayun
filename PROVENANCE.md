@@ -99,3 +99,11 @@ Result: `CODE_OF_CONDUCT.md`, `ACCESSIBILITY.md` and `.github/ISSUE_TEMPLATE/`.
 - `CONTRIBUTING.md` of https://github.com/keiyoushi/extensions-source: when Mihon calls an extension and what it expects. We didn't open the code of any extension, and of Mihon we read only the documentation and the changelog.
 
 Result: ADR-0014 and ADR-0078.
+
+## Trial of Flutter Web, 2026-12-28
+
+- https://docs.flutter.dev/ui/accessibility/web-accessibility and the changelog of `material_ui`: what Flutter does by itself.
+- The open issues of https://github.com/flutter/flutter about accessibility on the web: what the trial had to check.
+- The documentation of https://github.com/guidepup/guidepup: how to run NVDA in a test.
+
+Result: ADR-0005.
