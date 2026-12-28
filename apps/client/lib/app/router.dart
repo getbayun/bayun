@@ -8,6 +8,7 @@ import 'package:bayun/features/connect/link_screen.dart';
 import 'package:bayun/features/connect/profiles_screen.dart';
 import 'package:bayun/features/devices/add_device_screen.dart';
 import 'package:bayun/features/library/library_screen.dart';
+import 'package:bayun/features/library/series_screen.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
@@ -118,7 +119,15 @@ GoRouter _createRouter(
           routes: [
             GoRoute(
               path: Routes.library,
-              builder: (context, state) => const LibraryScreen(),
+              builder: (context, state) =>
+                  LibraryScreen(search: state.uri.queryParameters['q'] ?? ''),
+              routes: [
+                GoRoute(
+                  path: 'series/:id',
+                  builder: (context, state) =>
+                      SeriesScreen(state.pathParameters['id']!),
+                ),
+              ],
             ),
           ],
         ),

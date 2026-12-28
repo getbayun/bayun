@@ -8,6 +8,7 @@ import 'package:bayun/shared/screen_heading.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
@@ -65,3 +66,11 @@ Future<void> startApp(
 
 /// The main heading of a screen, not the same name in the navigation.
 Finder heading(String text) => find.widgetWithText(ScreenHeading, text);
+
+/// The address of the open screen.
+String addressOf(WidgetTester tester) =>
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .toString();

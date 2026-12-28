@@ -120,6 +120,45 @@ test("a link connects another browser", async ({ page, browser, baseURL }) => {
   await other.close();
 });
 
+test("finds a comic and shows its progress", async ({ page }) => {
+  await open(page);
+  const next = page.getByRole("button", { name: /Senvar.*Volume 2.*Next to read/s });
+  await expect(next).toBeAttached();
+  await expect(
+    page.getByRole("button", { name: /Moon Lantern.*Volume 1.*Page 2 of 5/s }),
+  ).toBeAttached();
+  await expect(page.getByText("The Quiet Kiln")).toBeAttached();
+
+  // The covers came with the cookie, from this server.
+  const covers = () => page.evaluate(() =>
+    performance.getEntriesByType("resource")
+      .filter((one) => one.name.includes("/thumbnail"))
+      .map((one) => one.responseStatus));
+  // They come after the names.
+  await expect.poll(async () => (await covers()).length).toBeGreaterThan(2);
+  expect(new Set(await covers())).toEqual(new Set([200]));
+
+  const steps = await page.evaluate(() => history.length);
+  await type(page, "Search the library", "senv", "searchbox");
+  const series = page.getByRole("button", { name: /Senvar.*1 of 4 read/s });
+  await expect(series).toBeAttached();
+  await expect(page.getByText("The Quiet Kiln")).not.toBeAttached();
+  await expect(page).toHaveURL(/\?q=senv$/);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await tabTo(page, series);
+  await page.keyboard.press("Enter");
+  await expect(heading(page, "Senvar")).toBeAttached();
+  await expect(page.getByRole("heading", { level: 2, name: "Chapters" })).toBeAttached();
+  await expect(page.getByText(/Volume 1.*Read/s).first()).toBeAttached();
+  expect(await axe(page)).toEqual([]);
+
+  await page.goBack();
+  await expect(heading(page, "Library")).toBeAttached();
+  await expect(page).toHaveURL(/\?q=senv$/);
+  await expect(series).toBeAttached();
+});
+
 test("shows that it is loading until the first screen", async ({ page }) => {
   const loading = page.getByRole("progressbar", { name: "Bayun" });
   let release;

@@ -372,7 +372,7 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/series/{id}` | a series with all its titles |
 | POST | `/api/v1/admin/series/{id}/titles` | add a title to a series (admin) |
 | DELETE | `/api/v1/admin/titles/{id}` | delete an added title (admin) |
-| GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series, with the place of the profile |
+| GET | `/api/v1/works?q=&kind=&series_id=&without_series=&library_id=&cursor=` | works, also without a series, with the place of the profile |
 | GET | `/api/v1/continue-reading?cursor=` | the started or the next work of each series, the last read first (ADR-0086) |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
 | PATCH | `/api/v1/admin/editions/{id}` | correct the edition, line and coverage (admin); a scan leaves the sent fields alone |
@@ -505,4 +505,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Browse the library in the app ([issue 63](https://github.com/getbayun/bayun/issues/63)). The app connects to a server with a password, a link or a QR code and remembers the device and the profile. CI tests it with a real server and NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Read comics in the app ([issue 64](https://github.com/getbayun/bayun/issues/64)). The app connects to a server with a password, a link or a QR code and remembers the device and the profile. It shows the library with progress, searches it and shows what to read next, but a volume or chapter can't be opened yet. CI tests it with a real server and NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).

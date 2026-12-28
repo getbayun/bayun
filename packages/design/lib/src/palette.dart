@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:ui';
+import 'package:material_ui/material_ui.dart';
 
 /// The colours of one theme. ADR-0030 has the table and the reasons.
 enum Palette {
@@ -41,6 +41,11 @@ enum Palette {
     required this.bookmark,
     required this.editionEdges,
   });
+
+  /// The colours of the current theme.
+  static Palette of(BuildContext context) => values.singleWhere(
+    (palette) => palette.brightness == Theme.of(context).brightness,
+  );
 
   /// Whether these are the colours of the light or the dark theme.
   final Brightness brightness;

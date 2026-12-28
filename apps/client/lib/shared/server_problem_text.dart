@@ -14,6 +14,7 @@ String serverProblemText(AppLocalizations l10n, ServerProblem problem) =>
       ServerProblem.wrongCode => l10n.problemWrongCode,
       ServerProblem.tooManyAttempts => l10n.problemTooManyAttempts,
       ServerProblem.signedOut => l10n.problemSignedOut,
+      ServerProblem.notFound => l10n.problemNotFound,
       ServerProblem.unknown => l10n.problemUnknown,
     };
 

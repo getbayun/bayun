@@ -32,6 +32,8 @@ pub struct CatalogueFilter {
     pub library: Option<LibraryId>,
     /// Only works with an edition of this kind. Series ignore it.
     pub kind: Option<Kind>,
+    /// Only works that aren't in any series. Series ignore it.
+    pub without_series: bool,
 }
 
 impl CatalogueFilter {
@@ -599,13 +601,16 @@ impl Database {
                                   AND cover.fingerprint = shown.fingerprint
                    WHERE (work.sort_title, work.id) > (?4, ?5)
                      AND (?6 IS NULL OR instr(work.search_title, ?6) > 0)
-                   ORDER BY work.sort_title, work.id LIMIT ?7"#,
+                     AND (NOT ?7 OR NOT EXISTS (
+                         SELECT 1 FROM series_work WHERE work_id = work.id))
+                   ORDER BY work.sort_title, work.id LIMIT ?8"#,
                 kind,
                 filter.library,
                 profile,
                 after.name,
                 after.id,
                 text,
+                filter.without_series,
                 limit,
             )
             .fetch_all(&self.reader)

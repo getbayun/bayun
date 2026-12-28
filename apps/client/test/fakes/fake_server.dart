@@ -6,6 +6,8 @@ import 'package:bayun/data/connection.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'fake_library.dart';
+
 /// The Bayun server without a network. It answers only what a test needs.
 class FakeServer {
   /// Where it listens. Nothing answers at other addresses.
@@ -27,6 +29,12 @@ class FakeServer {
 
   /// The status of every answer, without a problem that Bayun would send.
   int? proxyError;
+
+  /// What the profile can read.
+  FakeLibrary library = FakeLibrary();
+
+  /// What a profile can read instead of [library], by its ID.
+  final libraries = <String, FakeLibrary>{};
 
   /// Of the server. Empty for one from before 0.1.0, which doesn't say it.
   String version = '0.1.0';
@@ -78,6 +86,13 @@ class FakeServer {
         'expires_at': codeExpiresAt,
       }),
       ('DELETE', '/api/v1/tokens/7') => http.Response('', 204),
+      ('GET', _) => switch ((libraries[request.headers['X-Profile-Id']] ??
+              library)
+          .answer(request.url)) {
+        final List<int> picture => http.Response.bytes(picture, 200),
+        final Map<String, Object?> body => _json(200, body),
+        _ => _problem(404, 'not-found'),
+      },
       _ => _problem(404, 'not-found'),
     };
   });
