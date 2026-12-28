@@ -133,3 +133,13 @@ This is a port, not clean room. We read the code of Compose Material 3, which is
 - The code of `NavigationRail` in `material_ui` 1.14.0, under the BSD license: how it describes itself to a screen reader and draws its ripple.
 
 Result: `packages/m3e` and ADR-0082. The differences from the original are in `packages/m3e/README.md`.
+
+## Text field, 2026-12-28
+
+This is a port, not clean room, like the navigation rail.
+
+- https://github.com/androidx/androidx, commit aa25a16, folder `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3`: `TextFieldDefaults.kt`, `TextFieldImpl.kt`, and in `tokens` the file `FilledTextFieldTokens.kt`. To compare the buttons, we also read `Button.kt` and the `Button*Tokens.kt` files, but ported nothing from them.
+- https://m3.material.io/components/text-fields and https://m3.material.io/components/buttons: the specs, guidelines and accessibility pages.
+- The code of the text field and the buttons in `material_ui` 1.14.0 and of the text field in `material_3_expressive` 1.2.5, to see what they already do.
+
+Result: the text field in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.

@@ -183,11 +183,18 @@ void main() {
     });
   }
 
-  testWidgets('fits a phone at 200% text size', (tester) async {
-    server.address = Uri.parse('http://bayun.local');
-    await startApp(tester, server: server, text: 2);
-    await findServer(tester, 'bayun.local');
-    await signIn(tester, password: 'wrong');
-    expect(tester.takeException(), isNull);
-  });
+  for (final (side, size) in [
+    ('upright', const Size(360, 640)),
+    ('on its side', const Size(640, 360)),
+  ]) {
+    testWidgets('fits a phone $side at 200% text size', (tester) async {
+      server.address = Uri.parse('http://bayun.local');
+      await startApp(tester, server: server, text: 2, size: size);
+      await findServer(tester, 'bayun.local');
+      await press(tester, find.widgetWithText(FilledButton, 'Sign in'));
+      expect(find.text('Fill in this field'), findsNWidgets(2));
+      await signIn(tester, password: 'wrong');
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

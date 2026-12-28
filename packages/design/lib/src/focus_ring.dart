@@ -60,7 +60,7 @@ class _FocusRingState extends State<FocusRing> {
         focus is FocusScopeNode) {
       return null;
     }
-    // A text field shows its focus with its own, thicker border.
+    // A text field draws its own line around the whole field.
     if (focus.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return null;
     }

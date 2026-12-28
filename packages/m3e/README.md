@@ -49,9 +49,35 @@ Bayun doesn't use them yet:
 - the narrow collapsed rail, 80 dp wide
 - colours and shapes of its own, except the background
 
+## Text field
+
+`expressiveTextFieldTheme` is a port of `roundedShape` and `tonalColors` from `TextFieldDefaults`, read at commit [`aa25a16`](https://github.com/androidx/androidx/tree/aa25a16c3e33385cb5cd5a12261e4aee2fc312a4/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3). As in Compose, the expressive field is the usual one with another shape and other colours, so this is a theme for `TextField` from `material_ui` and not a widget. `ConnectedTextFields` groups fields that belong together. The guidelines are at <https://m3.material.io/components/text-fields/overview>, read on 2026-12-28.
+
+We didn't take `M3ETextField` from `material_3_expressive` 1.2.5. It has the older shape by default, and its constructor takes no `autofillHints`, so a password manager can't tell a login from a password.
+
+### Differences
+
+| What | Compose or the guidelines | Here | Why |
+|---|---|---|---|
+| Focus | Compose and the guidelines: only the cursor, and the label moves up | also a line of 2 dp around the field | ADR-0063 requires a visible focus, and a field that is only for reading may show no cursor. |
+| Corners | Compose: 12 dp, a placeholder until the token is ready. Guidelines: 16 dp | 16 dp | Follows the guidelines. |
+| Fill on a similar background | Guidelines: use an outlined field instead | the filled one | The colours come from the app. In Bayun the fill is close to the background, and the owner chose this look. The label inside, which is always visible, shows where the field is. |
+| Space above the supporting text | Compose: 4 dp. Guidelines: 2 dp | 4 dp | It is fixed in `material_ui`, and the same as in Compose. |
+| Icon at the end | Guidelines: 16 dp from the edge | 12 dp | The button around it is 48 dp wide, as in Compose. |
+| Error icon | Guidelines: show one. Compose: the caller decides | the caller decides | The message under the field already says it in words. |
+| Label of a wrong value under the mouse | Compose: the error colour | `onErrorContainer` | The error colour has less than 4.5:1 on the darker fill. |
+| Error in connected fields | Guidelines: one line only, otherwise don't connect them | it can wrap | At 200% text even a short message needs two lines, and cutting it would hide it. |
+| Reaction to a wrong value | none | the message slides in and the label shakes, as in `material_ui` | It belongs to the field of `material_ui`. |
+
+### Parts that wait
+
+- the outlined expressive field
+- a button that clears the field
+- fields next to each other in one group
+
 ## Not ported
 
-Only the navigation rail is ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
+The navigation rail and the text field are ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
 
 | Component | In Compose | In `material_ui` | In `material_3_expressive` 1.2.5 |
 |---|---|---|---|
@@ -69,9 +95,15 @@ Only the navigation rail is ported. This is what else M3E has, compared with `ma
 | Lists | `SegmentedListItem` | [open](https://github.com/flutter/flutter/issues/196232) | `M3EListItem` |
 | Menus | `DropdownMenuPopup`, `DropdownMenuGroup` | [open](https://github.com/flutter/flutter/issues/196231) | `M3EMenu` |
 | Search | `AppBarWithSearch`, `ExpandedFullScreenContainedSearchBar` | [open](https://github.com/flutter/flutter/issues/198543) | `M3ESearchBar` |
-| Text fields | `TextField` | [open](https://github.com/flutter/flutter/issues/199315) | `M3ETextField` |
 | Chips | `AssistChip`, `FilterChip` and others | [open](https://github.com/flutter/flutter/issues/198542) | `M3EChip` |
 | Time pickers | `TimePicker`, `TimeScroll` | [open](https://github.com/flutter/flutter/issues/197016) | `M3ETimePickerDialog` |
 | Scroll fields | `ScrollField` | [open](https://github.com/flutter/flutter/issues/197015) | nothing |
 
 `material_ui` already has the expressive colours, typography, shapes, springs, common buttons, icon buttons, basic floating button and loading indicator.
+
+We compared its common buttons with the guidelines and with Compose on 2026-12-28. Icon buttons weren't a part of it. Heights, padding, corners and the shape of a pressed button match in all five styles and sizes, and a test in `packages/design` keeps it that way. The colours match too, except for a disabled label. We left these differences, because each is small and a port of all the buttons isn't worth it:
+
+- The shape changes in 200 ms and not on a spring.
+- A button under the mouse gets only the darker or lighter layer. In Compose it also gets a slight shadow, except for outlined and text buttons.
+- The label of a disabled button has the colour `onSurface`, in Compose `onSurfaceVariant`. Both are at 38%.
+- In Bayun, the labels of large and extra large buttons, which it doesn't use yet, would get the font of headings.
