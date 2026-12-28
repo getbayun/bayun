@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { open, tabTo } from "./app.mjs";
+import { open, PASSWORD, signIn, tabTo, type } from "./app.mjs";
 
 const axe = (page) =>
   new AxeBuilder({ page })
@@ -27,6 +27,42 @@ test("every screen has an address, a title and a way back", async ({ page }) => 
   await expect(heading(page, "Settings")).toBeAttached();
   await page.goBack();
   await expect(heading(page, "Library")).toBeAttached();
+});
+
+test.describe("without a connection", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("signs in with the keyboard, stays and signs out", async ({ page }) => {
+    await open(page, "/settings");
+    await expect(page).toHaveTitle("Sign in · Bayun");
+    await expect(heading(page, "Sign in")).toBeAttached();
+
+    await signIn(page, "wrong password");
+    // On the screen, and for a moment in an announcement for screen readers.
+    await expect(
+      page.getByText("Wrong login or password").first(),
+    ).toBeAttached();
+    const { violations } = await axe(page);
+    expect(violations).toEqual([]);
+
+    await type(page, "Password", PASSWORD);
+    await tabTo(page, page.getByRole("button", { name: "Sign in" }));
+    await page.keyboard.press("Enter");
+    await expect(heading(page, "Settings")).toBeAttached();
+    expect(page.url()).toMatch(/8321\/settings$/);
+
+    // Scripts never see the token (ADR-0083).
+    const [cookie] = await page.context().cookies(`${page.url()}/../api`);
+    expect(cookie.httpOnly).toBe(true);
+    const seen = await page.evaluate(() => JSON.stringify(localStorage) + document.cookie);
+    expect(seen).not.toContain(cookie.value);
+
+    await page.reload();
+    await expect(heading(page, "Settings")).toBeAttached();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(heading(page, "Sign in")).toBeAttached();
+    expect(await page.context().cookies()).toEqual([]);
+  });
 });
 
 test("shows that it is loading until the first screen", async ({ page }) => {

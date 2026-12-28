@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:convert';
+
+import 'package:bayun/data/connection.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// The Bayun server without a network. It answers only what a test needs.
+class FakeServer {
+  /// Where it listens. Nothing answers at other addresses.
+  Uri address = Uri.parse('https://bayun.example.org');
+
+  List<String> profiles = ['Tavi'];
+
+  /// The only profile that the next device can use.
+  String? onlyProfile;
+
+  /// Set to `false` to disconnect the device or the network.
+  bool knowsToken = true;
+  bool isOnline = true;
+
+  /// The status of every answer, without a problem that Bayun would send.
+  int? proxyError;
+
+  final requests = <http.Request>[];
+
+  late final http.Client client = MockClient((request) async {
+    requests.add(request);
+    final isHere = request.url.toString().startsWith('$address/');
+    if (!isOnline || !isHere) throw http.ClientException('no answer');
+    if (proxyError case final status?) return http.Response('<html>', status);
+    final path = request.url.path.substring(address.path.length);
+    return switch ((request.method, path)) {
+      ('GET', '/health') => _json(200, {'status': 'ok'}),
+      ('POST', '/api/v1/tokens') => _signIn(request),
+      _ when !knowsToken => _problem(401, 'unauthorized'),
+      ('GET', '/api/v1/profiles') => _json(200, {
+        'items': [
+          for (final (index, name) in profiles.indexed)
+            {
+              'id': '${index + 1}',
+              'name': name,
+              'library_ids': <String>[],
+              'saves_history': true,
+            },
+        ],
+        'next_cursor': null,
+      }),
+      ('DELETE', '/api/v1/tokens/7') => http.Response('', 204),
+      _ => _problem(404, 'not-found'),
+    };
+  });
+
+  http.Response _signIn(http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    if (body['password'] != 'correct horse') {
+      return _problem(401, 'wrong-password');
+    }
+    return _json(201, {
+      'token': body['in_cookie']! as bool ? null : 'secret',
+      'device': {
+        'id': '7',
+        'device_name': body['device_name'],
+        'profile_id': onlyProfile,
+        'created_at': '2026-12-28T12:00:00.000Z',
+      },
+    });
+  }
+
+  static http.Response _json(int status, Map<String, Object?> body) =>
+      http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+
+  static http.Response _problem(int status, String type) => http.Response(
+    jsonEncode({
+      'type': 'https://getbayun.com/problems/$type',
+      'title': type,
+      'status': status,
+      'detail': null,
+    }),
+    status,
+    headers: {'content-type': 'application/problem+json'},
+  );
+}
+
+/// Keeps the connection in memory.
+class FakeConnectionStore implements ConnectionStore {
+  Connection? saved;
+
+  @override
+  Future<Connection?> read() async => saved;
+
+  @override
+  Future<void> write(Connection connection) async => saved = connection;
+
+  @override
+  Future<void> clear() async => saved = null;
+}

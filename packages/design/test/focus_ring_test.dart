@@ -70,6 +70,19 @@ void main() {
     expect(ring(tester), before.translate(0, -50));
   });
 
+  testWidgets('leaves a text field its own border', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => FocusRing(child: child!),
+        home: const Scaffold(body: TextField(autofocus: true)),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
+    expect(ring(tester), isNull);
+  });
+
   testWidgets('disappears after a touch', (tester) async {
     await pumpButtons(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

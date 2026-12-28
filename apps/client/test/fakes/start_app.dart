@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'package:bayun/app/app.dart';
+import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/server.dart';
+import 'package:bayun/shared/screen_heading.dart';
+import 'package:design/design.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+final connectedToTavi = Connection(
+  server: Uri.parse('https://bayun.example.org'),
+  token: 'secret',
+  deviceId: '7',
+  profileId: '1',
+  profileName: 'Tavi',
+);
+
+/// Starts the whole app. Without [connection] it isn't connected.
+Future<void> startApp(
+  WidgetTester tester, {
+  Connection? connection,
+  FakeServer? server,
+  Uri? ownServer,
+  String language = 'en',
+  Palette palette = Palette.light,
+  double text = 1,
+  Size size = const Size(360, 640),
+  String address = '/',
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher
+    ..localesTestValue = [Locale(language)]
+    ..platformBrightnessTestValue = palette.brightness
+    ..textScaleFactorTestValue = text
+    ..defaultRouteNameTestValue = address;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        savedConnectionProvider.overrideWithValue(connection),
+        connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
+        httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
+        ownServerProvider.overrideWithValue(ownServer),
+      ],
+      child: const BayunApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The main heading of a screen, not the same name in the navigation.
+Finder heading(String text) => find.widgetWithText(ScreenHeading, text);

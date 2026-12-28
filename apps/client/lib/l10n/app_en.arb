@@ -4,9 +4,9 @@
   "@libraryTitle": {
     "description": "Name of the place with all comics and books. Shown in the navigation and as a heading."
   },
-  "libraryEmpty": "Your series will appear here once you can connect a server.",
+  "libraryEmpty": "Your series will appear here in the next version.",
   "@libraryEmpty": {
-    "description": "Shown in the library while the app has no server."
+    "description": "Shown in the library until the app can show series."
   },
   "settingsTitle": "Settings",
   "@settingsTitle": {
@@ -36,5 +36,130 @@
   "loading": "Loading",
   "@loading": {
     "description": "What a screen reader says while a screen loads."
+  },
+  "connectTitle": "Connect to a server",
+  "@connectTitle": {
+    "description": "Heading of the first screen, where a person connects the app to their server."
+  },
+  "serverAddress": "Server address",
+  "@serverAddress": {
+    "description": "Label of the field for the address of the server."
+  },
+  "serverAddressHint": "For example bayun.example.org or 192.168.1.10:7296",
+  "@serverAddressHint": {
+    "description": "Help under the field for the address of the server."
+  },
+  "next": "Next",
+  "@next": {
+    "description": "Button that goes to the next step."
+  },
+  "signInTitle": "Sign in",
+  "@signInTitle": {
+    "description": "Heading of the screen with a login and password, and its button."
+  },
+  "changeServer": "Change server",
+  "@changeServer": {
+    "description": "Button that goes back to the address of the server."
+  },
+  "notEncrypted": "The connection to this server isn't encrypted. Someone in the same network could read your password. Continue only in a network that you trust.",
+  "@notEncrypted": {
+    "description": "Warning before signing in to a server without HTTPS."
+  },
+  "login": "Login",
+  "@login": {
+    "description": "Label of the field for the name of the account."
+  },
+  "password": "Password",
+  "@password": {
+    "description": "Label of the field for the password."
+  },
+  "showPassword": "Show password",
+  "@showPassword": {
+    "description": "Button that shows the typed password."
+  },
+  "hidePassword": "Hide password",
+  "@hidePassword": {
+    "description": "Button that hides the typed password."
+  },
+  "deviceName": "Name of this device",
+  "@deviceName": {
+    "description": "Label of the field for the name that the device has on the list of devices."
+  },
+  "deviceNameDefault": "Bayun on {system}",
+  "@deviceNameDefault": {
+    "description": "The name of the device before a person changes it. The system is a name such as Android.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldEmpty": "Fill in this field",
+  "@fieldEmpty": {
+    "description": "Error under a field that has to be filled in."
+  },
+  "chooseProfileTitle": "Who's reading?",
+  "@chooseProfileTitle": {
+    "description": "Heading of the screen where a person chooses their profile."
+  },
+  "changeProfile": "Change profile",
+  "@changeProfile": {
+    "description": "Button in the settings that opens the choice of a profile."
+  },
+  "signOut": "Sign out",
+  "@signOut": {
+    "description": "Button that disconnects this device from the server."
+  },
+  "signOutAnyway": "Sign out anyway",
+  "@signOutAnyway": {
+    "description": "Button that forgets the server although it can't be told about it."
+  },
+  "signOutFailed": "The server doesn't know yet that this device is signed out. You can sign out anyway and later remove it from another device.",
+  "@signOutFailed": {
+    "description": "Shown when the server couldn't be told that the device is signed out."
+  },
+  "connectedServer": "Server",
+  "@connectedServer": {
+    "description": "Label before the address of the connected server."
+  },
+  "currentProfile": "Profile",
+  "@currentProfile": {
+    "description": "Label before the name of the person who reads."
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Button that repeats what failed."
+  },
+  "problemWrongAddress": "This isn't an address of a server",
+  "@problemWrongAddress": {
+    "description": "Error for an address that can't be read."
+  },
+  "problemUnreachable": "The server doesn't answer. Check the address and your network.",
+  "@problemUnreachable": {
+    "description": "Error when the server can't be reached."
+  },
+  "problemNotBayun": "Something else than Bayun answers at this address",
+  "@problemNotBayun": {
+    "description": "Error when the address belongs to another program."
+  },
+  "problemWrongPassword": "Wrong login or password",
+  "@problemWrongPassword": {
+    "description": "Error after signing in with wrong data. The server doesn't say which one is wrong."
+  },
+  "problemTooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+  "@problemTooManyAttempts": {
+    "description": "Error when the server blocks more attempts for a while."
+  },
+  "problemSignedOut": "This device was disconnected from the server",
+  "@problemSignedOut": {
+    "description": "Error when the server doesn't know the device any more."
+  },
+  "problemUnknown": "The server has a problem. Try again later.",
+  "@problemUnknown": {
+    "description": "Error for a fault of the server."
+  },
+  "deviceNameBrowser": "Bayun in a browser",
+  "@deviceNameBrowser": {
+    "description": "The name of a browser on the list of devices before a person changes it."
   }
 }

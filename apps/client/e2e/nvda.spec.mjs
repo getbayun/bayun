@@ -5,12 +5,13 @@
 import { nvdaTest as test } from "@guidepup/playwright";
 import { expect } from "@playwright/test";
 
-import { open } from "./app.mjs";
+import { LOGIN, open, PASSWORD } from "./app.mjs";
 
 // Everything NVDA says, not only the first phrase after a key.
 test.use({ nvdaStartOptions: { capture: true } });
 
-test("move between the main places", async ({ page, nvda }) => {
+/** Opens an address and returns ways to press keys and hear the answer. */
+async function start(page, nvda, address) {
   const press = async (key, wait = 1200) => {
     const before = (await nvda.spokenPhraseLog()).length;
     await nvda.press(key);
@@ -27,20 +28,54 @@ test("move between the main places", async ({ page, nvda }) => {
     throw new Error(`NVDA never said ${pattern}`);
   };
 
-  await open(page);
+  await open(page, address);
   await page.waitForTimeout(2000);
   await nvda.navigateToWebContent();
   // The line above leaves NVDA in focus mode, because the first control is a
   // tab. NVDA starts a new page in browse mode, as it does for a person.
   await page.reload();
-  await open(page);
+  await open(page, address);
   await page.waitForTimeout(3000);
-
   await press("Control+Home");
+  return { press, pressUntil };
+}
+
+test("move between the main places", async ({ page, nvda }) => {
+  const { press, pressUntil } = await start(page, nvda, "/");
   expect(await press("1")).toMatch(/Library.*heading.*level 1|heading.*level 1.*Library/);
   await press("Control+Home");
   expect(await pressUntil("Tab", /Settings/)).toMatch(/tab/i);
   await press("Enter", 2000);
   await expect(page).toHaveTitle("Settings · Bayun");
   expect(await pressUntil("Tab", /Open source licenses/)).toMatch(/button/i);
+});
+
+test.describe("without a connection", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("sign in", async ({ page, nvda }) => {
+    const { press, pressUntil } = await start(page, nvda, "/");
+    const type = async (text) => {
+      await nvda.type(text);
+      await page.waitForTimeout(1000);
+    };
+
+    expect(await pressUntil("Tab", /Login/)).toMatch(/edit/i);
+    await type(LOGIN);
+    expect(await pressUntil("Tab", /Password/)).toMatch(/edit.*protected|protected.*edit/i);
+    await type("wrong password");
+    expect(await press("Tab")).toMatch(/Show password.*button|button.*Show password/i);
+    await pressUntil("Tab", /Name of this device/);
+    expect(await pressUntil("Tab", /Sign in/)).toMatch(/button/i);
+    // The error is read without moving the focus.
+    expect(await press("Enter", 6000)).toMatch(/Wrong login or password/);
+
+    await pressUntil("Shift+Tab", /Password.*protected|protected.*Password/i);
+    await press("Control+a");
+    await type(PASSWORD);
+    await pressUntil("Tab", /Name of this device/);
+    await pressUntil("Tab", /Sign in/);
+    await press("Enter", 6000);
+    await expect(page).toHaveTitle("Library · Bayun");
+  });
 });

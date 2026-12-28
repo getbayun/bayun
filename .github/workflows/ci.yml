@@ -201,7 +201,7 @@ jobs:
     name: App in a browser with NVDA
     needs: app
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -214,6 +214,9 @@ jobs:
         with:
           name: web
           path: apps/client/build/web
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the server
+        run: cargo build --package bayun-server --locked
       - name: Install the browser and NVDA
         run: |
           npm ci --no-audit --no-fund
