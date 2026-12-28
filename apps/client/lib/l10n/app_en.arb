@@ -45,7 +45,7 @@
   "@serverAddress": {
     "description": "Label of the field for the address of the server."
   },
-  "serverAddressHint": "For example bayun.example.org or 192.168.1.10:7296",
+  "serverAddressHint": "For example bayun.example.org or 192.168.1.10:7296. You can also paste a link from another device.",
   "@serverAddressHint": {
     "description": "Help under the field for the address of the server."
   },
@@ -65,7 +65,7 @@
   "@changeServer": {
     "description": "Button that goes back to the address of the server."
   },
-  "notEncrypted": "The connection to this server isn't encrypted. Someone in the same network could read your password. Continue only in a network that you trust.",
+  "notEncrypted": "The connection to this server isn't encrypted. Someone in the same network could read everything you send, also your password. Continue only in a network that you trust.",
   "@notEncrypted": {
     "description": "Warning before signing in to a server without HTTPS."
   },
@@ -165,5 +165,112 @@
   "deviceNameBrowser": "Bayun in a browser",
   "@deviceNameBrowser": {
     "description": "The name of a browser on the list of devices before a person changes it."
+  },
+  "linkTitle": "Connect with a link",
+  "@linkTitle": {
+    "description": "Heading of the screen that a link from another device opens."
+  },
+  "linkServer": "This link connects to the server:",
+  "@linkServer": {
+    "description": "Before the address of the server, on its own line."
+  },
+  "linkConnect": "Connect this device",
+  "@linkConnect": {
+    "description": "Button that uses the link in the app."
+  },
+  "linkConnectBrowser": "Connect this browser",
+  "@linkConnectBrowser": {
+    "description": "Button that uses the link in a browser."
+  },
+  "linkOpenApp": "Open in the Bayun app",
+  "@linkOpenApp": {
+    "description": "Button that passes the link from a browser to the app on the phone."
+  },
+  "linkAlreadyConnected": "It's already connected to {server}. To use this link, sign out first.",
+  "@linkAlreadyConnected": {
+    "description": "Shown instead of the button that uses the link.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "linkToLibrary": "Go to the library",
+  "@linkToLibrary": {
+    "description": "Button that leaves a link unused."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that leaves a link unused."
+  },
+  "problemWrongCode": "This link no longer works. It works once and for 10 minutes. Create a new one.",
+  "@problemWrongCode": {
+    "description": "The code of a link is wrong, used or too old."
+  },
+  "addDeviceTitle": "Connect a device",
+  "@addDeviceTitle": {
+    "description": "Heading of the screen, and the button that opens it."
+  },
+  "newDeviceName": "Name of the new device",
+  "@newDeviceName": {
+    "description": "Label of a field."
+  },
+  "newDeviceNameHint": "You will see it on the list of devices, for example Kitchen tablet",
+  "@newDeviceNameHint": {
+    "description": "Help under the field for the name."
+  },
+  "newDeviceProfile": "Who will use it?",
+  "@newDeviceProfile": {
+    "description": "Above the choice between all profiles and one of them."
+  },
+  "allProfiles": "Everyone, with all profiles",
+  "@allProfiles": {
+    "description": "Choice: the new device can use every profile."
+  },
+  "onlyProfile": "Only {name}",
+  "@onlyProfile": {
+    "description": "Choice: the new device can use only this profile.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createLink": "Create a link",
+  "@createLink": {
+    "description": "Button."
+  },
+  "createNewLink": "Create another link",
+  "@createNewLink": {
+    "description": "Button that goes back to the form."
+  },
+  "linkInstructions": "Scan the code with the camera of the new device, or open the link on it.",
+  "@linkInstructions": {
+    "description": "Above the QR code."
+  },
+  "qrCode": "QR code with the link below",
+  "@qrCode": {
+    "description": "What a screen reader says about the QR code."
+  },
+  "linkTimeLeft": "{minutes, plural, one{It works once, for 1 more minute} other{It works once, for {minutes} more minutes}}",
+  "@linkTimeLeft": {
+    "description": "How long the link still works.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "linkExpired": "The time of this link has passed",
+  "@linkExpired": {
+    "description": "Shown instead of the QR code."
+  },
+  "copyLink": "Copy the link",
+  "@copyLink": {
+    "description": "Button."
+  },
+  "linkCopied": "The link is copied",
+  "@linkCopied": {
+    "description": "Shown for a moment after copying."
   }
 }

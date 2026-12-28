@@ -78,4 +78,13 @@ test.describe("without a connection", () => {
     await press("Enter", 6000);
     await expect(page).toHaveTitle("Library · Bayun");
   });
+
+  test("open a link", async ({ page, nvda }) => {
+    const { press, pressUntil } = await start(page, nvda, "/connect#AAAA-AAAA");
+    // The heading is the first thing on the page, so "1" would look past it.
+    expect(await press("Control+Home")).toMatch(/heading.*Connect with a link/);
+    await pressUntil("ArrowDown", /127\.0\.0\.1/);
+    expect(await pressUntil("Tab", /Connect this browser/)).toMatch(/button/i);
+    expect(await press("Enter", 6000)).toMatch(/no longer works/);
+  });
 });

@@ -13,7 +13,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  usePathUrlStrategy();
+  // With the part after `#`, which carries the code of a link (ADR-0085).
+  setUrlStrategy(PathUrlStrategy(BrowserPlatformLocation(), true));
   // In a browser Flutter waits for the person to press a hidden button before
   // it describes the page to a screen reader. We always describe it (ADR-0005).
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();

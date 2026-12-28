@@ -65,6 +65,40 @@ test.describe("without a connection", () => {
   });
 });
 
+test("a link connects another browser", async ({ page, browser, baseURL }) => {
+  await open(page, "/settings");
+  await page.getByRole("button", { name: "Connect a device" }).click();
+  await expect(heading(page, "Connect a device")).toBeAttached();
+  await type(page, "Name of the new device", "Kitchen tablet");
+  await page.getByRole("button", { name: "Create a link" }).click();
+  await expect(
+    page.getByRole("img", { name: "QR code with the link below" }),
+  ).toBeAttached();
+  expect((await axe(page)).violations).toEqual([]);
+  const text = await page.locator("body").innerText();
+  const [link, code] = text.match(/http:\S+\/connect#([0-9A-Z-]+)/);
+
+  const other = await browser.newContext({
+    baseURL,
+    locale: "en-US",
+    storageState: { cookies: [], origins: [] },
+  });
+  const next = await other.newPage();
+  await open(next, link);
+  await expect(heading(next, "Connect with a link")).toBeAttached();
+  expect((await axe(next)).violations).toEqual([]);
+  // The code stays neither in the address nor in the history (ADR-0085).
+  const addresses = () =>
+    next.evaluate(() => navigation.entries().map((entry) => entry.url).join());
+  expect(await addresses()).not.toContain(code);
+  await next.getByRole("button", { name: "Connect this browser" }).click();
+  await expect(heading(next, "Library")).toBeAttached();
+  expect(await addresses()).not.toContain(code);
+  await next.reload();
+  await expect(heading(next, "Library")).toBeAttached();
+  await other.close();
+});
+
 test("shows that it is loading until the first screen", async ({ page }) => {
   const loading = page.getByRole("progressbar", { name: "Bayun" });
   let release;
@@ -127,7 +161,12 @@ for (const [name, viewport] of [
 ]) {
   test(`axe finds nothing on ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const address of ["/", "/settings", "/settings/licenses"]) {
+    for (const address of [
+      "/",
+      "/settings",
+      "/settings/add-device",
+      "/settings/licenses",
+    ]) {
       await open(page, address);
       const { violations } = await axe(page);
       expect(violations).toEqual([]);
