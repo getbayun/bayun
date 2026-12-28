@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Puts the fonts that Flutter needs for other scripts in a folder (ADR-0087).
+set -euo pipefail
+
+folder=$1
+# Changes when a new Flutter has other fonts. Then this script prints the new one.
+sha256=unknown
+
+flutter=$(dirname "$(dirname "$(command -v flutter)")")
+list=$flutter/engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart
+files=$(grep --only-matching --extended-regexp "[a-z0-9]+/v[0-9]+/[^']+" "$list" | LC_ALL=C sort)
+
+mkdir -p "$folder"
+cd "$folder"
+sed 's|.*|url = "https://fonts.gstatic.com/s/&"\noutput = "&"|' <<< "$files" |
+  curl --fail --silent --show-error --retry 3 --parallel --create-dirs --config -
+found=$(xargs sha256sum <<< "$files" | sha256sum | cut -d ' ' -f 1)
+if [ "$found" != "$sha256" ]; then
+  echo "The fonts have the checksum $found, not $sha256" >&2
+  exit 1
+fi

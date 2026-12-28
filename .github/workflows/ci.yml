@@ -190,6 +190,8 @@ jobs:
         working-directory: apps/client
         # Without the last option the app would load a part of itself from Google.
         run: flutter build web --release --no-web-resources-cdn
+      - name: Fonts for other scripts
+        run: .github/fetch-fonts.sh apps/client/build/web/fonts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web
