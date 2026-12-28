@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { open } from "./app.mjs";
+import { open, tabTo } from "./app.mjs";
 
 const axe = (page) =>
   new AxeBuilder({ page })
@@ -47,29 +47,18 @@ test("shows that it is loading until the first screen", async ({ page }) => {
 test("the keyboard reaches everything", async ({ page }) => {
   await open(page);
   const settings = page.getByRole("tab", { name: "Settings" });
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Tab");
-    if (await settings.evaluate((e) => e === document.activeElement)) break;
-  }
-  await expect(settings).toBeFocused();
+  await tabTo(page, settings);
   await page.keyboard.press("Enter");
   await expect(heading(page, "Settings")).toBeAttached();
 
   const licenses = page.getByRole("button", { name: "Open source licenses" });
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Tab");
-    if (await licenses.evaluate((e) => e === document.activeElement)) break;
-  }
-  await expect(licenses).toBeFocused();
+  await tabTo(page, licenses);
 });
 
 test("the arrows move along the rail", async ({ page }) => {
   await open(page);
   const tab = (name) => page.getByRole("tab", { name });
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Tab");
-    if (await tab("Library").evaluate((e) => e === document.activeElement)) break;
-  }
+  await tabTo(page, tab("Library"));
   await page.keyboard.press("ArrowDown");
   await expect(tab("Settings")).toBeFocused();
   await page.keyboard.press("ArrowUp");
