@@ -30,6 +30,11 @@ test("move between the main places", async ({ page, nvda }) => {
   await open(page);
   await page.waitForTimeout(2000);
   await nvda.navigateToWebContent();
+  // The line above leaves NVDA in focus mode, because the first control is a
+  // tab. NVDA starts a new page in browse mode, as it does for a person.
+  await page.reload();
+  await open(page);
+  await page.waitForTimeout(3000);
 
   await press("Control+Home");
   expect(await press("1")).toMatch(/Library.*heading.*level 1|heading.*level 1.*Library/);

@@ -21,12 +21,14 @@ class Place {
 /// These are the plain ones from `material_ui`. The ones from
 /// `material_3_expressive` 1.2.5 don't tell a screen reader that a place can
 /// have the focus, and its rail says that it is a menu (ADR-0035).
-class MainNavigation extends StatelessWidget {
+class MainNavigation extends StatefulWidget {
   /// Creates a frame around [child], which shows the place at [selected].
   const new({
     required this.places,
     required this.selected,
     required this.onSelected,
+    required this.expandLabel,
+    required this.collapseLabel,
     required this.child,
     super.key,
   });
@@ -40,6 +42,12 @@ class MainNavigation extends StatelessWidget {
   /// Called with the index of the place that the person chose.
   final ValueChanged<int> onSelected;
 
+  /// The name of the button that shows the labels next to the icons.
+  final String expandLabel;
+
+  /// The name of the button that puts them back under the icons.
+  final String collapseLabel;
+
   /// The current place. It needs a [GlobalKey] to keep its state when the
   /// window crosses the breakpoint.
   final Widget child;
@@ -48,29 +56,86 @@ class MainNavigation extends StatelessWidget {
   static const breakpoint = 600.0;
 
   @override
+  State<MainNavigation> createState() => _MainNavigationState();
+}
+
+class _MainNavigationState extends State<MainNavigation> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    if (MediaQuery.widthOf(context) < breakpoint) {
-      return Scaffold(body: child, bottomNavigationBar: _bar(context));
+    final place = FocusTraversalGroup(
+      policy: _LeaveEmptyPlaces(),
+      child: widget.child,
+    );
+    if (MediaQuery.widthOf(context) < MainNavigation.breakpoint) {
+      return Scaffold(body: place, bottomNavigationBar: _bar(context));
     }
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      // The rail has the colour of the bar, and the place lies next to it on a
+      // surface of its own.
+      backgroundColor: colors.surfaceContainer,
       body: Row(
         children: [
-          NavigationRail(
-            labelType: NavigationRailLabelType.all,
-            scrollable: true,
-            selectedIndex: selected,
-            onDestinationSelected: onSelected,
-            destinations: [
-              for (final place in places)
-                NavigationRailDestination(
-                  icon: Icon(place.icon),
-                  label: Text(place.label),
+          // A group, so that Tab goes through the whole rail before the place.
+          FocusTraversalGroup(child: _rail(colors)),
+          Expanded(
+            child: SafeArea(
+              left: false,
+              right: false,
+              bottom: false,
+              child: Material(
+                color: colors.surface,
+                clipBehavior: Clip.antiAlias,
+                borderRadius: const BorderRadiusDirectional.only(
+                  topStart: Radius.circular(28),
                 ),
-            ],
+                child: place,
+              ),
+            ),
           ),
-          Expanded(child: child),
         ],
       ),
+    );
+  }
+
+  Widget _rail(ColorScheme colors) {
+    // The sizes of the collapsed and the expanded rail in Material 3.
+    const collapsedWidth = 96.0;
+    const expandedWidth = 220.0;
+    return NavigationRail(
+      backgroundColor: colors.surfaceContainer,
+      minWidth: collapsedWidth,
+      minExtendedWidth: expandedWidth,
+      extended: _expanded,
+      labelType: _expanded
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      scrollable: true,
+      leading: SizedBox(
+        width: _expanded ? expandedWidth : collapsedWidth,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 24),
+            child: IconButton(
+              tooltip: _expanded ? widget.collapseLabel : widget.expandLabel,
+              icon: Icon(_expanded ? Icons.menu_open : Icons.menu),
+              onPressed: () => setState(() => _expanded = !_expanded),
+            ),
+          ),
+        ),
+      ),
+      selectedIndex: widget.selected,
+      onDestinationSelected: widget.onSelected,
+      destinations: [
+        for (final place in widget.places)
+          NavigationRailDestination(
+            icon: Icon(place.icon),
+            label: Text(place.label),
+          ),
+      ],
     );
   }
 
@@ -89,12 +154,29 @@ class MainNavigation extends StatelessWidget {
       labelTextStyle: WidgetStatePropertyAll(
         style.copyWith(fontSize: size * missing),
       ),
-      selectedIndex: selected,
-      onDestinationSelected: onSelected,
+      selectedIndex: widget.selected,
+      onDestinationSelected: widget.onSelected,
       destinations: [
-        for (final place in places)
+        for (final place in widget.places)
           NavigationDestination(icon: Icon(place.icon), label: place.label),
       ],
     );
+  }
+}
+
+/// Lets Tab leave a place that has nothing to focus, such as an empty library.
+/// Flutter would keep the focus inside the navigator of the place.
+class _LeaveEmptyPlaces extends ReadingOrderTraversalPolicy {
+  @override
+  bool next(FocusNode currentNode) =>
+      _scopeAround(currentNode)?.nextFocus() ?? super.next(currentNode);
+
+  @override
+  bool previous(FocusNode currentNode) =>
+      _scopeAround(currentNode)?.previousFocus() ?? super.previous(currentNode);
+
+  FocusScopeNode? _scopeAround(FocusNode node) {
+    final scope = node.nearestScope!;
+    return scope.traversalDescendants.isEmpty ? scope.enclosingScope : null;
   }
 }

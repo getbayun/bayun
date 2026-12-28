@@ -1,5 +1,5 @@
 [files]
-extend-exclude = ["assets/", "LICENSE", "LICENSES/", ".sqlx/"]
+extend-exclude = ["assets/", "LICENSE", "LICENSES/", ".sqlx/", "/apps/client/lib/l10n/app_*.arb", "!/apps/client/lib/l10n/app_en.arb"]
 
 [default.extend-words]
 OPF = "OPF" # the package format inside EPUB

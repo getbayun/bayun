@@ -15,5 +15,13 @@
   "licenses": "Open source licenses",
   "@licenses": {
     "description": "Button that opens the licenses of the software that the app uses."
+  },
+  "navigationExpand": "Expand navigation",
+  "@navigationExpand": {
+    "description": "Button on a wide window that shows the names of the places next to their icons."
+  },
+  "navigationCollapse": "Collapse navigation",
+  "@navigationCollapse": {
+    "description": "Button that puts the names of the places back under their icons."
   }
 }

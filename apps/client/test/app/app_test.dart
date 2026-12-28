@@ -107,6 +107,50 @@ void main() {
     expect(titles.last, 'Settings · Bayun');
   });
 
+  for (final (name, size) in [
+    ('bar', const Size(360, 640)),
+    ('rail', const Size(1280, 720)),
+  ]) {
+    testWidgets('Tab reaches the $name from every place', (tester) async {
+      await start(tester, size: size);
+      for (final place in ['Settings', 'Library']) {
+        final center = tester.getCenter(find.text(place).last);
+        var reached = false;
+        for (var i = 0; i < 5 && !reached; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focus = FocusManager.instance.primaryFocus!;
+          reached = focus is! FocusScopeNode && focus.rect.contains(center);
+        }
+        expect(reached, isTrue, reason: place);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(heading(place), findsOneWidget);
+      }
+    });
+  }
+
+  testWidgets('Tab goes through the rail and then through the place', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(1280, 720), address: '/settings');
+    final stops = [
+      find.byIcon(Icons.menu),
+      find.text('Library'),
+      find.byIcon(Icons.settings),
+      find.text('Open source licenses'),
+    ].map(tester.getCenter).toList();
+    final order = <int>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focus = FocusManager.instance.primaryFocus!.rect;
+      order.add(stops.indexWhere(focus.contains));
+    }
+    final first = order.indexOf(0);
+    expect(order.sublist(first, first + 4), [0, 1, 2, 3]);
+  });
+
   for (final language in ['en', 'pl']) {
     testWidgets('fits a phone at 200% text size in $language', (tester) async {
       await start(tester, language: language, text: 2, address: '/settings');

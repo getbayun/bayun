@@ -67,6 +67,8 @@ class _MainPlaces extends StatelessWidget {
         // A second press on the current place returns to its first screen.
         onSelected: (index) =>
             shell.goBranch(index, initialLocation: index == shell.currentIndex),
+        expandLabel: l10n.navigationExpand,
+        collapseLabel: l10n.navigationCollapse,
         child: shell,
       ),
     );

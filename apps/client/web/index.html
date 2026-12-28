@@ -17,10 +17,33 @@
   <style>
     :root { color-scheme: light dark; }
     body { background: #E4EBE7; }
-    @media (prefers-color-scheme: dark) { body { background: #0A1A18; } }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 24px; }
+    #loading img { width: 96px; }
+    #loading div { height: 4px; border-radius: 2px; overflow: hidden; background: #3F5C5540; }
+    #loading div::after {
+      content: ""; display: block; width: 40%; height: 100%; border-radius: 2px;
+      background: #3F5C55; animation: loading 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes loading { to { transform: translateX(150%); } }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0A1A18; }
+      #loading div { background: #C3D6CD40; }
+      #loading div::after { background: #C3D6CD; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #loading div::after { width: 100%; animation: none; }
+    }
   </style>
 </head>
 <body>
+  <!-- Until Flutter draws its first frame. No text, because the language isn't known yet. -->
+  <div id="loading" role="progressbar" aria-label="Bayun">
+    <img src="favicon.svg" alt="">
+    <div></div>
+  </div>
+  <script>
+    addEventListener("flutter-first-frame", () => document.getElementById("loading").remove());
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -28,6 +28,8 @@ class _AppState extends State<_App> {
       ],
       selected: _selected,
       onSelected: (index) => setState(() => _selected = index),
+      expandLabel: 'Expand',
+      collapseLabel: 'Collapse',
       child: TextField(key: _child),
     ),
   );
@@ -57,6 +59,45 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('typed'), findsOneWidget);
+  });
+
+  testWidgets('the rail expands and collapses', (tester) async {
+    useWindow(tester, wide);
+    await tester.pumpWidget(const _App(Palette.light));
+    final label = find.text('Library');
+    final collapsed = tester.getSize(find.byType(NavigationRail)).width;
+    expect(tester.getCenter(label).dx, closeTo(collapsed / 2, 1));
+
+    await tester.tap(find.byTooltip('Expand'));
+    await tester.pumpAndSettle();
+    final icon = tester.getRect(find.byIcon(Icons.menu_book));
+    expect(tester.getRect(label).left, greaterThan(icon.right));
+    expect(tester.getCenter(label).dy, closeTo(icon.center.dy, 2));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+    useWindow(tester, wide, text: 2);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Collapse'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Expand'), findsOneWidget);
+  });
+
+  testWidgets('the place lies on another surface than the rail', (
+    tester,
+  ) async {
+    useWindow(tester, wide);
+    await tester.pumpWidget(const _App(Palette.dark));
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    final place = tester.widget<Material>(
+      find
+          .ancestor(of: find.byType(TextField), matching: find.byType(Material))
+          .first,
+    );
+    expect(rail.backgroundColor, Palette.dark.surface);
+    expect(place.color, Palette.dark.background);
   });
 
   for (final palette in Palette.values) {

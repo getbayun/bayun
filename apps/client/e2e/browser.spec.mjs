@@ -24,6 +24,21 @@ test("every screen has an address, a title and a way back", async ({ page }) => 
   await expect(heading(page, "Library")).toBeAttached();
 });
 
+test("shows that it is loading until the first screen", async ({ page }) => {
+  const loading = page.getByRole("progressbar", { name: "Bayun" });
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/main.dart.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(loading).toBeVisible();
+  release();
+  await expect(heading(page, "Library")).toBeAttached();
+  await expect(loading).toHaveCount(0);
+});
+
 test("the keyboard reaches everything", async ({ page }) => {
   await open(page);
   const settings = page.getByRole("tab", { name: "Settings" });

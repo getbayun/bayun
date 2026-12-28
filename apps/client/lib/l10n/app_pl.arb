@@ -3,5 +3,7 @@
   "libraryTitle": "Biblioteka",
   "libraryEmpty": "Tu pojawią się Twoje serie, gdy będzie można połączyć serwer.",
   "settingsTitle": "Ustawienia",
-  "licenses": "Licencje otwartego oprogramowania"
+  "licenses": "Licencje otwartego oprogramowania",
+  "navigationExpand": "Rozwiń nawigację",
+  "navigationCollapse": "Zwiń nawigację"
 }
