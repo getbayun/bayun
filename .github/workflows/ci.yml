@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A release runs all the checks too (ADR-0088).
+  workflow_call:
 
 permissions:
   contents: read
@@ -79,7 +81,7 @@ jobs:
         run: |
           # v2.17.0
           docker run --rm --interactive hadolint/hadolint@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569 < Dockerfile
-          shellcheck .github/*.sh
+          shellcheck .github/*.sh .github/release/*.sh
 
   test:
     name: Test
@@ -245,5 +247,13 @@ jobs:
       - name: Install packages
         run: flutter pub get --enforce-lockfile
       - name: Build
-        working-directory: apps/client
-        run: flutter build apk --debug
+        run: |
+          .github/release/build.sh "v$(sed -n 's/^version: \(.*\)+.*/\1/p' apps/client/pubspec.yaml)"
+      # The whole path of a release, with a key that exists only here.
+      - name: Sign with a test key
+        run: |
+          export KEYSTORE_PASSWORD=not-a-secret
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" \
+            -alias test -keyalg RSA -keysize 2048 -dname CN=Test
+          bash release/sign.sh "$RUNNER_TEMP/test.p12"
+          cat signed/app.json

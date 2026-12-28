@@ -28,9 +28,10 @@ android {
 
     buildTypes {
         release {
-            // The key for releases comes with the first release (issue 69).
-            // Until then a release build has the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            // GitHub signs releases in a separate job, so that Gradle never sees the key (ADR-0088).
+            // A release build on a computer has the debug key.
+            signingConfig =
+                if (providers.environmentVariable("BAYUN_UNSIGNED").isPresent) null else signingConfigs.getByName("debug")
         }
     }
 }
