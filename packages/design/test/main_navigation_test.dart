@@ -3,6 +3,7 @@
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _App extends StatefulWidget {
@@ -23,8 +24,16 @@ class _AppState extends State<_App> {
     theme: bayunTheme(widget.palette),
     home: MainNavigation(
       places: const [
-        Place(label: 'Library', icon: Icons.menu_book),
-        Place(label: 'Ustawienia', icon: Icons.settings),
+        Place(
+          label: 'Library',
+          icon: Icons.menu_book_outlined,
+          selectedIcon: Icons.menu_book,
+        ),
+        Place(
+          label: 'Ustawienia',
+          icon: Icons.settings_outlined,
+          selectedIcon: Icons.settings,
+        ),
       ],
       selected: _selected,
       onSelected: (index) => setState(() => _selected = index),
@@ -51,13 +60,13 @@ void main() {
     useWindow(tester, const Size(599, 640));
     await tester.pumpWidget(const _App(Palette.light));
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(ExpressiveNavigationRail), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'typed');
     useWindow(tester, wide);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(ExpressiveNavigationRail), findsOneWidget);
     expect(find.text('typed'), findsOneWidget);
   });
 
@@ -65,7 +74,9 @@ void main() {
     useWindow(tester, wide);
     await tester.pumpWidget(const _App(Palette.light));
     final label = find.text('Library');
-    final collapsed = tester.getSize(find.byType(NavigationRail)).width;
+    final collapsed = tester
+        .getSize(find.byType(ExpressiveNavigationRail))
+        .width;
     expect(tester.getCenter(label).dx, closeTo(collapsed / 2, 1));
 
     await tester.tap(find.byTooltip('Expand'));
@@ -90,7 +101,9 @@ void main() {
   ) async {
     useWindow(tester, wide);
     await tester.pumpWidget(const _App(Palette.dark));
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    final rail = tester.widget<ExpressiveNavigationRail>(
+      find.byType(ExpressiveNavigationRail),
+    );
     final place = tester.widget<Material>(
       find
           .ancestor(of: find.byType(TextField), matching: find.byType(Material))
@@ -101,13 +114,21 @@ void main() {
   });
 
   for (final palette in Palette.values) {
-    for (final (name, size) in [('bar', phone), ('rail', wide)]) {
+    for (final (name, size) in [
+      ('bar', phone),
+      ('rail', wide),
+      ('expanded rail', wide),
+    ]) {
       testWidgets('the $name is accessible in the ${palette.name} theme', (
         tester,
       ) async {
         useWindow(tester, size);
         final semantics = tester.ensureSemantics();
         await tester.pumpWidget(_App(palette));
+        if (name == 'expanded rail') {
+          await tester.tap(find.byTooltip('Expand'));
+          await tester.pumpAndSettle();
+        }
 
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

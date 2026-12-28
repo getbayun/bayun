@@ -55,8 +55,16 @@ class _MainPlaces extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     // The same order as the branches above.
     final places = [
-      Place(label: l10n.libraryTitle, icon: Icons.menu_book),
-      Place(label: l10n.settingsTitle, icon: Icons.settings),
+      Place(
+        label: l10n.libraryTitle,
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book,
+      ),
+      Place(
+        label: l10n.settingsTitle,
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings,
+      ),
     ];
     return Title(
       title: '${places[shell.currentIndex].label} · Bayun',

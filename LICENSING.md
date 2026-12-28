@@ -2,7 +2,8 @@
 
 | Path | License |
 |---|---|
-| `apps/` and `packages/` (app, design package, API client) | [MPL-2.0](LICENSES/MPL-2.0.txt) |
+| `apps/` and `packages/`, except `packages/m3e/` (app, design package, API client) | [MPL-2.0](LICENSES/MPL-2.0.txt) |
+| `packages/m3e/` (components ported from Compose Material 3) | [Apache-2.0](packages/m3e/LICENSE) |
 | everything else, including the server in `crates/` | [AGPL-3.0-only](LICENSE) |
 | `CODE_OF_CONDUCT.md` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `packages/design/fonts/` | [SIL OFL 1.1](packages/design/fonts/OFL.txt) |

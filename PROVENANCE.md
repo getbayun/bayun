@@ -123,3 +123,13 @@ Result: ADR-0030, ADR-0031, ADR-0035, ADR-0080 and ADR-0081.
 - https://pub.dev/packages/swagger_parser 2.5.1 and https://pub.dev/packages/openapi_generator_cli: both ran on our `openapi.json`. The second one sends `null` for every field that was left out, which the server reads as clearing it (ADR-0071). The first one can tell the two apart.
 
 Result: `packages/api_client`, made with `swagger_parser` as ADR-0080 describes.
+
+## Navigation rail, 2026-12-28
+
+This is a port, not clean room. We read the code of Compose Material 3, which is under Apache 2.0 and isn't a project similar to Bayun (ADR-0034).
+
+- https://github.com/androidx/androidx, commit f937bb8, folder `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3`: `WideNavigationRail.kt`, `NavigationItem.kt`, and in `tokens` the files `NavigationRail*Tokens.kt` and `MeasurementTokens.kt`.
+- https://m3.material.io/components/navigation-rail: the specs, guidelines and accessibility pages.
+- The code of `NavigationRail` in `material_ui` 1.14.0, under the BSD license: how it describes itself to a screen reader and draws its ripple.
+
+Result: `packages/m3e` and ADR-0082. The differences from the original are in `packages/m3e/README.md`.

@@ -45,6 +45,7 @@ bayun/
                 # a crate is created with its first code; so far: all of these
   apps/client/  # Flutter: mobile and web
   packages/design/      # M3 Expressive and bookshelf widgets
+  packages/m3e/         # M3 Expressive components ported from Compose, Apache-2.0
   packages/api_client/  # Dart client generated from OpenAPI
 ```
 
@@ -133,6 +134,7 @@ bayun/
 | 0079 | Publishing the Mihon extension | Accepted |
 | 0080 | What the app is built from | Accepted |
 | 0081 | Layout of the app's code | Accepted |
+| 0082 | Our own Material 3 Expressive components | Accepted |
 
 ## 5. MVP scope
 
