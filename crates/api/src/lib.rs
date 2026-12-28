@@ -124,6 +124,7 @@ impl Modify for Token {
 fn routes() -> OpenApiRouter<Arc<App>> {
     OpenApiRouter::with_openapi(Description::openapi())
         .routes(routes!(health::health))
+        .routes(routes!(health::version))
         .routes(routes!(tokens::sign_in, tokens::devices))
         .routes(routes!(tokens::pair))
         .routes(routes!(tokens::disconnect))

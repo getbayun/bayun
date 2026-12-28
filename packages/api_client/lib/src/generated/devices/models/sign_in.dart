@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar355 {
+abstract final class _Scalar357 {
   static mapped1.String read(Object? value) {
     if (!_matches67(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -44,7 +44,7 @@ class SignIn {
       throw ArgumentError('Unexpected JSON property.');
     }
     return SignIn(
-      deviceName: _Scalar355.read(json["device_name"]),
+      deviceName: _Scalar357.read(json["device_name"]),
       inCookie: json.containsKey("in_cookie")
           ? json["in_cookie"] as bool
           : null,
@@ -74,7 +74,7 @@ class SignIn {
   };
 
   Map<String, Object?> toJson() => {
-    "device_name": _Scalar355.write(this.deviceName),
+    "device_name": _Scalar357.write(this.deviceName),
     if (this.inCookie != null) "in_cookie": this.inCookie,
     "login": this.login,
     "password": this.password,

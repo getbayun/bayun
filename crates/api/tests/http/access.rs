@@ -135,6 +135,8 @@ async fn a_request_names_a_profile_of_its_account() -> TestResult {
     let second = id(&server.post("profiles", &admin, &second).await?)?;
     assert_eq!(libraries(&server, &reader, &[]).await?.status, 200);
     assert_eq!(libraries(&server, &reader, &[&own]).await?.status, 200);
+    let version = json!({"version": env!("CARGO_PKG_VERSION")});
+    assert_eq!(server.get("server", &reader).await?.body, version);
     for other in [&second, "999"] {
         let answer = libraries(&server, &reader, &[other]).await?;
         assert_eq!(kind(&answer), (403, "forbidden"));
@@ -202,6 +204,9 @@ async fn a_reader_shares_only_what_the_account_has() -> TestResult {
     let missing = patch(&server, &uri, &reader, &json!({"library_ids": ["999"]})).await?;
     assert_eq!(kind(&foreign), (400, "invalid-request"));
     assert_eq!(foreign.body, missing.body);
+
+    let version = server.get("server", "").await?;
+    assert_eq!(kind(&version), (401, "unauthorized"));
 
     // Nobody reaches a profile of another account.
     let profile = format!("profiles/{}", server.profile.0);
