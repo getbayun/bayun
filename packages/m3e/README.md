@@ -76,9 +76,33 @@ We didn't take `M3ETextField` from `material_3_expressive` 1.2.5. It has the old
 - a button that clears the field
 - fields next to each other in one group
 
+## Search field
+
+`ExpressiveSearchField` has the sizes, colours and text styles of `SearchBarTokens` in Compose, read at commit [`35e68c9`](https://github.com/androidx/androidx/tree/35e68c9/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3) on 2026-12-28. The rest is the `TextField` from `material_ui`. It searches a list on the same screen. The guidelines are at <https://m3.material.io/components/search/overview>.
+
+We didn't take `SearchBar` from `material_ui` 1.14.0 or `M3ESearchBar` from `material_3_expressive` 1.2.5. Neither lets the app turn autofill off. In a browser, `SearchBar` then leaves a hidden button without a name, which a screen reader can find. We saw this in Chrome. For `M3ESearchBar` we only read the code.
+
+### Differences
+
+| What | Compose | Here | Why |
+|---|---|---|---|
+| Results | open in a view over the screen | the list on the same screen changes | The library already shows what the search is about. |
+| Focus | the token has the secondary colour | a line of 2 dp in the primary colour | The same as in our text field. ADR-0063 requires a visible focus. |
+| Shadow | the token has level 3 | none | The field lies on the screen and nothing scrolls under it. |
+| Corners | always half of the height | 28 dp, half of the usual height of 56 dp | Only a field that grew with large text looks different. |
+| Icon at the end | the caller decides | a button that clears the field, only when it has a text | Bayun needs nothing else there. |
+| Touch outside the field | the caller decides | ends typing | On a phone the keyboard would stay over the results, and come back with the screen. |
+| Name for a screen reader | the caller decides | the hint, also when the field has a text | Otherwise the field would lose its name. |
+
+### Parts that wait
+
+- a list of suggestions or earlier searches
+- a field inside the app bar, and one that shrinks to an icon
+- an avatar or other icons
+
 ## Not ported
 
-The navigation rail and the text field are ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
+The navigation rail, the text field and the search field are ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
 
 | Component | In Compose | In `material_ui` | In `material_3_expressive` 1.2.5 |
 |---|---|---|---|
@@ -95,7 +119,7 @@ The navigation rail and the text field are ported. This is what else M3E has, co
 | Sliders | `Slider`, `VerticalSlider` | [open](https://github.com/flutter/flutter/issues/184947) | `M3ESlider` |
 | Lists | `SegmentedListItem` | [open](https://github.com/flutter/flutter/issues/196232) | `M3EListItem` |
 | Menus | `DropdownMenuPopup`, `DropdownMenuGroup` | [open](https://github.com/flutter/flutter/issues/196231) | `M3EMenu` |
-| Search | `AppBarWithSearch`, `ExpandedFullScreenContainedSearchBar` | [open](https://github.com/flutter/flutter/issues/198543) | `M3ESearchBar` |
+| Search in the app bar or over the whole screen | `AppBarWithSearch`, `ExpandedFullScreenContainedSearchBar` | [open](https://github.com/flutter/flutter/issues/198543) | `M3ESearchBar` |
 | Chips | `AssistChip`, `FilterChip` and others | [open](https://github.com/flutter/flutter/issues/198542) | `M3EChip` |
 | Time pickers | `TimePicker`, `TimeScroll` | [open](https://github.com/flutter/flutter/issues/197016) | `M3ETimePickerDialog` |
 | Scroll fields | `ScrollField` | [open](https://github.com/flutter/flutter/issues/197015) | nothing |

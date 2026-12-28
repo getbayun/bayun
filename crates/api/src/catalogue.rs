@@ -383,7 +383,7 @@ pub(crate) async fn list_series(
     let filter = CatalogueFilter {
         text: query.q,
         library: query.library_id.map(|Id(id)| LibraryId(id)),
-        kind: None,
+        ..CatalogueFilter::default()
     };
     let after = query.cursor.as_ref();
     let after = after.map(|Cursor((title, id))| (title.as_str(), SeriesId(*id)));
@@ -447,6 +447,10 @@ pub(crate) struct WorksQuery {
     /// Only works of this series, in the order of reading.
     #[param(value_type = Option<String>)]
     series_id: Option<Id>,
+    /// Only works that aren't in any series. Changes nothing together with `series_id`.
+    #[serde(default)]
+    #[param(required = false)]
+    without_series: bool,
     /// Only works with a file in this library.
     #[param(value_type = Option<String>)]
     library_id: Option<Id>,
@@ -490,6 +494,7 @@ pub(crate) async fn list_works(
         text: query.q,
         library: query.library_id.map(|Id(id)| LibraryId(id)),
         kind: query.kind.map(Into::into),
+        without_series: query.without_series,
     };
     let series = query.series_id.map(|Id(id)| SeriesId(id));
     let after = query

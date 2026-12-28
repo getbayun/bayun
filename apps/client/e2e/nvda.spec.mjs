@@ -60,6 +60,20 @@ test("move between the main places", async ({ page, nvda }) => {
   expect(await pressUntil("Tab", /Open source licenses/)).toMatch(/button/i);
 });
 
+test("find a comic", async ({ page, nvda }) => {
+  const { press, pressUntil } = await start(page, nvda, "/");
+  expect(await pressUntil("Tab", /Search the library/)).toMatch(/edit/i);
+  await nvda.type("senv");
+  await expect(page).toHaveURL(/\?q=senv$/);
+  await page.waitForTimeout(2000);
+  expect(await pressUntil("Tab", /Senvar.*1 of 4 read/)).toMatch(/button/i);
+  await press("Enter", 3000);
+  await expect(page).toHaveURL(/\/series\//);
+  await press("Control+Home");
+  expect(await pressUntil("h", /Volumes/)).toMatch(/heading.*level 2|level 2.*heading/i);
+  await pressUntil("ArrowDown", /Volume 1.*Read/);
+});
+
 test.describe("without a connection", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 

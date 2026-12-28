@@ -29,6 +29,9 @@ enum ServerProblem {
   /// The server doesn't know this device any more.
   signedOut,
 
+  /// The server doesn't have it, or the profile can't see it.
+  notFound,
+
   /// Anything else, such as a fault of the server.
   unknown;
 
@@ -40,6 +43,7 @@ enum ServerProblem {
     ApiException(:final problem?) when problem.type.endsWith('/wrong-code') =>
       wrongCode,
     ApiException(status: 401) => signedOut,
+    ApiException(status: 404, problem: _?) => notFound,
     ApiException(status: 429) => tooManyAttempts,
     ApiException(status: 502 || 503 || 504) => unreachable,
     ApiException(problem: null) => notBayun,
@@ -160,17 +164,24 @@ class ServerRepository {
   }
 }
 
-/// The API of the connected server. Only repositories use it.
-final apiProvider = Provider<BayunApi>((ref) {
+/// Sends requests to the connected server. Only `data` uses it.
+final connectedClientProvider = Provider<http.Client>((ref) {
   final connection = ref.watch(connectionProvider);
   if (connection == null) throw StateError('The app is not connected.');
-  final client = _ConnectedClient(
+  return _ConnectedClient(
     ref.watch(httpClientProvider),
     connection,
     onSignedOut: () => ref.read(connectionProvider.notifier).forget(),
   );
-  return BayunApi(client, baseUrl: connection.server);
 });
+
+/// The API of the connected server. Only repositories use it.
+final apiProvider = Provider<BayunApi>(
+  (ref) => BayunApi(
+    ref.watch(connectedClientProvider),
+    baseUrl: ref.watch(connectionProvider)!.server,
+  ),
+);
 
 /// Adds the token and the profile to every request.
 class _ConnectedClient extends ApiHttpClient {

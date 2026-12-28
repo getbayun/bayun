@@ -144,6 +144,15 @@ This is a port, not clean room, like the navigation rail.
 
 Result: the text field in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.
 
+## Search field, 2026-12-28
+
+This is a port, not clean room, like the navigation rail.
+
+- https://github.com/androidx/androidx, commit 35e68c9, folder `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3`: `SearchBar.kt` and in `tokens` the file `SearchBarTokens.kt`.
+- The code of `SearchBar` in `material_ui` 1.14.0 and of `M3ESearchBar` in `material_3_expressive` 1.2.5, to see what they already do.
+
+Result: the search field in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.
+
 ## Fonts for other scripts, 2026-12-28
 
 - `font_fallback_data.dart` in https://github.com/flutter/flutter, the version from `pubspec.yaml`: which files of the Noto fonts Flutter asks for. `.github/fetch-fonts.sh` fetches them unchanged from https://fonts.gstatic.com while the image is built.

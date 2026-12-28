@@ -560,6 +560,9 @@ class CatalogueClient {
     /// Only works of this series, in the order of reading.
     String? seriesId,
 
+    /// Only works that aren't in any series. Changes nothing together with `series_id`.
+    bool? withoutSeries,
+
     /// Only works with a file in this library.
     String? libraryId,
 
@@ -578,6 +581,7 @@ class CatalogueClient {
       if (q != null) "q": q,
       if (kind != null) "kind": kind.toJson(),
       if (seriesId != null) "series_id": seriesId,
+      if (withoutSeries != null) "without_series": withoutSeries,
       if (libraryId != null) "library_id": libraryId,
       if (limit != null) "limit": limit,
       if (cursor != null) "cursor": cursor,

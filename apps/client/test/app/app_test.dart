@@ -144,19 +144,24 @@ void main() {
   ]) {
     testWidgets('Tab reaches the $name from every place', (tester) async {
       await start(tester, size: size);
-      for (final place in ['Settings', 'Library']) {
+      for (final (place, address) in [
+        ('Settings', Routes.settings),
+        ('Library', Routes.library),
+      ]) {
         final center = tester.getCenter(find.text(place).last);
         var reached = false;
-        for (var i = 0; i < 8 && !reached; i++) {
+        for (var i = 0; i < 20 && !reached; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pump();
+          // A cover scrolls into view first.
+          await tester.pumpAndSettle();
           final focus = FocusManager.instance.primaryFocus!;
           reached = focus is! FocusScopeNode && focus.rect.contains(center);
         }
         expect(reached, isTrue, reason: place);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(heading(place), findsOneWidget);
+        // Not the heading, because the library stays where it was scrolled to.
+        expect(addressOf(tester), address);
       }
     });
   }

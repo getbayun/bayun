@@ -38,8 +38,8 @@ export async function signIn(page, password = PASSWORD) {
 }
 
 /** Types like a person. Flutter gets the text only of a field that has the focus. */
-export async function type(page, name, text) {
-  const field = page.getByRole("textbox", { name });
+export async function type(page, name, text, role = "textbox") {
+  const field = page.getByRole(role, { name });
   await expect(async () => {
     await field.focus();
     await page.waitForTimeout(200);

@@ -207,6 +207,18 @@ async fn works_of_a_series_are_in_the_order_of_reading() -> TestResult {
 }
 
 #[tokio::test]
+async fn works_without_a_series_have_their_own_list() -> TestResult {
+    let comics = &["Senvar/Senvar v01.cbz", "Solo.cbz"];
+    let (reader, _) = with_comics([("Comics", comics), ("Hidden", &["Alone.cbz"])]).await?;
+    assert_eq!(reader.list("works", "title").await?.len(), 2);
+    let alone = "works?without_series=true";
+    assert_eq!(reader.list(alone, "title").await?, ["Solo"]);
+    let found = reader.get(&format!("{alone}&q=senvar")).await?.body;
+    assert_eq!(found["items"], json!([]));
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_series_is_found_by_any_of_its_titles() -> TestResult {
     let (reader, _) = with_comics(COMICS).await?;
     let senvar = "Übel Senvar (2018)";

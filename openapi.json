@@ -3377,6 +3377,15 @@
             }
           },
           {
+            "name": "without_series",
+            "in": "query",
+            "description": "Only works that aren't in any series. Changes nothing together with `series_id`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "library_id",
             "in": "query",
             "description": "Only works with a file in this library.",

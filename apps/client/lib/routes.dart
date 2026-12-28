@@ -10,6 +10,19 @@ abstract final class Routes {
   static const connectLink = '/connect/link';
   static const profiles = '/profiles';
   static const library = '/';
+
+  /// The library with only what has [text] in a title.
+  static String search(String text) => _address(library, text);
+
+  /// A series. The library behind it keeps its [search].
+  static String series(String id, {String search = ''}) =>
+      _address('/series/$id', search);
+
+  static String _address(String path, String search) => Uri(
+    path: path,
+    queryParameters: search.isEmpty ? null : {'q': search},
+  ).toString();
+
   static const settings = '/settings';
   static const addDevice = '/settings/add-device';
   static const updates = '/settings/updates';

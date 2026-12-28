@@ -4,9 +4,9 @@
   "@libraryTitle": {
     "description": "Name of the place with all comics and books. Shown in the navigation and as a heading."
   },
-  "libraryEmpty": "Your series will appear here in the next version.",
+  "libraryEmpty": "There is nothing to read here yet. An administrator adds folders with comics on the server and gives this profile access to them.",
   "@libraryEmpty": {
-    "description": "Shown in the library until the app can show series."
+    "description": "Shown in the library when the profile has nothing to read."
   },
   "settingsTitle": "Settings",
   "@settingsTitle": {
@@ -276,6 +276,150 @@
   "linkCopied": "The link is copied",
   "@linkCopied": {
     "description": "Shown for a moment after copying."
+  },
+  "searchLibrary": "Search the library",
+  "@searchLibrary": {
+    "description": "Label of the field that searches the titles in the library."
+  },
+  "clearSearch": "Clear the search",
+  "@clearSearch": {
+    "description": "Button that deletes the text in the search field."
+  },
+  "nothingFound": "No series and no comic outside a series has “{text}” in its title",
+  "@nothingFound": {
+    "description": "Shown when a search finds nothing.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "continueReading": "Continue reading",
+  "@continueReading": {
+    "description": "Heading of the started comics and the next ones, the last read first."
+  },
+  "nextToRead": "Next to read",
+  "@nextToRead": {
+    "description": "Under a comic that follows the last read one."
+  },
+  "series": "Series",
+  "@series": {
+    "description": "Heading of the list of series."
+  },
+  "singleComics": "Comics without a series",
+  "@singleComics": {
+    "description": "Heading of the comics that do not belong to a series."
+  },
+  "seriesRead": "{read} of {count} read",
+  "@seriesRead": {
+    "description": "How many comics of a series the person has read.",
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "volumeCount": "{count, plural, one{1 volume} other{{count} volumes}}",
+  "@volumeCount": {
+    "description": "How many volumes a series has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chapterCount": "{count, plural, one{1 chapter} other{{count} chapters}}",
+  "@chapterCount": {
+    "description": "How many chapters a series has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "comicCount": "{count, plural, one{1 comic} other{{count} comics}}",
+  "@comicCount": {
+    "description": "How many comics a series has, when they are not only volumes or only chapters.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageCount": "{count, plural, one{1 page} other{{count} pages}}",
+  "@pageCount": {
+    "description": "How many pages a comic has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "volumes": "Volumes",
+  "@volumes": {
+    "description": "Heading of the volumes of a series."
+  },
+  "chapters": "Chapters",
+  "@chapters": {
+    "description": "Heading of the chapters of a series."
+  },
+  "comics": "Comics",
+  "@comics": {
+    "description": "Heading of the comics of a series that has no volumes or chapters."
+  },
+  "others": "Others",
+  "@others": {
+    "description": "Heading of the comics of a series that are not volumes or chapters."
+  },
+  "volume": "Volume {number}",
+  "@volume": {
+    "description": "Name of a volume in a series. The number can have a text, such as 10.5.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "chapter": "Chapter {number}",
+  "@chapter": {
+    "description": "Name of a chapter in a series.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "number": "No. {number}",
+  "@number": {
+    "description": "Name of a comic in a series when it is not known whether it is a volume or a chapter.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "read": "Read",
+  "@read": {
+    "description": "Under a comic that the person has finished."
+  },
+  "pageOf": "Page {page} of {count}",
+  "@pageOf": {
+    "description": "The place in a started comic.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "problemNotFound": "The server doesn’t have this any more, or your profile can’t see it",
+  "@problemNotFound": {
+    "description": "Error on a screen for one series."
   },
   "updatesTitle": "Updates",
   "@updatesTitle": {
