@@ -12,7 +12,9 @@ files=$(grep --only-matching --extended-regexp "[a-z0-9]+/v[0-9]+/[^']+" "$list"
 
 mkdir -p "$folder"
 cd "$folder"
-sed 's|.*|url = "https://fonts.gstatic.com/s/&"\noutput = "&"|' <<< "$files" |
+while read -r file; do
+  printf 'url = "https://fonts.gstatic.com/s/%s"\noutput = "%s"\n' "$file" "$file"
+done <<< "$files" |
   curl --fail --silent --show-error --retry 3 --parallel --create-dirs --config -
 found=$(xargs sha256sum <<< "$files" | sha256sum | cut -d ' ' -f 1)
 if [ "$found" != "$sha256" ]; then
