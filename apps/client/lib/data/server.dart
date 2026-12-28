@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/pairing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,9 @@ enum ServerProblem {
   notBayun,
 
   wrongPassword,
+
+  /// The code of a link was used, or its time has passed.
+  wrongCode,
   tooManyAttempts,
 
   /// The server doesn't know this device any more.
@@ -33,6 +37,8 @@ enum ServerProblem {
     ApiException(status: 401, :final problem?)
         when problem.type.endsWith('/wrong-password') =>
       wrongPassword,
+    ApiException(:final problem?) when problem.type.endsWith('/wrong-code') =>
+      wrongCode,
     ApiException(status: 401) => signedOut,
     ApiException(status: 429) => tooManyAttempts,
     ApiException(status: 502 || 503 || 504) => unreachable,
@@ -114,15 +120,23 @@ class ServerRepository {
       deviceName: deviceName,
       inCookie: isBrowser,
     );
-    final answer = await _api(server).devices.signIn(body: body);
-    return Connection(
-      server: server,
-      token: answer.token,
-      deviceId: answer.device.id,
-      isLimitedToProfile: answer.device.profileId != null,
-      profileId: answer.device.profileId,
-    );
+    return _connection(server, await _api(server).devices.signIn(body: body));
   }
+
+  /// Connects with the code of [link], which works only once.
+  Future<Connection> pair(PairingLink link) async {
+    final body = Pairing(code: link.code, inCookie: isBrowser);
+    final answer = await _api(link.server).devices.pair(body: body);
+    return _connection(link.server, answer);
+  }
+
+  static Connection _connection(Uri server, NewToken answer) => Connection(
+    server: server,
+    token: answer.token,
+    deviceId: answer.device.id,
+    isLimitedToProfile: answer.device.profileId != null,
+    profileId: answer.device.profileId,
+  );
 
   BayunApi _api(Uri server) =>
       BayunApi(ApiHttpClient(_client), baseUrl: server);

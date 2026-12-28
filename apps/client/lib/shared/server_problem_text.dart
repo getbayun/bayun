@@ -11,6 +11,7 @@ String serverProblemText(AppLocalizations l10n, ServerProblem problem) =>
       ServerProblem.unreachable => l10n.problemUnreachable,
       ServerProblem.notBayun => l10n.problemNotBayun,
       ServerProblem.wrongPassword => l10n.problemWrongPassword,
+      ServerProblem.wrongCode => l10n.problemWrongCode,
       ServerProblem.tooManyAttempts => l10n.problemTooManyAttempts,
       ServerProblem.signedOut => l10n.problemSignedOut,
       ServerProblem.unknown => l10n.problemUnknown,

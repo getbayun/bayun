@@ -24,6 +24,7 @@ class ProfilesScreen extends ConsumerWidget {
           AsyncData(:final value) => [
             for (final profile in value)
               Card.filled(
+                margin: const EdgeInsets.only(bottom: 8),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   leading: const Icon(Icons.person),

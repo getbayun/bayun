@@ -16,6 +16,11 @@ class FakeServer {
   /// The only profile that the next device can use.
   String? onlyProfile;
 
+  String codeExpiresAt = '2099-01-01T00:00:00.000Z';
+
+  /// Works once.
+  String? code = 'K7QP-2M9X';
+
   /// Set to `false` to disconnect the device or the network.
   bool knowsToken = true;
   bool isOnline = true;
@@ -34,6 +39,7 @@ class FakeServer {
     return switch ((request.method, path)) {
       ('GET', '/health') => _json(200, {'status': 'ok'}),
       ('POST', '/api/v1/tokens') => _signIn(request),
+      ('POST', '/api/v1/tokens/pair') => _pair(request),
       _ when !knowsToken => _problem(401, 'unauthorized'),
       ('GET', '/api/v1/profiles') => _json(200, {
         'items': [
@@ -47,6 +53,10 @@ class FakeServer {
         ],
         'next_cursor': null,
       }),
+      ('POST', '/api/v1/pairing-codes') => _json(201, {
+        'code': code,
+        'expires_at': codeExpiresAt,
+      }),
       ('DELETE', '/api/v1/tokens/7') => http.Response('', 204),
       _ => _problem(404, 'not-found'),
     };
@@ -57,16 +67,25 @@ class FakeServer {
     if (body['password'] != 'correct horse') {
       return _problem(401, 'wrong-password');
     }
-    return _json(201, {
-      'token': body['in_cookie']! as bool ? null : 'secret',
-      'device': {
-        'id': '7',
-        'device_name': body['device_name'],
-        'profile_id': onlyProfile,
-        'created_at': '2026-12-28T12:00:00.000Z',
-      },
-    });
+    return _connected(body);
   }
+
+  http.Response _pair(http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    if (body['code'] != code) return _problem(401, 'wrong-code');
+    code = null;
+    return _connected(body);
+  }
+
+  http.Response _connected(Map<String, Object?> body) => _json(201, {
+    'token': body['in_cookie']! as bool ? null : 'secret',
+    'device': {
+      'id': '7',
+      'device_name': body['device_name'] ?? 'Phone',
+      'profile_id': onlyProfile,
+      'created_at': '2026-12-28T12:00:00.000Z',
+    },
+  });
 
   static http.Response _json(int status, Map<String, Object?> body) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);

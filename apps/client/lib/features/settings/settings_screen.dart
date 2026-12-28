@@ -32,11 +32,17 @@ class SettingsScreen extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (connection != null && !connection.isLimitedToProfile)
+              // A device with one profile can't connect others (ADR-0012).
+              if (connection != null && !connection.isLimitedToProfile) ...[
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.addDevice),
+                  child: Text(l10n.addDeviceTitle),
+                ),
                 OutlinedButton(
                   onPressed: ref.read(connectionProvider.notifier).leaveProfile,
                   child: Text(l10n.changeProfile),
                 ),
+              ],
               OutlinedButton(
                 onPressed: () => context.go(Routes.licenses),
                 child: Text(l10n.licenses),

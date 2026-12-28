@@ -95,6 +95,16 @@ void main() {
     expect(password().obscureText, isFalse);
   });
 
+  testWidgets('Enter in the password signs in', (tester) async {
+    await startApp(tester, server: server);
+    await findServer(tester, 'bayun.example.org');
+    await tester.enterText(field('Login'), 'tavi');
+    await tester.enterText(field('Password'), 'correct horse');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+    expect(heading('Library'), findsOneWidget);
+  });
+
   testWidgets('the web app knows its server', (tester) async {
     await startApp(tester, server: server, ownServer: server.address);
     expect(heading('Sign in'), findsOneWidget);

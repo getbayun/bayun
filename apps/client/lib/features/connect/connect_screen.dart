@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/data/pairing.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/connect/connect_controller.dart';
 import 'package:bayun/features/connect/not_encrypted_warning.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/narrow_screen.dart';
+import 'package:bayun/shared/progress_button.dart';
 import 'package:bayun/shared/server_problem_text.dart';
 import 'package:design/design.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Connects the app to a server: first its address, then the account.
@@ -53,6 +56,9 @@ class _AddressFormState extends ConsumerState<_AddressForm> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (PairingLink.parse(widget.address.text) case final link?) {
+      return context.go('${link.appAddress}');
+    }
     await ref
         .read(connectControllerProvider.notifier)
         .findServer(widget.address.text);
@@ -187,7 +193,9 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
                 TextFormField(
                   controller: _password,
                   obscureText: !_showsPassword,
-                  textInputAction: TextInputAction.next,
+                  // The next stop would be the button that shows the password.
+                  textInputAction: TextInputAction.go,
+                  onFieldSubmitted: (_) => _submit(),
                   autofillHints: const [AutofillHints.password],
                   decoration: InputDecoration(
                     labelText: l10n.password,
@@ -241,19 +249,10 @@ class _Submit extends ConsumerWidget {
           ServerProblemText(problem),
           const SizedBox(height: 16),
         ],
-        FilledButton(
-          // Pressing it again while the server thinks does nothing. The button
-          // stays enabled, so that it keeps the focus of the keyboard.
+        ProgressButton(
+          label: label,
+          isBusy: state.isBusy,
           onPressed: onPressed,
-          child: state.isBusy
-              ? SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(
-                    color: Theme.of(context).colorScheme.onPrimary,
-                    semanticsLabel: AppLocalizations.of(context).loading,
-                  ),
-                )
-              : Text(label),
         ),
       ],
     );

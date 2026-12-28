@@ -112,7 +112,7 @@ void main() {
       for (final place in ['Settings', 'Library']) {
         final center = tester.getCenter(find.text(place).last);
         var reached = false;
-        for (var i = 0; i < 5 && !reached; i++) {
+        for (var i = 0; i < 8 && !reached; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
           final focus = FocusManager.instance.primaryFocus!;
@@ -134,7 +134,7 @@ void main() {
       find.byIcon(Icons.menu),
       find.text('Library'),
       find.byIcon(Icons.settings),
-      find.text('Change profile'),
+      find.text('Connect a device'),
     ].map(tester.getCenter).toList();
     final order = <int>[];
     for (var i = 0; i < 8; i++) {

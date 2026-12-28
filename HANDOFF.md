@@ -414,7 +414,7 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 
 ### Stage 3: Mihon
 - The trial showed that an extension can't send progress back, so it is only for reading (ADR-0014). ADR-0078 describes how it works.
-- `bayun admin pair` creates the link that connects a device, until the app does it in stage 4.
+- `bayun admin pair` creates the link that connects a device. Since stage 4 the app does it too.
 - People install the extension from our store, `https://getbayun.com/mihon/index.json`. A version tag in the `mihon` repository builds a release, and the owner approves its signature and publishes it (ADR-0079).
 - Everything on the list of ADR-0078 works on a tablet and a phone, in Mihon 0.21.3. Known limits:
   - When a series has volumes and chapters, Mihon can show a wrong number of missing chapters, because it also counts works without a number.
@@ -501,4 +501,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Connect the app to a server ([issue 62](https://github.com/getbayun/bayun/issues/62)). The app has its theme, navigation, translations and API client, and CI tests it with NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Browse the library in the app ([issue 63](https://github.com/getbayun/bayun/issues/63)). The app connects to a server with a password, a link or a QR code and remembers the device and the profile. CI tests it with a real server and NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
