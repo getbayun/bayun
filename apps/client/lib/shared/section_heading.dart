@@ -10,7 +10,7 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 4),
     child: Semantics(
       headingLevel: 2,
       child: Text(text, style: Theme.of(context).textTheme.titleLarge),

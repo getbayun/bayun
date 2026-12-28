@@ -19,7 +19,7 @@ class SliverWorkGrid extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 24 - CoverTile.padding),
       sliver: SliverCoverGrid(
         count: works.length,
         builder: (context, index) {

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:ui' as ui;
+
 import 'package:design/design.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,9 +63,57 @@ void main() {
         onTap: () {},
       ),
     );
-    final node = tester.getSemantics(find.byType(CoverTile));
+    final node = tester.getSemantics(find.byType(InkWell));
     expect(node.label, 'Senvar\n1 of 3 read');
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(node.flagsCollection.isButton, isTrue);
   });
+
+  testWidgets('the highlight wraps the cover and the text evenly', (
+    tester,
+  ) async {
+    final square = (await tester.runAsync(
+      () => createTestImage(width: 400, height: 400),
+    ))!;
+    addTearDown(square.dispose);
+    for (final image in [null, _Picture(square)]) {
+      await show(
+        tester,
+        CoverTile(
+          image: image,
+          title: 'Senvar',
+          detail: '3 volumes',
+          onTap: () {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      final highlight = tester.getRect(find.byType(InkWell));
+      final cover = tester.getRect(find.byType(ClipRRect));
+      final detail = tester.getRect(find.text('3 volumes'));
+      expect(cover.top - highlight.top, 8);
+      expect(cover.left - highlight.left, 8);
+      expect(highlight.right - cover.right, 8);
+      expect(highlight.bottom - detail.bottom, 8);
+      expect(cover.height, image == null ? 228 : 152);
+      // A lower cover doesn't move the title.
+      final tile = tester.getRect(find.byType(CoverTile));
+      expect(cover.bottom - tile.top, moreOrLessEquals(236, epsilon: 0.5));
+    }
+  });
+}
+
+class _Picture extends ImageProvider<_Picture> {
+  const new(this.image);
+
+  final ui.Image image;
+
+  @override
+  Future<_Picture> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Picture key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(
+        SynchronousFuture(ImageInfo(image: image.clone())),
+      );
 }

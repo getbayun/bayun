@@ -152,7 +152,7 @@ class _Next extends ConsumerWidget {
       children: [
         SectionHeading(l10n.continueReading),
         CoverRow(
-          padding: 24,
+          padding: 24 - CoverTile.padding,
           tiles: [
             for (final NextWork(:work, :series) in next.value)
               CoverTile(
@@ -189,7 +189,7 @@ class _SeriesGrid extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 24 - CoverTile.padding),
       sliver: SliverCoverGrid(
         count: series.length,
         builder: (context, index) {
