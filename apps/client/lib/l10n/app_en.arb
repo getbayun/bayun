@@ -1,0 +1,19 @@
+{
+  "@@locale": "en",
+  "libraryTitle": "Library",
+  "@libraryTitle": {
+    "description": "Name of the place with all comics and books. Shown in the navigation and as a heading."
+  },
+  "libraryEmpty": "Your series will appear here once you can connect a server.",
+  "@libraryEmpty": {
+    "description": "Shown in the library while the app has no server."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Name of the place with settings. Shown in the navigation and as a heading."
+  },
+  "licenses": "Open source licenses",
+  "@licenses": {
+    "description": "Button that opens the licenses of the software that the app uses."
+  }
+}

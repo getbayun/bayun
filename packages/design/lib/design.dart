@@ -4,5 +4,6 @@
 library;
 
 export 'src/focus_ring.dart';
+export 'src/main_navigation.dart';
 export 'src/palette.dart';
 export 'src/theme.dart';

@@ -68,6 +68,20 @@ flutter test
 flutter run
 ```
 
+Texts are in `lib/l10n/app_en.arb`, with a description for translators, and `app_pl.arb`. `flutter pub get` makes the code from them.
+
+`e2e` tests the web build in a real browser: addresses, the keyboard and [axe](https://github.com/dequelabs/axe-core). It needs Node.js:
+
+```sh
+flutter build web --release --no-web-resources-cdn
+cd e2e
+npm ci
+npx playwright install chromium
+npm run browser
+```
+
+`npm run nvda` checks what the screen reader NVDA says. It works only on Windows and takes over the keyboard, so leave it to CI.
+
 CI also checks the licenses of packages with [very_good_cli](https://github.com/VeryGoodOpenSource/very_good_cli), and builds the app for the web and Android. A pull request runs only the checks for the folders it changes.
 
 Every week a workflow looks for a newer stable Flutter and opens an issue with the steps of the update. Gradle, the Android plugin and Kotlin change together with Flutter, and CI compares them with its template.
