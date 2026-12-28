@@ -131,8 +131,9 @@ jobs:
   image:
     name: Docker image
     needs: changes
-    # When the first job fails, its answer is empty and the check runs.
-    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
+    # The image has the server and the web app. When the first job fails, its answer is
+    # empty and the check runs.
+    if: ${{ !cancelled() && (needs.changes.outputs.server != 'false' || needs.changes.outputs.app != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

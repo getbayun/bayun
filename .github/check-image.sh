@@ -20,6 +20,11 @@ docker run --detach --name bayun --read-only --publish 127.0.0.1:7296:7296 \
   --env TZ=Europe/Warsaw --volume /data --volume /cache --volume "$work/library:/library:ro" "$image"
 curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors "$api/health"
 
+# The web app comes from the same address, compressed.
+curl --silent --show-error --fail --header 'Accept: text/html' "$api/settings" | grep --quiet flutter_bootstrap.js
+curl --silent --show-error --fail --header 'Accept-Encoding: gzip' --output /dev/null \
+  --write-out '%header{content-encoding}' "$api/main.dart.js" | grep --quiet gzip
+
 password=$(head -c 16 /dev/urandom | base64)
 echo "$password" | docker exec --interactive bayun bayun admin create tavi
 token=$(jq --null-input --arg password "$password" '{login: "tavi", $password, device_name: "check"}' |

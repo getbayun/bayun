@@ -9,26 +9,31 @@ class NewToken {
     required this.device,
 
     /// Sent with every request as `Authorization: Bearer`. The server shows it only
-    /// this once.
+    /// this once. `null` when it is in a cookie.
     required this.token,
     this.additionalProperties = const {},
   });
 
-  factory NewToken.fromJson(Map<String, Object?> json) => NewToken(
-    device: Device.fromJson(json["device"] as Map<String, Object?>),
-    token: json["token"] as String,
-    additionalProperties: {
-      for (final entry in json.entries)
-        if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    },
-  );
+  factory NewToken.fromJson(Map<String, Object?> json) {
+    if (!json.containsKey("token")) {
+      throw ArgumentError("Missing required property: token");
+    }
+    return NewToken(
+      device: Device.fromJson(json["device"] as Map<String, Object?>),
+      token: json["token"] as String?,
+      additionalProperties: {
+        for (final entry in json.entries)
+          if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
+      },
+    );
+  }
 
   /// The connected device.
   final Device device;
 
   /// Sent with every request as `Authorization: Bearer`. The server shows it only
-  /// this once.
-  final String token;
+  /// this once. `null` when it is in a cookie.
+  final String? token;
 
   static const _knownKeys = <String>{"device", "token"};
 

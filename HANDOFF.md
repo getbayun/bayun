@@ -135,6 +135,9 @@ bayun/
 | 0080 | What the app is built from | Accepted |
 | 0081 | Layout of the app's code | Accepted |
 | 0082 | Our own Material 3 Expressive components | Accepted |
+| 0083 | Signing in in a browser | Accepted |
+| 0084 | The web app comes from the server | Accepted |
+| 0085 | Connecting with a link or a QR code | Accepted |
 
 ## 5. MVP scope
 

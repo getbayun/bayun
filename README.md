@@ -44,6 +44,7 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 | `BAYUN_DATA_DIR` | folder for the database, has to exist | none, required |
 | `BAYUN_CACHE_DIR` | folder for thumbnails, which can be deleted | `cache` in the data folder |
 | `BAYUN_BACKUP_DIR` | folder for backups, has to exist when you set it | `backups` in the data folder |
+| `BAYUN_WEB_DIR` | folder with the web app, the Docker image has it already | none, only the API |
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
@@ -62,6 +63,8 @@ docker exec --interactive --tty bayun bayun admin create tavi
 
 - `/library` is the path to give when you add the library. `:ro` mounts it read-only.
 - Without `127.0.0.1:`, every device in your network can reach the server.
+- The image has the web app: open the address of the server in a browser.
+- Give the server a host name of its own, such as `bayun.example.org`. A browser sends the cookie of the web app also to other services on the same host name, only on another port (ADR-0083).
 - The server runs as the user 65532, not as root. That user has to be able to read the library. If `/data` or `/cache` is a folder of yours instead of a volume, it also has to be able to write there. With such a folder, `--user` can pick another user.
 - `BAYUN_TRUSTED_PROXIES` needs the address that the container sees. A proxy on the same computer, outside Docker, comes from the gateway of the Docker network, often `172.17.0.1`, and not from `127.0.0.1`. `docker network inspect bridge` shows it. A proxy in another container needs a fixed address.
 

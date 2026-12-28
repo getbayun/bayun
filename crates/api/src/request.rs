@@ -14,7 +14,7 @@ use axum::{
 use bayun_storage::{ProfileId, SignedIn};
 use serde::de::DeserializeOwned;
 
-use crate::{App, problem::Problem, secrets::hash_secret, values::Id};
+use crate::{App, cookie::TokenCookie, problem::Problem, secrets::hash_secret, values::Id};
 
 /// The parameters after `?`. An unknown name is a problem only when `T` has
 /// `#[serde(deny_unknown_fields)]`, which ADR-0071 requires.
@@ -66,7 +66,14 @@ impl FromRequestParts<Arc<App>> for Account {
     type Rejection = Problem;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Problem> {
-        let token = bearer_token(&parts.headers).ok_or_else(Problem::unauthorized)?;
+        let headers = &parts.headers;
+        let cookie = TokenCookie::read(headers);
+        if cookie.is_some() {
+            TokenCookie::check_sender(&parts.method, headers)?;
+        }
+        let token = cookie.as_ref().map(|cookie| &*cookie.token);
+        let token = token.or_else(|| bearer_token(headers));
+        let token = token.ok_or_else(Problem::unauthorized)?;
         let signed_in = app.database.signed_in(&hash_secret(token)).await?;
         signed_in.map(Self).ok_or_else(Problem::unauthorized)
     }

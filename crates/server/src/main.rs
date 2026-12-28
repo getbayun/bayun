@@ -5,6 +5,7 @@
 mod admin;
 mod backups;
 mod settings;
+mod web;
 
 use std::{
     env,
@@ -46,6 +47,8 @@ enum ServerError {
     Settings(#[from] SettingsError),
     #[error("the data folder {} doesn't exist", .0.display())]
     NoDataFolder(PathBuf),
+    #[error("the web app isn't in {}", .0.display())]
+    NoWebApp(PathBuf),
     #[error("can't listen on {0}")]
     Listen(SocketAddr, #[source] io::Error),
     #[error("can't open the database {}", .0.display())]
@@ -155,6 +158,11 @@ async fn serve(settings: Settings, backups: Backups) -> Result<(), ServerError> 
         .with_max_level(settings.log)
         .init();
     let stop = stop_signal().map_err(ServerError::Signal)?;
+    if let Some(folder) = &settings.web_dir
+        && !folder.join(web::START_PAGE).is_file()
+    {
+        return Err(ServerError::NoWebApp(folder.clone()));
+    }
 
     // Before the database, so that a second server started by mistake doesn't touch it.
     let listen_error = |error| ServerError::Listen(settings.listen, error);
@@ -169,6 +177,10 @@ async fn serve(settings: Settings, backups: Backups) -> Result<(), ServerError> 
     let scans = Scans::new(Scanner::new(database.clone()).with_cache_dir(&settings.cache_dir));
     scans.start().await.map_err(ServerError::Libraries)?;
     let router = bayun_api::router(database.clone(), scans.clone(), &settings.trusted_proxies);
+    let router = match &settings.web_dir {
+        Some(folder) => web::with_web_app(router, folder),
+        None => router,
+    };
     let daily = tokio::spawn(backups.keep_making(database.clone()));
     // A scan stops after the file it is reading.
     let stop = async move {

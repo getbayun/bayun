@@ -11,6 +11,7 @@ use tracing::Level;
 const DATA_DIR: &str = "BAYUN_DATA_DIR";
 const CACHE_DIR: &str = "BAYUN_CACHE_DIR";
 const BACKUP_DIR: &str = "BAYUN_BACKUP_DIR";
+const WEB_DIR: &str = "BAYUN_WEB_DIR";
 const LISTEN: &str = "BAYUN_LISTEN";
 const TRUSTED_PROXIES: &str = "BAYUN_TRUSTED_PROXIES";
 const LOG: &str = "BAYUN_LOG";
@@ -24,6 +25,8 @@ pub(crate) struct Settings {
     pub(crate) cache_dir: PathBuf,
     /// Holds copies of the database, best on another disk.
     pub(crate) backup_dir: PathBuf,
+    /// Holds the web app. Without it the server has only the API.
+    pub(crate) web_dir: Option<PathBuf>,
     pub(crate) listen: SocketAddr,
     /// Proxies whose `X-Forwarded-For` is believed.
     pub(crate) trusted_proxies: Vec<IpAddr>,
@@ -52,6 +55,7 @@ impl Settings {
         let mut data_dir = PathBuf::new();
         let mut cache_dir = PathBuf::new();
         let mut backup_dir = PathBuf::new();
+        let mut web_dir = None;
         let mut listen = SocketAddr::from(([127, 0, 0, 1], 7296));
         let mut trusted_proxies = Vec::new();
         let mut log = Level::INFO;
@@ -61,6 +65,7 @@ impl Settings {
                 DATA_DIR => data_dir = value.into(),
                 CACHE_DIR => cache_dir = value.into(),
                 BACKUP_DIR => backup_dir = value.into(),
+                WEB_DIR => web_dir = (!value.is_empty()).then(|| value.into()),
                 LISTEN => {
                     let address = text.and_then(|text| text.parse().ok());
                     listen = address.ok_or(SettingsError::Listen)?;
@@ -96,6 +101,7 @@ impl Settings {
             data_dir,
             cache_dir,
             backup_dir,
+            web_dir,
             listen,
             trusted_proxies,
             log,
@@ -120,6 +126,7 @@ mod tests {
         assert_eq!(settings.backup_dir, PathBuf::from("/data").join("backups"));
         assert_eq!(settings.listen.to_string(), "127.0.0.1:7296");
         assert_eq!(settings.log, Level::INFO);
+        assert_eq!(settings.web_dir, None);
 
         let settings = read(&[(DATA_DIR, "/data"), (LISTEN, "[::]:80"), (LOG, "debug")]).unwrap();
         assert_eq!(settings.listen.to_string(), "[::]:80");
@@ -131,11 +138,13 @@ mod tests {
         let folders = [
             (CACHE_DIR, "/cache"),
             (BACKUP_DIR, "/b"),
+            (WEB_DIR, "/web"),
             (DATA_DIR, "/data"),
         ];
         let settings = read(&folders).unwrap();
         assert_eq!(settings.cache_dir, PathBuf::from("/cache"));
         assert_eq!(settings.backup_dir, PathBuf::from("/b"));
+        assert_eq!(settings.web_dir, Some(PathBuf::from("/web")));
     }
 
     #[test]

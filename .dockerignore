@@ -1,7 +1,17 @@
 # Only what the build needs.
 *
 !.sqlx
+!.github/install-flutter.sh
 !Cargo.lock
 !Cargo.toml
+!apps/client
 !crates
+!packages
+!pubspec.lock
+!pubspec.yaml
 !rust-toolchain.toml
+**/.dart_tool
+**/build
+apps/client/.gradle
+apps/client/android
+apps/client/e2e

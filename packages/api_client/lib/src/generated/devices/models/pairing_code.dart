@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar309 {
+abstract final class _Scalar310 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches59(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -35,7 +35,7 @@ class PairingCode {
 
   factory PairingCode.fromJson(Map<String, Object?> json) => PairingCode(
     code: json["code"] as String,
-    expiresAt: _Scalar309.read(json["expires_at"]),
+    expiresAt: _Scalar310.read(json["expires_at"]),
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -56,7 +56,7 @@ class PairingCode {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "code": this.code,
-    "expires_at": _Scalar309.write(this.expiresAt),
+    "expires_at": _Scalar310.write(this.expiresAt),
   };
 }
 

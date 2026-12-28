@@ -7,7 +7,7 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../catalogue/models/position.dart';
 
-abstract final class _Scalar327 {
+abstract final class _Scalar328 {
   static mapped1.String read(Object? value) {
     if (!_matches61(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -24,7 +24,7 @@ abstract final class _Scalar327 {
   }
 }
 
-abstract final class _Scalar329 {
+abstract final class _Scalar330 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches62(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -41,7 +41,7 @@ abstract final class _Scalar329 {
   }
 }
 
-abstract final class _Scalar331 {
+abstract final class _Scalar332 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches63(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -83,15 +83,15 @@ class Session {
       throw ArgumentError('Unexpected JSON property.');
     }
     return Session(
-      clientId: _Scalar327.read(json["client_id"]),
+      clientId: _Scalar328.read(json["client_id"]),
       endPosition: Position.fromJson(
         json["end_position"] as Map<String, Object?>,
       ),
-      endedAt: _Scalar329.read(json["ended_at"]),
+      endedAt: _Scalar330.read(json["ended_at"]),
       startPosition: Position.fromJson(
         json["start_position"] as Map<String, Object?>,
       ),
-      startedAt: _Scalar331.read(json["started_at"]),
+      startedAt: _Scalar332.read(json["started_at"]),
     );
   }
 
@@ -120,11 +120,11 @@ class Session {
   };
 
   Map<String, Object?> toJson() => {
-    "client_id": _Scalar327.write(this.clientId),
+    "client_id": _Scalar328.write(this.clientId),
     "end_position": this.endPosition.toJson(),
-    "ended_at": _Scalar329.write(this.endedAt),
+    "ended_at": _Scalar330.write(this.endedAt),
     "start_position": this.startPosition.toJson(),
-    "started_at": _Scalar331.write(this.startedAt),
+    "started_at": _Scalar332.write(this.startedAt),
   };
 }
 

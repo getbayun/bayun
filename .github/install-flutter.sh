@@ -11,7 +11,8 @@ cd "$RUNNER_TEMP"
 curl --fail --silent --show-error --location --retry 3 --remote-name \
   "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/$archive"
 echo "$sha256  $archive" | sha256sum --check
-tar --extract --file "$archive"
+# In a Docker build root unpacks it, and git refuses files that belong to someone else.
+tar --extract --no-same-owner --file "$archive"
 rm "$archive"
 
 echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"

@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Instant};
 use axum::{
     Json,
     extract::State,
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
 use bayun_storage::{ProfileId, TokenId, UnixMillis};
@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 
 use crate::{
     App,
+    cookie::TokenCookie,
     list::{Page, Part},
     problem::Problem,
     request::{self, Account, Client, PathId, Query, WholeAccount},
@@ -35,6 +36,10 @@ pub(crate) struct SignIn {
     password: String,
     /// The name of this device on the list of devices.
     device_name: Name,
+    /// For the web app: the token comes only in a cookie, which scripts can't read.
+    /// Requests that change something then need the header `X-Bayun-App: 1`.
+    #[serde(default)]
+    in_cookie: bool,
 }
 
 /// A one-time code that connects a device.
@@ -44,14 +49,18 @@ pub(crate) struct Pairing {
     /// The code. Small letters, spaces and a missing dash are fine.
     #[schema(example = "K7QP-2M9X")]
     code: String,
+    /// The same as when signing in.
+    #[serde(default)]
+    in_cookie: bool,
 }
 
 /// A new device and its token.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct NewToken {
     /// Sent with every request as `Authorization: Bearer`. The server shows it only
-    /// this once.
-    token: String,
+    /// this once. `null` when it is in a cookie.
+    #[schema(required)]
+    token: Option<String>,
     /// The connected device.
     device: Device,
 }
@@ -126,6 +135,7 @@ pub(crate) struct PairingCode {
 pub(crate) async fn sign_in(
     State(app): State<Arc<App>>,
     Client(client): Client,
+    headers: HeaderMap,
     request::Json(body): request::Json<SignIn>,
 ) -> Result<impl IntoResponse, Problem> {
     let attempts = &app.attempts;
@@ -152,10 +162,8 @@ pub(crate) async fn sign_in(
             Moment::now().0,
         )
         .await?;
-    Ok(created(NewToken {
-        token,
-        device: device.into(),
-    }))
+    let cookie = body.in_cookie.then_some(&headers);
+    Ok(connected(token, device, cookie))
 }
 
 /// Pair a device
@@ -180,6 +188,7 @@ pub(crate) async fn sign_in(
 pub(crate) async fn pair(
     State(app): State<Arc<App>>,
     Client(client): Client,
+    headers: HeaderMap,
     request::Json(body): request::Json<Pairing>,
 ) -> Result<impl IntoResponse, Problem> {
     let wait = app.attempts.start(client, Instant::now());
@@ -196,10 +205,8 @@ pub(crate) async fn pair(
         .await?
         .ok_or_else(Problem::wrong_code)?;
     app.attempts.succeeded(client);
-    Ok(created(NewToken {
-        token,
-        device: device.into(),
-    }))
+    let cookie = body.in_cookie.then_some(&headers);
+    Ok(connected(token, device, cookie))
 }
 
 /// List devices
@@ -259,7 +266,8 @@ pub(crate) async fn disconnect(
     State(app): State<Arc<App>>,
     Account(account): Account,
     PathId(id): PathId,
-) -> Result<StatusCode, Problem> {
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, Problem> {
     let device = TokenId(id);
     if account.profile.is_some() && device != account.token {
         return Err(Problem::forbidden());
@@ -269,9 +277,12 @@ pub(crate) async fn disconnect(
         .database
         .disconnect_device(account.user, device, now)
         .await?;
-    existed
-        .then_some(StatusCode::NO_CONTENT)
-        .ok_or_else(Problem::not_found)
+    if !existed {
+        return Err(Problem::not_found());
+    }
+    let own_cookie = TokenCookie::read(&headers).filter(|_| device == account.token);
+    let cookie = own_cookie.map(|cookie| [cookie.delete()]);
+    Ok((StatusCode::NO_CONTENT, cookie, ()))
 }
 
 /// A code that connects one device, before it is saved (ADR-0012).
@@ -348,6 +359,21 @@ pub(crate) async fn create_pairing_code(
         code: new.code,
         expires_at: Moment(new.expires_at),
     }))
+}
+
+/// The answer to a new device. `headers` of the request are there when the token has to
+/// go to a cookie.
+fn connected(
+    token: String,
+    device: bayun_storage::Device,
+    headers: Option<&HeaderMap>,
+) -> impl IntoResponse + use<> {
+    let device = device.into();
+    let (cookie, token) = match headers {
+        Some(headers) => (Some([TokenCookie::new(headers, token).save()]), None),
+        None => (None, Some(token)),
+    };
+    (cookie, created(NewToken { token, device }))
 }
 
 /// An answer that holds a secret, so nothing on the way may keep it.

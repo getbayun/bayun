@@ -18,7 +18,9 @@ const types = {
 http
   .createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
-    const file = path.join(root, pathname === "/" ? "index.html" : pathname);
+    // Like the server: an address without a dot is a screen of the app.
+    const isScreen = !path.basename(pathname).includes(".");
+    const file = path.join(root, isScreen ? "index.html" : pathname);
     if (!file.startsWith(root) || !fs.existsSync(file)) {
       response.writeHead(404).end();
       return;

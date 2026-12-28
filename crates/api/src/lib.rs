@@ -5,6 +5,7 @@
 mod accounts;
 mod attempts;
 mod catalogue;
+mod cookie;
 mod duplicates;
 mod editions;
 mod health;
@@ -23,7 +24,12 @@ mod values;
 
 use std::{net::IpAddr, sync::Arc};
 
-use axum::Router;
+use axum::{
+    Router,
+    http::{HeaderValue, header},
+    middleware::map_response,
+    response::Response,
+};
 use bayun_scanner::Scans;
 use bayun_storage::Database;
 use tokio::{sync::Semaphore, task::spawn_blocking};
@@ -175,7 +181,17 @@ pub fn router(database: Database, scans: Scans, trusted_proxies: &[IpAddr]) -> R
     router
         .fallback(async || Problem::not_found())
         .method_not_allowed_fallback(async || Problem::method_not_allowed())
+        .layer(map_response(keep_private))
         .with_state(Arc::new(app))
+}
+
+/// A cache between the server and a browser knows that an answer to `Authorization` is
+/// private, but not an answer to a cookie.
+async fn keep_private(mut answer: Response) -> Response {
+    let headers = answer.headers_mut();
+    let private = HeaderValue::from_static("private");
+    headers.entry(header::CACHE_CONTROL).or_insert(private);
+    answer
 }
 
 #[cfg(test)]
