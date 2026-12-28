@@ -70,6 +70,8 @@ flutter run
 
 CI also checks the licenses of packages with [very_good_cli](https://github.com/VeryGoodOpenSource/very_good_cli), and builds the app for the web and Android. A pull request runs only the checks for the folders it changes.
 
+Every week a workflow looks for a newer stable Flutter and opens an issue with the steps of the update. Gradle, the Android plugin and Kotlin change together with Flutter, and CI compares them with its template.
+
 ### The database and the API
 
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:

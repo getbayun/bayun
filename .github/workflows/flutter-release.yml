@@ -1,0 +1,27 @@
+name: New Flutter
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: flutter-release
+
+jobs:
+  check:
+    name: Look for a newer Flutter
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # opens the issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/check-flutter-release.sh
