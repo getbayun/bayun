@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../http_request_options.dart';
 import 'models/health.dart' as models show Health;
+import 'models/server_version.dart' as models show ServerVersion;
 
 class ServerClient {
   ServerClient(this._transport, {required this.baseUrl, this.prepareRequest});
@@ -15,6 +16,55 @@ class ServerClient {
   final Uri baseUrl;
 
   final void Function(http.BaseRequest, Map<String, Object?>)? prepareRequest;
+
+  /// Get the version of the server
+  ///
+  /// An app uses it to tell whether its next version works with this server. Only connected
+  /// devices see it.
+  Future<models.ServerVersion> version({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+  }) async {
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(_base + ("/api/v1/server"));
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ServerVersion.fromJson(value as Map<String, Object?>);
+    });
+  }
 
   /// Check the server
   ///

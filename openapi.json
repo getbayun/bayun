@@ -3037,6 +3037,38 @@
         }
       }
     },
+    "/api/v1/server": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "summary": "Get the version of the server",
+        "description": "An app uses it to tell whether its next version works with this server. Only connected\ndevices see it.",
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "description": "The version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerVersion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tokens": {
       "get": {
         "tags": [
@@ -5537,6 +5569,20 @@
             "type": "string",
             "description": "How far its clock is from UTC now.",
             "example": "+01:00"
+          }
+        }
+      },
+      "ServerVersion": {
+        "type": "object",
+        "description": "Which server it is.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the server, the same as of its release.",
+            "example": "0.1.0"
           }
         }
       },

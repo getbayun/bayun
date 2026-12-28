@@ -82,4 +82,5 @@ export 'reading/models/session.dart';
 export 'reading/models/start_reading.dart';
 export 'reading/reading_client.dart';
 export 'server/models/health.dart';
+export 'server/models/server_version.dart';
 export 'server/server_client.dart';
