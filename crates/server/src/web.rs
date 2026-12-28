@@ -68,9 +68,9 @@ fn is_file(address: &Uri) -> bool {
 }
 
 async fn with_headers(request: Request, next: Next) -> Response {
-    let path = request.uri().path();
-    // Only these files have their version in the name (ADR-0087).
-    let is_versioned = path.starts_with("/fonts/") && path.ends_with(".woff2");
+    // Only the fonts have their version in the address: `/fonts/name/v1/file` (ADR-0087).
+    let font = request.uri().path().strip_prefix("/fonts/");
+    let is_versioned = font.is_some_and(|font| font.contains('/'));
     let mut answer = next.run(request).await;
     let caching = if is_versioned && !answer.status().is_client_error() {
         "public, max-age=31536000, immutable"
@@ -115,8 +115,9 @@ mod tests {
         let folder = tempfile::tempdir()?;
         fs::write(folder.path().join(START_PAGE), "start")?;
         fs::write(folder.path().join("app.wasm"), "program")?;
-        fs::create_dir(folder.path().join("fonts"))?;
-        fs::write(folder.path().join("fonts/a.woff2"), "letters")?;
+        fs::create_dir_all(folder.path().join("fonts/noto/v1"))?;
+        fs::write(folder.path().join("fonts/noto/v1/a.woff2"), "letters")?;
+        fs::write(folder.path().join("fonts/OFL.txt"), "license")?;
         let api = Router::new()
             .route("/health", get(async || "health"))
             .route(
@@ -148,8 +149,12 @@ mod tests {
         let (_, headers, _) = ask(&router, "/app.wasm").await?;
         assert_eq!(headers[header::CONTENT_TYPE], "application/wasm");
         for (uri, caching) in [
-            ("/fonts/a.woff2", "public, max-age=31536000, immutable"),
-            ("/fonts/missing.woff2", "no-cache"),
+            (
+                "/fonts/noto/v1/a.woff2",
+                "public, max-age=31536000, immutable",
+            ),
+            ("/fonts/noto/v1/missing.woff2", "no-cache"),
+            ("/fonts/OFL.txt", "no-cache"),
             ("/app.wasm", "no-cache"),
         ] {
             let (_, headers, _) = ask(&router, uri).await?;

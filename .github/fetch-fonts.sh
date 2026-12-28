@@ -4,7 +4,7 @@ set -euo pipefail
 
 folder=$1
 # Changes when a new Flutter has other fonts. Then this script prints the new one.
-sha256=unknown
+sha256=1a83cef2ef29e9012977c4c7152a1b01bc9f7a85372760d7d783cb5b67e74d1c
 
 flutter=$(dirname "$(dirname "$(command -v flutter)")")
 list=$flutter/engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart
