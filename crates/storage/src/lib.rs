@@ -12,6 +12,7 @@ mod duplicates;
 mod editions;
 mod ids;
 mod jobs;
+mod jumps;
 mod libraries;
 mod page_sizes;
 mod placement;
@@ -47,6 +48,7 @@ pub use ids::{
     TitleId, TokenId, UnixMillis, UserId, WorkId,
 };
 pub use jobs::{BackupOutcome, FinishedJob, FinishedWork, JobFilter, Outcome, ScanCounts};
+pub use jumps::{LetterPlace, RangePlace};
 pub use libraries::{Library, LibraryChange, NewLibrary};
 pub use page_sizes::{PageSize, UnmeasuredPages};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};

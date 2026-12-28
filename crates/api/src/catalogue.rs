@@ -392,8 +392,13 @@ pub(crate) async fn list_series(
         .series_visible_to(profile, &filter, after, query.limit.0 + 1)
         .await?;
     Ok(Json(Page::from_rows(series, query.limit, |last| {
-        Cursor((last.sort_title.clone(), last.id.0)).to_string()
+        series_cursor(&last.sort_title, last.id)
     })))
+}
+
+/// The place in the list of series after the one with this title to sort by.
+pub(crate) fn series_cursor(sort_title: &str, id: SeriesId) -> String {
+    Cursor((sort_title, id.0)).to_string()
 }
 
 /// Get a series
@@ -510,9 +515,13 @@ pub(crate) async fn list_works(
         .works_visible_to(profile, series, &filter, after.as_ref(), query.limit.0 + 1)
         .await?;
     Ok(Json(Page::from_rows(works, query.limit, |last| {
-        let order = &last.order;
-        Cursor((order.rank, order.number, order.name.clone(), order.id.0)).to_string()
+        work_cursor(&last.order)
     })))
+}
+
+/// The place in the list of works after the one with this order.
+pub(crate) fn work_cursor(order: &WorkOrder) -> String {
+    Cursor((order.rank, order.number, &order.name, order.id.0)).to_string()
 }
 
 /// Which part of the works to continue to send.

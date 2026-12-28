@@ -1,0 +1,35 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT CASE WHEN start BETWEEN 'a' AND 'z' THEN start END AS \"letter?\",\n                      count(*) AS \"series!: u32\", start AS \"start!: String\"\n               FROM (\n                   SELECT CASE WHEN sort_title < 'a' THEN ''\n                               WHEN sort_title < '{' THEN substr(sort_title, 1, 1)\n                               ELSE '{' END AS start\n                   FROM series\n                   WHERE (?1 IS NULL OR instr(search_title, ?1) > 0 OR EXISTS (\n                         SELECT 1 FROM series_title\n                         WHERE series_id = series.id AND instr(series_title.search_title, ?1) > 0))\n                     AND EXISTS (\n                         SELECT 1 FROM series_work\n                         JOIN edition ON edition.work_id = series_work.work_id\n                         JOIN rendition ON rendition.edition_id = edition.id\n                         JOIN file ON file.rendition_id = rendition.id\n                         WHERE series_work.series_id = series.id AND file.missing_since IS NULL\n                           AND (?2 IS NULL OR file.library_id = ?2)\n                           AND +file.library_id IN (\n                               SELECT library_id FROM visible_library WHERE profile_id = ?3)))\n               GROUP BY start ORDER BY start",
+  "describe": {
+    "columns": [
+      {
+        "name": "letter?",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "series!: u32",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "start!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "65a09a45dca81b1a117e76effbaa58c996ffd612a463c5578db6ddef39a6bca8"
+}

@@ -10,6 +10,7 @@ mod metadata;
 mod names;
 mod position;
 mod quiet_hours;
+mod ranges;
 
 pub use coverage::{Coverage, CoverageUnit, InvalidCoverage};
 pub use fraction::{Fraction, FractionOutOfRange};
@@ -21,3 +22,4 @@ pub use names::{
 };
 pub use position::{Position, TextContext};
 pub use quiet_hours::QuietHours;
+pub use ranges::split_into_ranges;
