@@ -2953,6 +2953,90 @@
         }
       }
     },
+    "/api/v1/series/letters": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List letters of series",
+        "description": "Sends the letters that titles in the list of series start with, in its order, and how\nmany series each one has. All of them are in one part.",
+        "operationId": "letters",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Only series with this text anywhere in one of their titles. Case, accents, spaces\nand punctuation don't matter.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "library_id",
+            "in": "query",
+            "description": "Only series with something in this library.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Letters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SeriesLetter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/series/{id}": {
       "get": {
         "tags": [
@@ -2996,6 +3080,100 @@
           },
           "400": {
             "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such series, or the profile can't read anything in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/series/{id}/ranges": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List ranges of numbers in a series",
+        "description": "Sends ranges such as volumes 1 to 10, in the order of reading, and how many works each\none has. All of them are in one part.",
+        "operationId": "ranges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the series",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "library_id",
+            "in": "query",
+            "description": "Only works with a file in this library.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_WorkRange"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong or the account has no such profile",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5023,6 +5201,29 @@
           }
         }
       },
+      "Page_SeriesLetter": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesLetter"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
       "Page_Work": {
         "type": "object",
         "description": "A part of a list. Every list has this shape.",
@@ -5035,6 +5236,29 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Work"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Page_WorkRange": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRange"
             }
           },
           "next_cursor": {
@@ -5533,6 +5757,32 @@
         ],
         "description": "A series with all its titles."
       },
+      "SeriesLetter": {
+        "type": "object",
+        "description": "Series next to each other whose titles start with the same letter.",
+        "required": [
+          "letter",
+          "series_count",
+          "cursor"
+        ],
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Sent as `cursor` to the list of series with the same filters, it gives the part\nthat starts here."
+          },
+          "letter": {
+            "type": "string",
+            "description": "From `A` to `Z`, `#` for everything before `A`, such as digits, or `…` for\neverything after `Z`, such as other scripts. More can come later.",
+            "example": "M"
+          },
+          "series_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many series there are.",
+            "minimum": 0
+          }
+        }
+      },
       "SeriesName": {
         "type": "object",
         "description": "A series by its name.",
@@ -5849,6 +6099,54 @@
           "updated_at": {
             "$ref": "#/components/schemas/Moment",
             "description": "The time of the report that the place comes from."
+          }
+        }
+      },
+      "WorkRange": {
+        "type": "object",
+        "description": "Works of a series that are next to each other in the order of reading.",
+        "required": [
+          "number_unit",
+          "first_number",
+          "last_number",
+          "work_count",
+          "cursor"
+        ],
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Sent as `cursor` to the list of works with the same `series_id` and `library_id`,\nit gives the part that starts here."
+          },
+          "first_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first number. `null` for works that can't be sorted by number."
+          },
+          "last_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last number."
+          },
+          "number_unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NumberUnit",
+                "description": "What the numbers count. `null` when it is unknown or there are no numbers. Chapters\ncan have works with an unknown unit among them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many works there are.",
+            "minimum": 0
           }
         }
       }

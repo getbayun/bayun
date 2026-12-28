@@ -10,6 +10,7 @@ mod duplicates;
 mod editions;
 mod health;
 mod jobs;
+mod jumps;
 mod libraries;
 mod list;
 mod pages;
@@ -134,7 +135,9 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(profiles::change_profile, profiles::delete_profile))
         .routes(routes!(libraries::libraries))
         .routes(routes!(catalogue::list_series))
+        .routes(routes!(jumps::letters))
         .routes(routes!(catalogue::one_series))
+        .routes(routes!(jumps::ranges))
         .routes(routes!(catalogue::list_works))
         .routes(routes!(catalogue::one_work))
         .routes(routes!(catalogue::continue_reading))

@@ -11,7 +11,9 @@ import 'models/list_works_kind.dart' as models show ListWorksKind;
 import 'models/page_library.dart' as models show PageLibrary;
 import 'models/page_next_work.dart' as models show PageNextWork;
 import 'models/page_series.dart' as models show PageSeries;
+import 'models/page_series_letter.dart' as models show PageSeriesLetter;
 import 'models/page_work.dart' as models show PageWork;
+import 'models/page_work_range.dart' as models show PageWorkRange;
 import 'models/series_details.dart' as models show SeriesDetails;
 import 'models/thumbnail_size.dart' as models show ThumbnailSize;
 
@@ -474,6 +476,75 @@ class CatalogueClient {
     });
   }
 
+  /// List letters of series
+  ///
+  /// Sends the letters that titles in the list of series start with, in its order, and how
+  /// many series each one has. All of them are in one part.
+  Future<models.PageSeriesLetter> letters({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// Only series with this text anywhere in one of their titles. Case, accents, spaces
+    /// and punctuation don't matter.
+    String? q,
+
+    /// Only series with something in this library.
+    String? libraryId,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(_base + ("/api/v1/series/letters"));
+    final _query = _httpQuery(<String, Object?>{
+      if (q != null) "q": q,
+      if (libraryId != null) "library_id": libraryId,
+    });
+    if (_query.isNotEmpty) {
+      _url = _url.replace(
+        query: [_url.query, _query].where((s) => s.isNotEmpty).join('&'),
+      );
+    }
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.PageSeriesLetter.fromJson(value as Map<String, Object?>);
+    });
+  }
+
   /// Get a series
   Future<models.SeriesDetails> oneSeries({
     Map<String, Object?> extra = const {
@@ -527,6 +598,78 @@ class CatalogueClient {
     return await convert.utf8.decoder.bind(response.stream).join().then((text) {
       final Object? value = convert.jsonDecode(text);
       return models.SeriesDetails.fromJson(value as Map<String, Object?>);
+    });
+  }
+
+  /// List ranges of numbers in a series
+  ///
+  /// Sends ranges such as volumes 1 to 10, in the order of reading, and how many works each
+  /// one has. All of them are in one part.
+  Future<models.PageWorkRange> ranges({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the series
+    required String id,
+
+    /// Only works with a file in this library.
+    String? libraryId,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base + ("/api/v1/series/" + Uri.encodeComponent(id) + "/ranges"),
+    );
+    final _query = _httpQuery(<String, Object?>{
+      if (libraryId != null) "library_id": libraryId,
+    });
+    if (_query.isNotEmpty) {
+      _url = _url.replace(
+        query: [_url.query, _query].where((s) => s.isNotEmpty).join('&'),
+      );
+    }
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.PageWorkRange.fromJson(value as Map<String, Object?>);
     });
   }
 

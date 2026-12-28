@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT CASE WHEN number_text IS NULL THEN 4\n                           ELSE (number_unit IS NOT 'volume') * 2 + (number_sort IS NULL)\n                      END AS \"rank!: i64\",\n                      COALESCE(number_sort, 0.0) AS \"number!: f64\",\n                      number_text AS text, number_unit AS unit\n               FROM series_work\n               WHERE series_id = ?1 AND EXISTS (\n                   SELECT 1 FROM edition\n                   JOIN rendition ON rendition.edition_id = edition.id\n                   JOIN file ON file.rendition_id = rendition.id\n                   WHERE edition.work_id = series_work.work_id AND file.missing_since IS NULL\n                     AND (?2 IS NULL OR file.library_id = ?2)\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?3))\n               ORDER BY 1, 2, sort_name, work_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "rank!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "number!: f64",
+        "ordinal": 1,
+        "type_info": "Float",
+        "origin": "Expression"
+      },
+      {
+        "name": "text",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_text"
+          }
+        }
+      },
+      {
+        "name": "unit",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_unit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "bf4f9cab2d6810b35c607dada7158b180667895e524bfc1456e4d39d5d05901d"
+}
