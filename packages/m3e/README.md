@@ -51,27 +51,27 @@ Bayun doesn't use them yet:
 
 ## Not ported
 
-Only the navigation rail is ported. This is what else M3E has, compared with `material_ui` 1.14.0 on 2026-12-28. Before we port one, we follow the order from ADR-0035.
+Only the navigation rail is ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
 
-| Component | In Compose | In Flutter |
-|---|---|---|
-| App bars | `MediumFlexibleTopAppBar`, `LargeFlexibleTopAppBar`, `FlexibleBottomAppBar` | [open](https://github.com/flutter/flutter/issues/184935) |
-| Navigation bar | `ShortNavigationBar` | [open](https://github.com/flutter/flutter/issues/184942) |
-| Toolbars | `HorizontalFloatingToolbar`, `VerticalFloatingToolbar` | [open](https://github.com/flutter/flutter/issues/184949) |
-| Button groups | `ButtonGroup` | [open](https://github.com/flutter/flutter/issues/184936) |
-| Split buttons | `SplitButtonLayout` | [open](https://github.com/flutter/flutter/issues/184948) |
-| Larger floating buttons | `MediumFloatingActionButton`, `LargeFloatingActionButton` | [open](https://github.com/flutter/flutter/issues/196411), the basic one is ready |
-| Extended floating buttons | `SmallExtendedFloatingActionButton` and larger | [open](https://github.com/flutter/flutter/issues/184938) |
-| Menu of a floating button | `FloatingActionButtonMenu` | [open](https://github.com/flutter/flutter/issues/184939) |
-| Wavy progress bar | `LinearWavyProgressIndicator` | [open](https://github.com/flutter/flutter/issues/184945) |
-| Wavy progress circle | `CircularWavyProgressIndicator` | [open](https://github.com/flutter/flutter/issues/184946) |
-| Sliders | `Slider`, `VerticalSlider` | [open](https://github.com/flutter/flutter/issues/184947) |
-| Lists | `SegmentedListItem` | [open](https://github.com/flutter/flutter/issues/196232) |
-| Menus | `DropdownMenuPopup`, `DropdownMenuGroup` | [open](https://github.com/flutter/flutter/issues/196231) |
-| Search | `AppBarWithSearch`, `ExpandedFullScreenContainedSearchBar` | [open](https://github.com/flutter/flutter/issues/198543) |
-| Text fields | `TextField` | [open](https://github.com/flutter/flutter/issues/199315) |
-| Chips | `AssistChip`, `FilterChip` and others | [open](https://github.com/flutter/flutter/issues/198542) |
-| Time pickers | `TimePicker`, `TimeScroll` | [open](https://github.com/flutter/flutter/issues/197016) |
-| Scroll fields | `ScrollField` | [open](https://github.com/flutter/flutter/issues/197015) |
+| Component | In Compose | In `material_ui` | In `material_3_expressive` 1.2.5 |
+|---|---|---|---|
+| App bars | `MediumFlexibleTopAppBar`, `LargeFlexibleTopAppBar`, `FlexibleBottomAppBar` | [open](https://github.com/flutter/flutter/issues/184935) | `M3EAppBar` |
+| Navigation bar | `ShortNavigationBar` | [open](https://github.com/flutter/flutter/issues/184942) | `M3ENavigationBar`, failed our check (ADR-0035) |
+| Toolbars | `HorizontalFloatingToolbar`, `VerticalFloatingToolbar` | [open](https://github.com/flutter/flutter/issues/184949) | `M3EToolbar` |
+| Button groups | `ButtonGroup` | [open](https://github.com/flutter/flutter/issues/184936) | `M3EButtonGroup` |
+| Split buttons | `SplitButtonLayout` | [open](https://github.com/flutter/flutter/issues/184948) | `M3ESplitButton` |
+| Larger floating buttons | `MediumFloatingActionButton`, `LargeFloatingActionButton` | [open](https://github.com/flutter/flutter/issues/196411), the basic one is ready | `M3EFab` |
+| Extended floating buttons | `SmallExtendedFloatingActionButton` and larger | [open](https://github.com/flutter/flutter/issues/184938) | `M3EExtendedFab` |
+| Menu of a floating button | `FloatingActionButtonMenu` | [open](https://github.com/flutter/flutter/issues/184939) | `M3EFabMenu` |
+| Wavy progress bar | `LinearWavyProgressIndicator` | [open](https://github.com/flutter/flutter/issues/184945) | `M3EProgressIndicator` |
+| Wavy progress circle | `CircularWavyProgressIndicator` | [open](https://github.com/flutter/flutter/issues/184946) | `M3EProgressIndicator` |
+| Sliders | `Slider`, `VerticalSlider` | [open](https://github.com/flutter/flutter/issues/184947) | `M3ESlider` |
+| Lists | `SegmentedListItem` | [open](https://github.com/flutter/flutter/issues/196232) | `M3EListItem` |
+| Menus | `DropdownMenuPopup`, `DropdownMenuGroup` | [open](https://github.com/flutter/flutter/issues/196231) | `M3EMenu` |
+| Search | `AppBarWithSearch`, `ExpandedFullScreenContainedSearchBar` | [open](https://github.com/flutter/flutter/issues/198543) | `M3ESearchBar` |
+| Text fields | `TextField` | [open](https://github.com/flutter/flutter/issues/199315) | `M3ETextField` |
+| Chips | `AssistChip`, `FilterChip` and others | [open](https://github.com/flutter/flutter/issues/198542) | `M3EChip` |
+| Time pickers | `TimePicker`, `TimeScroll` | [open](https://github.com/flutter/flutter/issues/197016) | `M3ETimePickerDialog` |
+| Scroll fields | `ScrollField` | [open](https://github.com/flutter/flutter/issues/197015) | nothing |
 
 `material_ui` already has the expressive colours, typography, shapes, springs, common buttons, icon buttons, basic floating button and loading indicator.
