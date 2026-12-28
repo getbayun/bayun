@@ -28,6 +28,7 @@ void main() {
     String language = 'en',
     Palette palette = Palette.light,
     double text = 1,
+    Size size = const Size(360, 640),
   }) async {
     if (release != null) {
       updates.store.last = (DateTime.now(), jsonEncode(release));
@@ -41,6 +42,7 @@ void main() {
       language: language,
       palette: palette,
       text: text,
+      size: size,
     );
   }
 
@@ -152,11 +154,27 @@ void main() {
 
   testWidgets('the settings show the mark of a new version', (tester) async {
     await start(tester, release: newRelease(), address: '/settings');
-    expect(find.byType(Badge), findsOneWidget);
-    await tester.tap(find.text('New version 0.2.0'));
+    final button = find.widgetWithText(OutlinedButton, 'New version 0.2.0');
+    await tester.tap(button);
     await tester.pumpAndSettle();
     expect(heading('Updates'), findsOneWidget);
   });
+
+  for (final size in const [Size(360, 640), Size(640, 360)]) {
+    testWidgets('the navigation marks a new version at $size', (tester) async {
+      await start(tester, address: '/', size: size);
+      final dots = find.byWidgetPredicate(
+        (widget) => widget is Badge && widget.isLabelVisible,
+      );
+      expect(dots, findsNothing);
+
+      await start(tester, release: newRelease(), address: '/', size: size);
+      expect(dots, findsOneWidget);
+      final settings = tester.getSemantics(find.text('Settings').last);
+      expect(settings.label, startsWith('Settings'));
+      expect(settings.hint, 'New version 0.2.0');
+    });
+  }
 
   testWidgets('there is nothing about updates in a browser', (tester) async {
     await startApp(tester, connection: connectedToTavi, address: '/settings');

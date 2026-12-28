@@ -41,7 +41,7 @@ Bayun doesn't use them yet:
 - the modal rail, which opens over the content, with its scrim and Android's predictive back
 - a rail that hides completely when it collapses
 - a floating action button under the menu
-- badges
+- badges with a number (the dot is `Badge` from `material_ui`, the same as in Compose)
 - items in the middle of the height
 - places that only the expanded rail shows
 - a divider, or a shadow over content that scrolls sideways

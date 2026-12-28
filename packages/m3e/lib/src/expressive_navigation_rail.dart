@@ -34,6 +34,7 @@ class ExpressiveRailDestination {
     required this.icon,
     required this.selectedIcon,
     required this.label,
+    this.news,
   });
 
   /// The outlined icon, for a destination that isn't selected.
@@ -45,6 +46,9 @@ class ExpressiveRailDestination {
 
   /// The name, always visible. Best a single word.
   final String label;
+
+  /// What waits there, for a screen reader. Others see a dot on the icon.
+  final String? news;
 }
 
 /// The navigation rail of Material 3 Expressive.
@@ -300,14 +304,21 @@ class _DestinationState extends State<_Destination> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.selected
-                    ? widget.destination.selectedIcon
-                    : widget.destination.icon,
-                size: _iconSize,
-                color: widget.selected
-                    ? colors.onSecondaryContainer
-                    : colors.onSurfaceVariant,
+              Semantics(
+                // A hint, so that it comes after the name.
+                hint: widget.destination.news,
+                child: Badge(
+                  isLabelVisible: widget.destination.news != null,
+                  child: Icon(
+                    widget.selected
+                        ? widget.destination.selectedIcon
+                        : widget.destination.icon,
+                    size: _iconSize,
+                    color: widget.selected
+                        ? colors.onSecondaryContainer
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
               ),
               if (label != null) Flexible(child: label),
             ],
