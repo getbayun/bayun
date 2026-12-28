@@ -24,10 +24,18 @@ async function axe(page) {
       const [inner, outer] = [row, list].map((e) => e.getBoundingClientRect());
       return inner.top <= outer.top + 1 || inner.bottom >= outer.bottom - 1;
     });
+  // Flutter leaves a reference to a tooltip that is gone, which browsers ignore:
+  // https://github.com/flutter/flutter/issues/196971
+  const ownsGone = (selector) =>
+    page.locator(selector).evaluate((element) => {
+      const ids = element.getAttribute("aria-owns")?.split(" ") ?? [];
+      return ids.some((id) => !document.getElementById(id));
+    });
   const found = [];
   for (const { id, nodes } of violations) {
     for (const { html, target } of nodes) {
       if (id === "target-size" && (await isCut(target[0]))) continue;
+      if (id === "aria-valid-attr-value" && (await ownsGone(target[0]))) continue;
       found.push(`${id}: ${html}`);
     }
   }
