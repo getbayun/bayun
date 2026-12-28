@@ -8,6 +8,7 @@ mod devices;
 mod duplicates;
 mod editions;
 mod jobs;
+mod jumps;
 mod pages;
 mod reading;
 mod server;

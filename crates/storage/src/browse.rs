@@ -38,7 +38,7 @@ pub struct CatalogueFilter {
 
 impl CatalogueFilter {
     /// The text as titles are compared. Nothing when it is empty.
-    fn search_text(&self) -> Option<String> {
+    pub(crate) fn search_text(&self) -> Option<String> {
         let text = self.text.as_deref().map(search_key);
         text.filter(|text| !text.is_empty())
     }

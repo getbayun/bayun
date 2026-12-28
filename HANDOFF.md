@@ -141,6 +141,8 @@ bayun/
 | 0085 | Connecting with a link or a QR code | Accepted |
 | 0086 | Progress in lists, and what to read next | Accepted |
 | 0087 | Fonts for other scripts in a browser | Accepted |
+| 0088 | Releases and updates of the app | Accepted |
+| 0089 | Moving through long lists | Accepted |
 
 ## 5. MVP scope
 
@@ -369,7 +371,9 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/admin/jobs?state=&library_id=&needs_attention=&cursor=` | what the server does in the background (admin) |
 | GET | `/api/v1/admin/server` | the time zone of the server and the size of the cache (admin) |
 | GET | `/api/v1/series?q=&library_id=&cursor=` | list and search series, with the number of read works |
+| GET | `/api/v1/series/letters?q=&library_id=` | the first letters of the series, with their number and the cursor of the place where each one starts (ADR-0089) |
 | GET | `/api/v1/series/{id}` | a series with all its titles |
+| GET | `/api/v1/series/{id}/ranges?library_id=` | the same for ranges of numbers in a series |
 | POST | `/api/v1/admin/series/{id}/titles` | add a title to a series (admin) |
 | DELETE | `/api/v1/admin/titles/{id}` | delete an added title (admin) |
 | GET | `/api/v1/works?q=&kind=&series_id=&without_series=&library_id=&cursor=` | works, also without a series, with the place of the profile |
