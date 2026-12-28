@@ -56,7 +56,7 @@ bayun/
 | 0002 | Clean room | Accepted |
 | 0003 | Server in Rust with Axum | Accepted |
 | 0004 | Mobile app in Flutter | Accepted |
-| 0005 | Web app in Flutter Web | Proposed |
+| 0005 | Web app in Flutter Web | Accepted |
 | 0006 | SQLite with SQLx | Accepted |
 | 0007 | Data model | Accepted |
 | 0008 | File identity | Accepted |
@@ -114,7 +114,7 @@ bayun/
 | 0060 | Repository layout | Accepted |
 | 0061 | Everything public is in English | Accepted |
 | 0062 | Clear, readable and testable code | Accepted |
-| 0063 | Accessibility is a requirement | Proposed |
+| 0063 | Accessibility is a requirement | Accepted |
 | 0064 | Strict tables and time in milliseconds | Accepted |
 | 0065 | How a CBZ file gets into the catalogue | Accepted |
 | 0066 | CC0-1.0 and BSL-1.0 for folder watching | Accepted |
@@ -416,7 +416,7 @@ Every stage also has to meet ADR-0062 (code) and, from stage 4, ADR-0063 (access
 - **Done when** you can browse, search and read in Mihon.
 
 ### Stage 4: Flutter app
-- **First a Flutter Web accessibility trial** (ADR-0005, ADR-0063).
+- The accessibility trial of Flutter Web passed, so one codebase serves mobile and web (ADR-0005, ADR-0063).
 - Client generated from OpenAPI, library, comic reader, offline mode, choosing and correcting editions.
 - Source texts in English, first translation Polish (ADR-0054).
 - `packages/design` based on Material 3 Expressive (ADR-0035). First check the `material_ui` changelog again.
@@ -483,7 +483,7 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 | Malicious archives | limits on size and number of entries, no unpacking to disk |
 | Malicious PDFs and EPUBs | PDFium in a separate process, EPUB scripts disabled |
 | A weak EPUB reader | engine trial before stage 8; the position doesn't depend on the engine |
-| Flutter Web is too heavy or not accessible enough | trial before stage 4; if needed, a different choice in ADR-0005 |
+| Flutter Web is too heavy or not accessible enough | the trial passed; every new version of Flutter goes through the test with NVDA (ADR-0005) |
 | A tracker overwrites a user's history | read before write, never move back, import only on request |
 | Files don't state the edition | manual and bulk editing, fields locked against overwriting |
 | Too large a scope | nothing outside the MVP before the end of stage 3 |
@@ -494,4 +494,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Start stage 4 with the accessibility trial of Flutter Web. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Set up the Flutter app ([issue 61](https://github.com/getbayun/bayun/issues/61)). The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
