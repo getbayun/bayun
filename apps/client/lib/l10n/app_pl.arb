@@ -11,6 +11,7 @@
   "connectTitle": "Połącz z serwerem",
   "serverAddress": "Adres serwera",
   "serverAddressHint": "Na przykład bayun.example.org lub 192.168.1.10:7296",
+  "readOnly": "Tylko do odczytu",
   "next": "Dalej",
   "signInTitle": "Zaloguj się",
   "changeServer": "Zmień serwer",

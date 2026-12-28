@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:design/src/palette.dart';
+import 'package:m3e/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Material 3 Expressive theme of Bayun in the colours of [palette].
@@ -28,6 +29,7 @@ ThemeData bayunTheme(Palette palette) {
       colorScheme: colors,
       typeface: _typeface,
     ),
+    inputDecorationTheme: expressiveTextFieldTheme(colors),
     elevatedButtonTheme: const ElevatedButtonThemeData(variant: expressive),
     filledButtonTheme: const FilledButtonThemeData(variant: expressive),
     outlinedButtonTheme: const OutlinedButtonThemeData(variant: expressive),

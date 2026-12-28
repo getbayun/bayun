@@ -6,6 +6,7 @@ import 'package:bayun/features/connect/not_encrypted_warning.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/narrow_screen.dart';
 import 'package:bayun/shared/server_problem_text.dart';
+import 'package:design/design.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,7 +77,6 @@ class _AddressFormState extends ConsumerState<_AddressForm> {
               labelText: l10n.serverAddress,
               helperText: l10n.serverAddressHint,
               helperMaxLines: 3,
-              border: const OutlineInputBorder(),
             ),
             validator: (text) => _required(l10n, text),
             onFieldSubmitted: (_) => _submit(),
@@ -157,7 +157,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
               readOnly: true,
               decoration: InputDecoration(
                 labelText: l10n.serverAddress,
-                border: const OutlineInputBorder(),
+                helperText: l10n.readOnly,
               ),
             ),
             const SizedBox(height: 8),
@@ -173,50 +173,47 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
               ),
             const SizedBox(height: 8),
             NotEncryptedWarning(widget.server),
-            TextFormField(
-              controller: _login,
-              autofocus: true,
-              autocorrect: false,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username],
-              decoration: InputDecoration(
-                labelText: l10n.login,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (text) => _required(l10n, text),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _password,
-              obscureText: !_showsPassword,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: l10n.password,
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  onPressed: () =>
-                      setState(() => _showsPassword = !_showsPassword),
-                  icon: Icon(
-                    _showsPassword ? Icons.visibility_off : Icons.visibility,
-                  ),
-                  tooltip: _showsPassword
-                      ? l10n.hidePassword
-                      : l10n.showPassword,
+            ConnectedTextFields(
+              children: [
+                TextFormField(
+                  controller: _login,
+                  autofocus: true,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  decoration: InputDecoration(labelText: l10n.login),
+                  validator: (text) => _required(l10n, text),
                 ),
-              ),
-              validator: (text) => _required(l10n, text),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _deviceName,
-              textInputAction: TextInputAction.go,
-              decoration: InputDecoration(
-                labelText: l10n.deviceName,
-                border: const OutlineInputBorder(),
-              ),
-              validator: (text) => _required(l10n, text),
-              onFieldSubmitted: (_) => _submit(),
+                TextFormField(
+                  controller: _password,
+                  obscureText: !_showsPassword,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: l10n.password,
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _showsPassword = !_showsPassword),
+                      icon: Icon(
+                        _showsPassword
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                      ),
+                      tooltip: _showsPassword
+                          ? l10n.hidePassword
+                          : l10n.showPassword,
+                    ),
+                  ),
+                  validator: (text) => _required(l10n, text),
+                ),
+                TextFormField(
+                  controller: _deviceName,
+                  textInputAction: TextInputAction.go,
+                  decoration: InputDecoration(labelText: l10n.deviceName),
+                  validator: (text) => _required(l10n, text),
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+              ],
             ),
             _Submit(label: l10n.signInTitle, onPressed: _submit),
           ],

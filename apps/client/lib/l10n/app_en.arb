@@ -49,6 +49,10 @@
   "@serverAddressHint": {
     "description": "Help under the field for the address of the server."
   },
+  "readOnly": "Read-only",
+  "@readOnly": {
+    "description": "Under a field that shows a value but can't be changed."
+  },
   "next": "Next",
   "@next": {
     "description": "Button that goes to the next step."
