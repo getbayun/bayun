@@ -54,6 +54,7 @@
   "newDeviceProfile": "Kto będzie z niego korzystać?",
   "allProfiles": "Wszyscy, ze wszystkimi profilami",
   "onlyProfile": "Tylko {name}",
+  "addressOnlyHere": "Adres tego serwera działa tylko na tym urządzeniu, więc link nie połączy innego. Otwórz Bayun pod adresem, który serwer ma w Twojej sieci, i tam utwórz link.",
   "createLink": "Utwórz link",
   "createNewLink": "Utwórz inny link",
   "linkInstructions": "Zeskanuj kod aparatem nowego urządzenia albo otwórz na nim link.",

@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/devices/add_device_controller.dart';
 import 'package:bayun/features/devices/qr_code.dart';
@@ -9,6 +10,7 @@ import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/progress_button.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/server_problem_text.dart';
+import 'package:bayun/shared/warning_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +23,7 @@ class AddDeviceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final link = ref.watch(addDeviceControllerProvider).value;
+    final server = ref.watch(connectionProvider)?.server;
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -35,6 +38,8 @@ class AddDeviceScreen extends ConsumerWidget {
                 children: [
                   ScreenHeading(l10n.addDeviceTitle),
                   const SizedBox(height: 16),
+                  if (server != null && isOnThisDevice(server))
+                    WarningCard(l10n.addressOnlyHere),
                   if (link == null) const _Form() else _LinkView(link),
                 ],
               ),

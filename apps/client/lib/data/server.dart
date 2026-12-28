@@ -201,3 +201,8 @@ class _ConnectedClient extends ApiHttpClient {
     }
   }
 }
+
+/// Whether [server] has an address that means a different computer on every
+/// device.
+bool isOnThisDevice(Uri server) =>
+    const ['localhost', '127.0.0.1', '::1'].contains(server.host);

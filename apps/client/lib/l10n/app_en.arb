@@ -236,6 +236,10 @@
       }
     }
   },
+  "addressOnlyHere": "The address of this server works only on this device, so the link won't connect another one. Open Bayun at the address that the server has in your network, and create the link there.",
+  "@addressOnlyHere": {
+    "description": "Warning above the form that creates a link, when the address is localhost."
+  },
   "createLink": "Create a link",
   "@createLink": {
     "description": "Button."
