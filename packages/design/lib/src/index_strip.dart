@@ -33,9 +33,10 @@ class StripPlace {
 /// A strip of letters or numbers along a long list, which leads to its places
 /// (ADR-0089).
 ///
-/// Dragging and touching choose a place, and a bubble says which one it is. For
-/// a keyboard and a screen reader the whole strip is one slider. Material has
-/// no such component, so its bubble looks like the one of a Material slider.
+/// Dragging and touching choose a place, and a bubble shaped like a drop points
+/// at it and says which one it is. For a keyboard and a screen reader the whole
+/// strip is one slider. Material has no such component, so its bubble has the
+/// colours of the one of a Material slider.
 class IndexStrip extends StatefulWidget {
   /// Creates a strip. It fills the height it gets and is [width] wide, but its
   /// bubble covers what is before it.
@@ -181,19 +182,20 @@ class _IndexStripState extends State<IndexStrip> {
                       Positioned.fill(
                         child: _Labels(widget.places, widget.current, share),
                       ),
-                      PositionedDirectional(
-                        end: IndexStrip.width + 8,
-                        top: (widget.current + 0.5) * share,
-                        child: FractionalTranslation(
-                          translation: Offset(
-                            0,
-                            // Whole on the screen also at both ends.
-                            -(widget.current + 0.5) / widget.places.length,
+                      Positioned.fill(
+                        child: CustomSingleChildLayout(
+                          delegate: _BesidePlace(
+                            (widget.current + 0.5) * share,
+                            Directionality.of(context),
                           ),
                           child: _Bubble(
                             name: name,
                             detail: detail,
                             isShown: _isBubbleShown,
+                            shape: _DropShape(
+                              place: (widget.current + 0.5) * share,
+                              stripHeight: height,
+                            ),
                           ),
                         ),
                       ),
@@ -300,11 +302,17 @@ class _Dot extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const new({required this.name, required this.detail, required this.isShown});
+  const new({
+    required this.name,
+    required this.detail,
+    required this.isShown,
+    required this.shape,
+  });
 
   final String name;
   final String detail;
   final bool isShown;
+  final ShapeBorder shape;
 
   @override
   Widget build(BuildContext context) {
@@ -320,11 +328,19 @@ class _Bubble extends StatelessWidget {
             : const Duration(milliseconds: 150),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: min(widest, 360)),
-          child: Material(
-            color: theme.colorScheme.inverseSurface,
-            shape: const StadiumBorder(),
+          // Not a Material, because that one changes its shape with a delay.
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.inverseSurface,
+              shape: shape,
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                24,
+                12,
+                24 + _DropShape.tipWidth,
+                12,
+              ),
               child: Wrap(
                 spacing: 12,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -345,4 +361,110 @@ class _Bubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The top of a bubble of [height] that points at [place]. The whole bubble
+/// stays beside the strip, also at both ends.
+double _bubbleTop(double place, double height, double stripHeight) =>
+    (place - height / 2).clamp(0, max(0, stripHeight - height));
+
+/// Puts the bubble before the strip, at the height of the chosen place.
+class _BesidePlace extends SingleChildLayoutDelegate {
+  const new(this.place, this.direction);
+
+  final double place;
+  final TextDirection direction;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      const BoxConstraints();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    direction == TextDirection.ltr ? -childSize.width : size.width,
+    _bubbleTop(place, childSize.height, size.height),
+  );
+
+  @override
+  bool shouldRelayout(_BesidePlace oldDelegate) =>
+      place != oldDelegate.place || direction != oldDelegate.direction;
+}
+
+/// A drop lying on its side: its tip points at the chosen place on the strip.
+@immutable
+class _DropShape extends ShapeBorder {
+  const new({required this.place, required this.stripHeight});
+
+  /// How far below the top of the strip the tip is.
+  final double place;
+  final double stripHeight;
+
+  /// How far the tip sticks out.
+  static const double tipWidth = 14;
+
+  /// How much of both sides of the tip is rounded.
+  static const double _tipRounding = 5;
+
+  @override
+  EdgeInsetsGeometry get dimensions =>
+      const EdgeInsetsDirectional.only(end: tipWidth);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    // Drawn with the tip on the right, from the top left corner.
+    final height = rect.height;
+    final radius = min(height, rect.width - tipWidth) / 2;
+    final tip = Offset(
+      rect.width,
+      place - _bubbleTop(place, height, stripHeight),
+    );
+    // Lines from the tip touch the round end without a corner.
+    final end = Offset(rect.width - tipWidth - radius, height / 2);
+    final toTip = tip - end;
+    final spread = acos(radius / toTip.distance);
+    final above = toTip.direction - spread;
+    final below = toTip.direction + spread;
+    Offset beside(double angle) {
+      final line = end + Offset.fromDirection(angle, radius) - tip;
+      return tip + line / line.distance * _tipRounding;
+    }
+
+    final start = Rect.fromCircle(
+      center: Offset(radius, height / 2),
+      radius: radius,
+    );
+    final round = Rect.fromCircle(center: end, radius: radius);
+    final upper = beside(above);
+    final lower = beside(below);
+    final path = Path()
+      ..arcTo(start, pi / 2, pi, true)
+      ..arcTo(round, -pi / 2, above + pi / 2, false)
+      ..lineTo(upper.dx, upper.dy)
+      ..quadraticBezierTo(tip.dx, tip.dy, lower.dx, lower.dy)
+      ..arcTo(round, below, pi / 2 - below, false)
+      ..close();
+    if (textDirection != TextDirection.rtl) return path.shift(rect.topLeft);
+    final mirrored = Matrix4.diagonal3Values(-1, 1, 1);
+    return path.transform(mirrored.storage).shift(rect.topRight);
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) =>
+      _DropShape(place: place * t, stripHeight: stripHeight * t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DropShape &&
+      other.place == place &&
+      other.stripHeight == stripHeight;
+
+  @override
+  int get hashCode => Object.hash(place, stripHeight);
 }

@@ -15,19 +15,26 @@ void main() {
   ];
 
   late List<int> chosen;
-  Future<void> show(WidgetTester tester, {required double height}) {
+  Future<void> show(
+    WidgetTester tester, {
+    required double height,
+    int current = 4,
+    TextDirection direction = TextDirection.ltr,
+  }) {
     chosen = [];
     return tester.pumpWidget(
       MaterialApp(
         theme: bayunTheme(Palette.light),
+        builder: (context, child) =>
+            Directionality(textDirection: direction, child: child!),
         home: Material(
           child: Align(
-            alignment: Alignment.topRight,
+            alignment: AlignmentDirectional.topEnd,
             child: SizedBox(
               height: height,
               child: IndexStrip(
                 places: places,
-                current: 4,
+                current: current,
                 onChanged: chosen.add,
                 label: 'Go to a letter',
               ),
@@ -67,4 +74,39 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(opacity(), 0);
   });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('the bubble points at its letter, ${direction.name}', (
+      tester,
+    ) async {
+      for (final current in [0, 1, 12, 25]) {
+        await show(tester, height: 580, current: current, direction: direction);
+        final strip = tester.getRect(find.byType(IndexStrip));
+        final bubble = find
+            .ancestor(
+              of: find.text('Letter $current'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first;
+        final rect = tester.getRect(bubble);
+        expect(rect.top, greaterThanOrEqualTo(strip.top));
+        expect(rect.bottom, lessThanOrEqualTo(strip.bottom));
+
+        final decoration =
+            tester.widget<DecoratedBox>(bubble).decoration as ShapeDecoration;
+        final path = decoration.shape.getOuterPath(
+          rect,
+          textDirection: direction,
+        );
+        final letter = tester.getCenter(find.text(places[current].label));
+        final isLeftToRight = direction == TextDirection.ltr;
+        final edge = isLeftToRight ? strip.left : strip.right;
+        Offset beside(double dy) =>
+            Offset(edge + (isLeftToRight ? -4 : 4), letter.dy + dy);
+        expect(path.contains(beside(0)), isTrue, reason: 'place $current');
+        expect(path.contains(beside(12)), isFalse, reason: 'place $current');
+        expect(path.contains(beside(-12)), isFalse, reason: 'place $current');
+      }
+    });
+  }
 }
