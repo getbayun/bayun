@@ -6,6 +6,7 @@ use std::path::Path;
 
 use axum::{
     Router,
+    extract::Request,
     http::{HeaderValue, StatusCode, Uri, header},
     middleware::map_response,
     response::Response,
@@ -34,7 +35,7 @@ pub(crate) fn with_web_app(api: Router, folder: &Path) -> Router {
     let start_page = ServeFile::new(folder.join(START_PAGE)).precompressed_gzip();
     // The app itself knows its screens. A missing file has to stay missing, or the
     // browser would read the page as a script.
-    let screens = service_fn(move |request: axum::extract::Request| {
+    let screens = service_fn(move |request: Request| {
         let start_page = start_page.clone();
         async move {
             if is_file(request.uri()) {
@@ -50,11 +51,14 @@ pub(crate) fn with_web_app(api: Router, folder: &Path) -> Router {
     let web = Router::new()
         .fallback_service(files)
         .layer(map_response(with_headers));
-    let api = api.into_service();
-    Router::new()
-        .route_service("/health", api.clone())
-        .route_service("/api/{*path}", api)
-        .fallback_service(web)
+    // Not two routes, because `{*path}` would become one more parameter for the API.
+    let choose = service_fn(move |request: Request| {
+        let path = request.uri().path();
+        let is_api = path.starts_with("/api/") || path == "/health";
+        let router = if is_api { &api } else { &web };
+        router.clone().oneshot(request)
+    });
+    Router::new().fallback_service(choose)
 }
 
 /// Screens have no dot in the last part of their address.
@@ -83,7 +87,8 @@ mod tests {
 
     use axum::{
         body::{Body, to_bytes},
-        http::{HeaderMap, Request},
+        extract::Path,
+        http::HeaderMap,
         routing::get,
     };
 
@@ -104,6 +109,10 @@ mod tests {
         fs::write(folder.path().join("app.wasm"), "program")?;
         let api = Router::new()
             .route("/health", get(async || "health"))
+            .route(
+                "/api/v1/series/{id}",
+                get(async |Path(id): Path<String>| id),
+            )
             .fallback(async || (StatusCode::NOT_FOUND, "problem"));
         let router = with_web_app(api, folder.path());
 
@@ -115,6 +124,7 @@ mod tests {
             ("/missing.js", 404, ""),
             ("/../secret.txt", 404, ""),
             ("/health", 200, "health"),
+            ("/api/v1/series/7", 200, "7"),
             ("/api/v1/nothing", 404, "problem"),
         ] {
             let answer = ask(&router, uri).await?;
