@@ -38,6 +38,16 @@ updates:
       pub:
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /apps/client/e2e
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      e2e:
+        patterns: ["*"]
+
   - package-ecosystem: gradle
     directory: /apps/client/android
     schedule:

@@ -1,0 +1,40 @@
+{
+  "@@locale": "en",
+  "libraryTitle": "Library",
+  "@libraryTitle": {
+    "description": "Name of the place with all comics and books. Shown in the navigation and as a heading."
+  },
+  "libraryEmpty": "Your series will appear here once you can connect a server.",
+  "@libraryEmpty": {
+    "description": "Shown in the library while the app has no server."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Name of the place with settings. Shown in the navigation and as a heading."
+  },
+  "licenses": "Open source licenses",
+  "@licenses": {
+    "description": "Button that opens the licenses of the software that the app uses, and the heading of that screen."
+  },
+  "navigationExpand": "Expand navigation",
+  "@navigationExpand": {
+    "description": "Button on a wide window that shows the names of the places next to their icons."
+  },
+  "navigationCollapse": "Collapse navigation",
+  "@navigationCollapse": {
+    "description": "Button that puts the names of the places back under their icons."
+  },
+  "licenseCount": "{count, plural, one{1 license} other{{count} licenses}}",
+  "@licenseCount": {
+    "description": "How many licenses a package has. Shown under its name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loading": "Loading",
+  "@loading": {
+    "description": "What a screen reader says while a screen loads."
+  }
+}

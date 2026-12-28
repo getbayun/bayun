@@ -1,0 +1,11 @@
+{
+  "@@locale": "pl",
+  "libraryTitle": "Biblioteka",
+  "libraryEmpty": "Tu pojawią się Twoje serie, gdy będzie można połączyć serwer.",
+  "settingsTitle": "Ustawienia",
+  "licenses": "Licencje otwartego oprogramowania",
+  "navigationExpand": "Rozwiń nawigację",
+  "navigationCollapse": "Zwiń nawigację",
+  "licenseCount": "{count, plural, one{1 licencja} few{{count} licencje} many{{count} licencji} other{{count} licencji}}",
+  "loading": "Ładowanie"
+}

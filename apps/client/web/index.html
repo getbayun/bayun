@@ -18,9 +18,40 @@
     :root { color-scheme: light dark; }
     body { background: #E4EBE7; }
     @media (prefers-color-scheme: dark) { body { background: #0A1A18; } }
+    #loading {
+      position: fixed; inset: 0; display: grid; place-content: center;
+      justify-items: center; gap: 24px; color: #3F5C55;
+    }
+    #loading img { width: 96px; }
+    /* A wave runs along a straight line, which has a gap around it. Both paths
+       count as 100 long. */
+    #loading path {
+      fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round;
+      animation: 1.6s linear infinite;
+    }
+    #loading #line { opacity: .3; stroke-dasharray: 200 45; animation-name: line; }
+    #loading #wave { stroke-dasharray: 35 400; animation-name: wave; }
+    @keyframes line { from { stroke-dashoffset: 245; } to { stroke-dashoffset: 100; } }
+    @keyframes wave { from { stroke-dashoffset: 40; } to { stroke-dashoffset: -105; } }
+    @media (prefers-color-scheme: dark) { #loading { color: #C3D6CD; } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading #line { display: none; }
+      #loading #wave { stroke-dasharray: none; animation: none; }
+    }
   </style>
 </head>
 <body>
+  <!-- Until Flutter draws its first frame. No text, because the language isn't known yet. -->
+  <div id="loading" role="progressbar" aria-label="Bayun">
+    <img src="favicon.svg" alt="">
+    <svg width="160" height="16" aria-hidden="true">
+      <path id="line" pathLength="100" d="M4 8H156"/>
+      <path id="wave" pathLength="100" d="M4 8q4.75-6 9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0t9.5 0"/>
+    </svg>
+  </div>
+  <script>
+    addEventListener("flutter-first-frame", () => document.getElementById("loading").remove());
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

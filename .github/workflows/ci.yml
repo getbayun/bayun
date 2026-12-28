@@ -186,6 +186,40 @@ jobs:
         working-directory: apps/client
         # Without the last option the app would load a part of itself from Google.
         run: flutter build web --release --no-web-resources-cdn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: apps/client/build/web
+          retention-days: 1
+
+  # NVDA is a program for Windows.
+  app-browser:
+    name: App in a browser with NVDA
+    needs: app
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/client/e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: apps/client/build/web
+      - name: Install the browser and NVDA
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install chromium
+          npx --no-install guidepup setup --ci
+          npx --no-install guidepup install
+      - name: Addresses, keyboard and axe
+        run: npm run browser -- --trace off
+      - name: Main path with NVDA
+        run: npm run nvda -- --trace off
 
   android:
     name: App for Android

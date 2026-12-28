@@ -6,3 +6,6 @@
 .dart_tool/
 build/
 coverage/
+/apps/client/lib/l10n/generated/
+/apps/client/e2e/node_modules/
+/apps/client/e2e/test-results/
