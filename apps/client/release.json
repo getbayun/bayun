@@ -1,0 +1,8 @@
+{
+  "version": "0.1.0",
+  "oldestServer": "0.1.0",
+  "changes": {
+    "en": ["The first version, for testing."],
+    "pl": ["Pierwsza wersja, do testów."]
+  }
+}

@@ -87,6 +87,17 @@ CI also checks the licenses of packages with [very_good_cli](https://github.com/
 
 Every week a workflow looks for a newer stable Flutter and opens an issue with the steps of the update. Gradle, the Android plugin and Kotlin change together with Flutter, and CI compares them with its template.
 
+### Releases
+
+The server and the app have one version and one release (ADR-0088).
+
+1. In a pull request, change the version in `Cargo.toml` and `apps/client/pubspec.yaml`, where the number after `+` has to grow. Write what is new in `apps/client/release.json`, in English and Polish, and the oldest server that the app works with.
+2. After the merge, push a tag with the same version, such as `git tag v0.1.0 && git push origin v0.1.0`.
+3. The project owner approves the `Sign` job. It signs the app and prepares a draft of the release.
+4. The project owner checks the draft and publishes it. A published release can't be changed.
+
+The scripts are in `.github/release`. Every pull request that changes the app runs them with a test key.
+
 ### The database and the API
 
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:
