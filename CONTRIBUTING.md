@@ -70,9 +70,10 @@ flutter run
 
 Texts are in `lib/l10n/app_en.arb`, with a description for translators, and `app_pl.arb`. `flutter pub get` makes the code from them.
 
-`e2e` tests the web build in a real browser: addresses, the keyboard and [axe](https://github.com/dequelabs/axe-core). It needs Node.js:
+`e2e` tests the web build in a real browser with a real server: signing in, addresses, the keyboard and [axe](https://github.com/dequelabs/axe-core). It needs Node.js, and starts the server that you built, with a new, temporary database:
 
 ```sh
+cargo build --package bayun-server
 flutter build web --release --no-web-resources-cdn
 cd e2e
 npm ci

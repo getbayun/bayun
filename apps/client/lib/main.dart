@@ -1,16 +1,30 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
 import 'package:bayun/app/app.dart';
+import 'package:bayun/data/account.dart';
+import 'package:bayun/data/connection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
   // In a browser Flutter waits for the person to press a hidden button before
   // it describes the page to a screen reader. We always describe it (ADR-0005).
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  runApp(const BayunApp());
+  final connection = await const ConnectionStore().read();
+  final container = ProviderContainer(
+    overrides: [savedConnectionProvider.overrideWithValue(connection)],
+  );
+  if (kIsWeb && connection != null) {
+    unawaited(container.read(accountRepositoryProvider).renewCookie());
+  }
+  runApp(
+    UncontrolledProviderScope(container: container, child: const BayunApp()),
+  );
 }

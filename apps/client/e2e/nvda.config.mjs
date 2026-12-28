@@ -3,10 +3,17 @@
 import { withGuidepup } from "@guidepup/playwright";
 import { devices } from "@playwright/test";
 
+import { PORT, STATE } from "./app.mjs";
+
 export default withGuidepup({
   testMatch: "nvda.spec.mjs",
   timeout: 5 * 60 * 1000,
   reporter: "list",
-  use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:8321" },
-  webServer: { command: "node serve.mjs", port: 8321 },
+  globalSetup: "./sign-in.setup.mjs",
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: `http://127.0.0.1:${PORT}`,
+    storageState: STATE,
+  },
+  webServer: { command: "node server.mjs", port: PORT },
 });

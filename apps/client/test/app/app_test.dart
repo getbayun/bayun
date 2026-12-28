@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import 'package:bayun/app/app.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../fakes/start_app.dart';
 
 void main() {
   Future<void> start(
@@ -15,22 +16,15 @@ void main() {
     double text = 1,
     Size size = const Size(360, 640),
     String address = '/',
-  }) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher
-      ..localesTestValue = [Locale(language)]
-      ..platformBrightnessTestValue = palette.brightness
-      ..textScaleFactorTestValue = text
-      ..defaultRouteNameTestValue = address;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await tester.pumpWidget(const BayunApp());
-    await tester.pumpAndSettle();
-  }
-
-  Finder heading(String text) =>
-      find.descendant(of: find.byType(ListView), matching: find.text(text));
+  }) => startApp(
+    tester,
+    connection: connectedToTavi,
+    language: language,
+    palette: palette,
+    text: text,
+    size: size,
+    address: address,
+  );
 
   for (final palette in Palette.values) {
     testWidgets('every screen is accessible in the ${palette.name} theme', (
@@ -140,7 +134,7 @@ void main() {
       find.byIcon(Icons.menu),
       find.text('Library'),
       find.byIcon(Icons.settings),
-      find.text('Open source licenses'),
+      find.text('Change profile'),
     ].map(tester.getCenter).toList();
     final order = <int>[];
     for (var i = 0; i < 8; i++) {

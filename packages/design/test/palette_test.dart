@@ -24,6 +24,14 @@ void main() {
           expect(contrast(palette.secondaryText, background), greaterThan(4.5));
         }
         expect(contrast(palette.buttonText, palette.button), greaterThan(4.5));
+
+        final colors = bayunTheme(palette).colorScheme;
+        for (final (text, background) in [
+          for (final background in backgrounds) (colors.error, background),
+          (colors.onErrorContainer, colors.errorContainer),
+        ]) {
+          expect(contrast(text, background), greaterThan(4.5));
+        }
       });
 
       test('graphics with a meaning are visible', () {
