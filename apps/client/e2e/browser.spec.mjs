@@ -21,7 +21,7 @@ test("every screen has an address, a title and a way back", async ({ page }) => 
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(heading(page, "Settings")).toBeAttached();
   await expect(page).toHaveTitle("Settings · Bayun");
-  expect(page.url()).toMatch(/#\/settings$/);
+  expect(page.url()).toMatch(/8321\/settings$/);
 
   await page.reload();
   await expect(heading(page, "Settings")).toBeAttached();

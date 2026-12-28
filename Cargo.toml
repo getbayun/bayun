@@ -40,6 +40,7 @@ tempfile = "3.27"
 thiserror = "2.0"
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 unicode-normalization = "0.1.26"

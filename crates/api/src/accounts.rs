@@ -2,13 +2,19 @@
 
 use std::sync::Arc;
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response::IntoResponse,
+};
 use bayun_storage::{AccountChange, LibraryId, UserId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
     App,
+    cookie::TokenCookie,
     libraries::Library,
     list::{Page, Part},
     problem::Problem,
@@ -109,18 +115,24 @@ pub(crate) struct ChangeAccount {
 pub(crate) async fn own_account(
     State(app): State<Arc<App>>,
     WholeAccount(account): WholeAccount,
-) -> Result<Json<OwnAccount>, Problem> {
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, Problem> {
     let user = account.user;
     let account = app.database.account(user).await?;
     // It could be deleted a moment ago, and then the token doesn't work any more.
     let account = account.ok_or_else(Problem::unauthorized)?;
     let libraries = app.database.account_libraries(user).await?;
-    Ok(Json(OwnAccount {
+    let account = OwnAccount {
         id: Id(account.id.0),
         login: account.login,
         is_admin: account.is_admin,
         libraries: libraries.into_iter().map(Library::from).collect(),
-    }))
+    };
+    // The web app asks for its account when it starts, so a used cookie never ends.
+    // shortcut: a browser limited to one profile signs in again after 400 days, renew
+    // its cookie elsewhere when that matters
+    let cookie = TokenCookie::read(&headers).map(|cookie| [cookie.save()]);
+    Ok((cookie, Json(account)))
 }
 
 /// List accounts

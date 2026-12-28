@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar333 {
+abstract final class _Scalar334 {
   static mapped1.String read(Object? value) {
     if (!_matches64(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -28,6 +28,10 @@ class SignIn {
     /// The name of this device on the list of devices.
     required this.deviceName,
 
+    /// For the web app: the token comes only in a cookie, which scripts can't read.
+    /// Requests that change something then need the header `X-Bayun-App: 1`.
+    this.inCookie,
+
     /// The login of the account.
     required this.login,
 
@@ -40,7 +44,10 @@ class SignIn {
       throw ArgumentError('Unexpected JSON property.');
     }
     return SignIn(
-      deviceName: _Scalar333.read(json["device_name"]),
+      deviceName: _Scalar334.read(json["device_name"]),
+      inCookie: json.containsKey("in_cookie")
+          ? json["in_cookie"] as bool
+          : null,
       login: json["login"] as String,
       password: json["password"] as String,
     );
@@ -49,16 +56,26 @@ class SignIn {
   /// The name of this device on the list of devices.
   final mapped1.String deviceName;
 
+  /// For the web app: the token comes only in a cookie, which scripts can't read.
+  /// Requests that change something then need the header `X-Bayun-App: 1`.
+  final bool? inCookie;
+
   /// The login of the account.
   final String login;
 
   /// The password of the account.
   final String password;
 
-  static const _knownKeys = <String>{"device_name", "login", "password"};
+  static const _knownKeys = <String>{
+    "device_name",
+    "in_cookie",
+    "login",
+    "password",
+  };
 
   Map<String, Object?> toJson() => {
-    "device_name": _Scalar333.write(this.deviceName),
+    "device_name": _Scalar334.write(this.deviceName),
+    if (this.inCookie != null) "in_cookie": this.inCookie,
     "login": this.login,
     "password": this.password,
   };

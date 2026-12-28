@@ -4507,8 +4507,11 @@
             "description": "The connected device."
           },
           "token": {
-            "type": "string",
-            "description": "Sent with every request as `Authorization: Bearer`. The server shows it only\nthis once."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent with every request as `Authorization: Bearer`. The server shows it only\nthis once. `null` when it is in a cookie."
           }
         }
       },
@@ -4876,6 +4879,10 @@
             "type": "string",
             "description": "The code. Small letters, spaces and a missing dash are fine.",
             "example": "K7QP-2M9X"
+          },
+          "in_cookie": {
+            "type": "boolean",
+            "description": "The same as when signing in."
           }
         },
         "additionalProperties": false
@@ -5446,6 +5453,10 @@
           "device_name": {
             "$ref": "#/components/schemas/Name",
             "description": "The name of this device on the list of devices."
+          },
+          "in_cookie": {
+            "type": "boolean",
+            "description": "For the web app: the token comes only in a cookie, which scripts can't read.\nRequests that change something then need the header `X-Bayun-App: 1`."
           },
           "login": {
             "type": "string",

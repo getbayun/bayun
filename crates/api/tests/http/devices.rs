@@ -2,9 +2,14 @@
 
 //! Signing in, pairing and disconnecting devices over HTTP.
 
-use crate::server::{PASSWORD, Server, TestResult, connected, kind, sign_in};
-use axum::http::header;
+use crate::server::{Answer, PASSWORD, Server, TestResult, connected, kind, sign_in};
+use axum::{
+    body::Body,
+    extract::ConnectInfo,
+    http::{Request, header},
+};
 use serde_json::{Value, json};
+use std::net::SocketAddr;
 
 async fn disconnect(server: &Server, id: &str, token: &str) -> TestResult<u16> {
     let uri = format!("tokens/{id}");
@@ -149,5 +154,96 @@ async fn guessing_stops_after_ten_attempts() -> TestResult {
         .send("POST", "tokens", "", "203.0.113.2", &body)
         .await?;
     assert_eq!(answer.status, 201);
+    Ok(())
+}
+
+/// Sends a request like a browser, with `headers` besides the usual ones.
+async fn browse(
+    server: &Server,
+    method: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+    body: &Value,
+) -> TestResult<Answer> {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(format!("/api/v1/{uri}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .extension(ConnectInfo(SocketAddr::from(([10, 0, 0, 2], 5000))));
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let request = request.body(Body::from(body.to_string()))?;
+    server.answer(request).await
+}
+
+#[tokio::test]
+async fn a_browser_keeps_the_token_in_a_cookie() -> TestResult {
+    let server = Server::new().await?;
+    let mut body = sign_in("tavi", PASSWORD);
+    body["in_cookie"] = true.into();
+    for (origin, name, end) in [
+        ("http://bayun.local:7296", "bayun-token", "Strict"),
+        ("https://bayun.example", "__Secure-bayun-token", "; Secure"),
+    ] {
+        let signed_in = browse(&server, "POST", "tokens", &[("origin", origin)], &body).await?;
+        assert_eq!(signed_in.status, 201);
+        assert_eq!(signed_in.body["token"], Value::Null);
+        assert_eq!(signed_in.headers[header::CACHE_CONTROL], "no-store");
+        let saved = signed_in.headers[header::SET_COOKIE].to_str()?;
+        assert!(saved.contains("; Path=/api; Max-Age=34560000; HttpOnly; SameSite=Strict"));
+        assert!(saved.ends_with(end), "{saved}");
+        let (pair, _) = saved.split_once(';').ok_or("no attributes")?;
+        assert!(pair.starts_with(&format!("{name}=")), "{pair}");
+        let cookie = format!("theme=dark; {pair}");
+        let cookie = ("cookie", &*cookie);
+
+        // The start of the app makes the cookie last longer.
+        let account = browse(&server, "GET", "account", &[cookie], &Value::Null).await?;
+        assert_eq!(account.body["login"], "tavi");
+        assert_eq!(account.headers[header::SET_COOKIE], saved);
+        assert_eq!(account.headers[header::CACHE_CONTROL], "private");
+
+        // A page on another port can send the cookie, but not our header.
+        let id = signed_in.body["device"]["id"].as_str().ok_or("no ID")?;
+        let own = format!("tokens/{id}");
+        let foreign = browse(&server, "DELETE", &own, &[cookie], &Value::Null).await?;
+        assert_eq!(kind(&foreign), (400, "invalid-request"));
+
+        // A wrong token isn't replaced with the cookie.
+        let wrong = ("authorization", "Bearer wrong");
+        let refused = browse(&server, "GET", "account", &[cookie, wrong], &Value::Null).await?;
+        assert_eq!(refused.status, 401);
+
+        let ours = ("x-bayun-app", "1");
+        let other = browse(
+            &server,
+            "DELETE",
+            "tokens/999",
+            &[cookie, ours],
+            &Value::Null,
+        )
+        .await?;
+        assert_eq!(other.status, 404);
+        let left = browse(&server, "DELETE", &own, &[cookie, ours], &Value::Null).await?;
+        assert_eq!(left.status, 204);
+        let deleted = left.headers[header::SET_COOKIE].to_str()?;
+        assert!(deleted.starts_with(&format!("{name}=; Path=/api; Max-Age=0;")));
+        let lost = browse(&server, "GET", "account", &[cookie], &Value::Null).await?;
+        assert_eq!(lost.status, 401);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_browser_can_be_paired() -> TestResult {
+    let server = Server::new().await?;
+    let (laptop, _) = server.sign_in("tavi").await?;
+    let new = json!({"device_name": "Browser"});
+    let code = server.post("pairing-codes", &laptop, &new).await?;
+    let code = json!({"code": code.body["code"], "in_cookie": true});
+    let paired = server.post("tokens/pair", "", &code).await?;
+    assert_eq!(paired.body["token"], Value::Null);
+    assert!(paired.headers.contains_key(header::SET_COOKIE));
     Ok(())
 }

@@ -5,19 +5,33 @@ class Pairing {
   const Pairing({
     /// The code. Small letters, spaces and a missing dash are fine.
     required this.code,
+
+    /// The same as when signing in.
+    this.inCookie,
   });
 
   factory Pairing.fromJson(Map<String, Object?> json) {
     if (json.keys.any((key) => !_knownKeys.contains(key))) {
       throw ArgumentError('Unexpected JSON property.');
     }
-    return Pairing(code: json["code"] as String);
+    return Pairing(
+      code: json["code"] as String,
+      inCookie: json.containsKey("in_cookie")
+          ? json["in_cookie"] as bool
+          : null,
+    );
   }
 
   /// The code. Small letters, spaces and a missing dash are fine.
   final String code;
 
-  static const _knownKeys = <String>{"code"};
+  /// The same as when signing in.
+  final bool? inCookie;
 
-  Map<String, Object?> toJson() => {"code": this.code};
+  static const _knownKeys = <String>{"code", "in_cookie"};
+
+  Map<String, Object?> toJson() => {
+    "code": this.code,
+    if (this.inCookie != null) "in_cookie": this.inCookie,
+  };
 }
