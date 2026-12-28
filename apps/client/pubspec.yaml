@@ -1,7 +1,7 @@
 name: bayun
 description: Bayun, the app for reading and listening to your own library.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.1+2
 resolution: workspace
 
 environment:
