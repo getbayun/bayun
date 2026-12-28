@@ -93,7 +93,7 @@ test("a link connects another browser", async ({ page, browser, baseURL }) => {
   await expect(
     page.getByRole("img", { name: "QR code with the link below" }),
   ).toBeAttached();
-  expect((await axe(page)).violations).toEqual([]);
+  expect(await axe(page)).toEqual([]);
   const text = await page.locator("body").innerText();
   const [link, code] = text.match(/http:\S+\/connect#([0-9A-Z-]+)/);
 
