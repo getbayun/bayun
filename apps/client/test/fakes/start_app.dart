@@ -3,6 +3,7 @@
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/server.dart';
+import 'package:bayun/data/updates.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
+import 'fake_updates.dart';
 
 final connectedToTavi = Connection(
   server: Uri.parse('https://bayun.example.org'),
@@ -30,6 +32,7 @@ Future<void> startApp(
   double text = 1,
   Size size = const Size(360, 640),
   String address = '/',
+  FakeUpdates? updates,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -48,6 +51,11 @@ Future<void> startApp(
         connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         ownServerProvider.overrideWithValue(ownServer),
+        appInstallerProvider.overrideWithValue(updates?.installer),
+        if (updates != null) ...[
+          updateStoreProvider.overrideWithValue(updates.store),
+          downloadProvider.overrideWithValue(updates.download),
+        ],
       ],
       child: const BayunApp(),
     ),

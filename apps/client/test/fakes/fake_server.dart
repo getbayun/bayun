@@ -28,10 +28,27 @@ class FakeServer {
   /// The status of every answer, without a problem that Bayun would send.
   int? proxyError;
 
+  /// Of the server. Empty for one from before 0.1.0, which doesn't say it.
+  String version = '0.1.0';
+
+  /// `app.json` of the latest release of the app, or `null` when GitHub doesn't
+  /// answer.
+  Map<String, Object?>? latestRelease;
+
   final requests = <http.Request>[];
 
   late final http.Client client = MockClient((request) async {
     requests.add(request);
+    if (latestRelease case final release?
+        when request.url.host != address.host) {
+      return switch (request.url.toString()) {
+        'https://getbayun.com/app/index.json' => _json(200, {
+          'latest': 'https://github.com/latest/app.json',
+        }),
+        'https://github.com/latest/app.json' => _json(200, release),
+        _ => throw http.ClientException('no answer'),
+      };
+    }
     final isHere = request.url.toString().startsWith('$address/');
     if (!isOnline || !isHere) throw http.ClientException('no answer');
     if (proxyError case final status?) return http.Response('<html>', status);
@@ -41,6 +58,9 @@ class FakeServer {
       ('POST', '/api/v1/tokens') => _signIn(request),
       ('POST', '/api/v1/tokens/pair') => _pair(request),
       _ when !knowsToken => _problem(401, 'unauthorized'),
+      ('GET', '/api/v1/server') when version.isNotEmpty => _json(200, {
+        'version': version,
+      }),
       ('GET', '/api/v1/profiles') => _json(200, {
         'items': [
           for (final (index, name) in profiles.indexed)

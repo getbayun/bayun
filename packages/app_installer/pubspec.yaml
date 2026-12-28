@@ -1,0 +1,23 @@
+name: app_installer
+description: Installs a new version of the app on Android (ADR-0088).
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.getbayun.installer
+        pluginClass: AppInstallerPlugin

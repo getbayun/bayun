@@ -57,7 +57,7 @@ CI treats warnings as errors. It also runs [cargo-deny](https://github.com/Embar
 
 ### The app
 
-The app is in `apps/client`, its look in `packages/design`, components ported from Compose in `packages/m3e` (ADR-0082) and the client of the API in `packages/api_client` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
+The app is in `apps/client`, its look in `packages/design`, components ported from Compose in `packages/m3e` (ADR-0082), the installer of new versions on Android in `packages/app_installer` (ADR-0088) and the client of the API in `packages/api_client` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
 
 ```sh
 flutter pub get

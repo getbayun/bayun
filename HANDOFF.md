@@ -46,6 +46,7 @@ bayun/
   apps/client/  # Flutter: mobile and web
   packages/design/      # M3 Expressive and bookshelf widgets
   packages/m3e/         # M3 Expressive components ported from Compose, Apache-2.0
+  packages/app_installer/ # installs a new version on Android
   packages/api_client/  # Dart client generated from OpenAPI
 ```
 
