@@ -10,6 +10,7 @@ environment:
 workspace:
   - apps/client
   - packages/api_client
+  - packages/app_installer
   - packages/design
   - packages/m3e
 

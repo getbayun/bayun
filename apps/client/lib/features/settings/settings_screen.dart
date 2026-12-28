@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
 import 'package:bayun/shared/screen_heading.dart';
@@ -17,6 +18,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final connection = ref.watch(connectionProvider);
+    final updates = ref.watch(updatesProvider).value;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -43,6 +45,21 @@ class SettingsScreen extends ConsumerWidget {
                   child: Text(l10n.changeProfile),
                 ),
               ],
+              if (updates != null)
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.updates),
+                  child: switch (updates.release) {
+                    null => Text(l10n.updatesTitle),
+                    // The mark of a new version: a dot and words, because a
+                    // colour alone isn't enough.
+                    final release => Badge(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: Text(l10n.updateAvailable(release.version)),
+                      ),
+                    ),
+                  },
+                ),
               OutlinedButton(
                 onPressed: () => context.go(Routes.licenses),
                 child: Text(l10n.licenses),

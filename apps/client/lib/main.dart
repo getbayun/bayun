@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
   if (kIsWeb && connection != null) {
     unawaited(container.read(accountRepositoryProvider).renewCookie());
   }
+  unawaited(container.read(updatesProvider.notifier).checkDaily());
   runApp(
     UncontrolledProviderScope(container: container, child: const BayunApp()),
   );

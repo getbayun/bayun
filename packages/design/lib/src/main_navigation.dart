@@ -11,6 +11,7 @@ class Place {
     required this.label,
     required this.icon,
     required this.selectedIcon,
+    this.news,
   });
 
   /// The name, always visible.
@@ -21,6 +22,9 @@ class Place {
 
   /// The filled version of [icon], for the current place.
   final IconData selectedIcon;
+
+  /// What waits there, for a screen reader. Others see a dot on the icon.
+  final String? news;
 }
 
 /// The frame of the main places: a bar at the bottom of a narrow window, a rail
@@ -128,6 +132,7 @@ class _MainNavigationState extends State<MainNavigation> {
           icon: place.icon,
           selectedIcon: place.selectedIcon,
           label: place.label,
+          news: place.news,
         ),
     ],
   );
@@ -152,13 +157,19 @@ class _MainNavigationState extends State<MainNavigation> {
       destinations: [
         for (final place in widget.places)
           NavigationDestination(
-            icon: Icon(place.icon),
-            selectedIcon: Icon(place.selectedIcon),
+            icon: _icon(place, place.icon),
+            selectedIcon: _icon(place, place.selectedIcon),
             label: place.label,
           ),
       ],
     );
   }
+
+  Widget _icon(Place place, IconData icon) => Semantics(
+    // A hint, so that it comes after the name.
+    hint: place.news,
+    child: Badge(isLabelVisible: place.news != null, child: Icon(icon)),
+  );
 }
 
 /// Lets Tab leave a place that has nothing to focus, such as an empty library.

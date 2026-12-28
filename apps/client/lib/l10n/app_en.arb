@@ -276,5 +276,115 @@
   "linkCopied": "The link is copied",
   "@linkCopied": {
     "description": "Shown for a moment after copying."
+  },
+  "updatesTitle": "Updates",
+  "@updatesTitle": {
+    "description": "Button in the settings and title of the screen with the version of the app."
+  },
+  "updateAvailable": "New version {version}",
+  "@updateAvailable": {
+    "description": "Button in the settings and a heading, when there is an update.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "installedVersion": "You have version {version}",
+  "@installedVersion": {
+    "description": "On the screen with updates.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "noUpdate": "This is the latest version",
+  "@noUpdate": {
+    "description": "After the person checked for updates."
+  },
+  "checkForUpdates": "Check for updates",
+  "@checkForUpdates": {
+    "description": "Button."
+  },
+  "dailyUpdates": "Check once a day",
+  "@dailyUpdates": {
+    "description": "Switch."
+  },
+  "dailyUpdatesHint": "The app asks GitHub for the latest version. It sends nothing about you or your server.",
+  "@dailyUpdatesHint": {
+    "description": "Below the switch."
+  },
+  "installUpdate": "Download and install ({size} MB)",
+  "@installUpdate": {
+    "description": "Button.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "installUpdateHint": "Bayun closes when Android installs the new version. Then open it again. Your connection and settings stay.",
+  "@installUpdateHint": {
+    "description": "Above the button that installs an update."
+  },
+  "downloadingUpdate": "Downloading, {percent}%",
+  "@downloadingUpdate": {
+    "description": "While the update downloads.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "installingUpdate": "Android is installing the new version",
+  "@installingUpdate": {
+    "description": "After the download."
+  },
+  "updateServerFirst": "This version needs server {version} or later. Update the server first.",
+  "@updateServerFirst": {
+    "description": "Instead of the button that installs an update.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateServerUnknown": "The server doesn't answer, so we don't know whether the new version works with it. It needs server {version} or later.",
+  "@updateServerUnknown": {
+    "description": "Warning above the button that installs an update.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "problemUpdateNetwork": "It didn't work. Check the internet connection and try again.",
+  "@problemUpdateNetwork": {
+    "description": "When the check or the download fails."
+  },
+  "problemUpdateCancelled": "The new version isn't installed",
+  "@problemUpdateCancelled": {
+    "description": "When the person refused in the question of Android."
+  },
+  "problemUpdateBlocked": "Android didn't allow the installation. Allow Bayun to install apps in the settings of the phone. Newer phones also ask you to allow apps from unregistered developers in the developer options. Choose to allow them without a time limit, or updates stop after 7 days.",
+  "@problemUpdateBlocked": {
+    "description": "When Android or its protection blocks an update."
+  },
+  "problemUpdateOtherKey": "This app was installed from another source, so it can't be updated. Uninstall it, install the new version from GitHub and connect to the server again.",
+  "@problemUpdateOtherKey": {
+    "description": "When the installed app has another signature."
+  },
+  "problemUpdateNoSpace": "There isn't enough space on the device",
+  "@problemUpdateNoSpace": {
+    "description": "When an update doesn't fit."
+  },
+  "problemUpdateDamaged": "The downloaded file is damaged. Try again.",
+  "@problemUpdateDamaged": {
+    "description": "When the checksum is wrong."
+  },
+  "problemUpdateUnknown": "Android couldn't install the new version. Try again later.",
+  "@problemUpdateUnknown": {
+    "description": "Any other problem with the installation."
   }
 }

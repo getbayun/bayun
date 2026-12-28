@@ -10,6 +10,8 @@ import 'package:bayun/features/devices/add_device_screen.dart';
 import 'package:bayun/features/library/library_screen.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
+import 'package:bayun/features/settings/updates_controller.dart';
+import 'package:bayun/features/settings/updates_screen.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
 import 'package:design/design.dart';
@@ -131,6 +133,10 @@ GoRouter _createRouter(
                   builder: (context, state) => const AddDeviceScreen(),
                 ),
                 GoRoute(
+                  path: 'updates',
+                  builder: (context, state) => const UpdatesScreen(),
+                ),
+                GoRoute(
                   path: 'licenses',
                   builder: (context, state) => const LicensesScreen(),
                 ),
@@ -144,14 +150,17 @@ GoRouter _createRouter(
 );
 
 /// The main places with the navigation around them.
-class _MainPlaces extends StatelessWidget {
+class _MainPlaces extends ConsumerWidget {
   const new(this.shell);
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final version = ref.watch(
+      updatesProvider.select((updates) => updates.value?.release?.version),
+    );
     // The same order as the branches above.
     final places = [
       Place(
@@ -163,6 +172,7 @@ class _MainPlaces extends StatelessWidget {
         label: l10n.settingsTitle,
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings,
+        news: version == null ? null : l10n.updateAvailable(version),
       ),
     ];
     return Title(

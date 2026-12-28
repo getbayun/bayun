@@ -178,16 +178,20 @@ jobs:
       - name: Tests of the expressive components
         working-directory: packages/m3e
         run: flutter test
+      - name: Tests of the installer
+        working-directory: packages/app_installer
+        run: flutter test
       - name: Tests of the app
         working-directory: apps/client
         run: flutter test
       - name: Licenses of packages
         run: |
           dart pub global activate very_good_cli 1.8.0
-          # Other licenses need an ADR (ADR-0016, ADR-0080).
+          # Other licenses need an ADR (ADR-0016, ADR-0080). It accepts the skipped packages.
           very_good packages check licenses \
             --dependency-type=direct-main,direct-dev,transitive \
-            --allowed=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,Zlib
+            --allowed=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,Zlib \
+            --skip-packages=dbus,nm
       - name: Build for the web
         working-directory: apps/client
         # Without the last option the app would load a part of itself from Google.
@@ -249,11 +253,17 @@ jobs:
       - name: Build
         run: |
           .github/release/build.sh "v$(sed -n 's/^version: \(.*\)+.*/\1/p' apps/client/pubspec.yaml)"
+      # After the build, which makes gradlew.
+      - name: Android Lint of the installer
+        working-directory: apps/client/android
+        run: ./gradlew :app_installer:lintRelease
       # The whole path of a release, with a key that exists only here.
       - name: Sign with a test key
         run: |
           export KEYSTORE_PASSWORD=not-a-secret
           keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" \
             -alias test -keyalg RSA -keysize 2048 -dname CN=Test
-          bash release/sign.sh "$RUNNER_TEMP/test.p12"
+          certificate=$(keytool -list -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" |
+            sed -n 's/^Certificate fingerprint (SHA-256): //p')
+          bash release/sign.sh "$RUNNER_TEMP/test.p12" "$certificate"
           cat signed/app.json

@@ -57,7 +57,7 @@ CI treats warnings as errors. It also runs [cargo-deny](https://github.com/Embar
 
 ### The app
 
-The app is in `apps/client`, its look in `packages/design`, components ported from Compose in `packages/m3e` (ADR-0082) and the client of the API in `packages/api_client` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
+The app is in `apps/client`, its look in `packages/design`, components ported from Compose in `packages/m3e` (ADR-0082), the installer of new versions on Android in `packages/app_installer` (ADR-0088) and the client of the API in `packages/api_client` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
 
 ```sh
 flutter pub get
@@ -95,6 +95,12 @@ The server and the app have one version and one release (ADR-0088).
 2. After the merge, push a tag with the same version, such as `git tag v0.1.0 && git push origin v0.1.0`.
 3. The project owner approves the `Sign` job. It signs the app and prepares a draft of the release.
 4. The project owner checks the draft and publishes it. A published release can't be changed.
+
+Every package is signed with a certificate that has this SHA-256 fingerprint. The release stops when the key is another one:
+
+```
+A5:CB:28:AE:CB:44:55:3B:56:74:C5:5C:37:15:8A:C4:ED:44:3F:79:4E:3E:A6:74:2E:5F:68:92:E3:60:2A:7C
+```
 
 The scripts are in `.github/release`. Every pull request that changes the app runs them with a test key.
 

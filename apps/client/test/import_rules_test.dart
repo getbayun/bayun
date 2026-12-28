@@ -28,11 +28,16 @@ bool isAllowed(String from, String to) {
 }
 
 /// Says whether [from] may import [package], such as `http/http.dart`. Only
-/// `data` calls the server. The others can use the types in `models.dart`.
+/// `data` calls the server, downloads files and installs updates. The others
+/// can use the types in `models.dart`.
 bool isAllowedPackage(String from, String package) =>
-    !package.startsWith('api_client/') ||
     package == 'api_client/models.dart' ||
-    partOf(from) == 'data';
+    partOf(from) == 'data' ||
+    !const {
+      'api_client',
+      'app_installer',
+      'background_downloader',
+    }.contains(package.split('/').first);
 
 void main() {
   test('every file in lib keeps to the borders', () {
@@ -77,5 +82,8 @@ void main() {
     expect(isAllowedPackage(screen, 'api_client/models.dart'), isTrue);
     expect(isAllowedPackage(screen, client), isFalse);
     expect(isAllowedPackage('data/progress.dart', client), isTrue);
+    const installer = 'app_installer/app_installer.dart';
+    expect(isAllowedPackage(screen, installer), isFalse);
+    expect(isAllowedPackage('data/updates.dart', installer), isTrue);
   });
 }

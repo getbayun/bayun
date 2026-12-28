@@ -62,13 +62,16 @@ jobs:
           name: release
           path: release
       - name: Sign the packages
+        shell: bash # stops on an error before a pipe too
         env:
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          # Public. It never changes, or installed apps stop updating.
+          CERTIFICATE: A5:CB:28:AE:CB:44:55:3B:56:74:C5:5C:37:15:8A:C4:ED:44:3F:79:4E:3E:A6:74:2E:5F:68:92:E3:60:2A:7C
         run: |
           trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
           (umask 077 && base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/key.p12")
-          bash release/sign.sh "$RUNNER_TEMP/key.p12" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash release/sign.sh "$RUNNER_TEMP/key.p12" "$CERTIFICATE" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Draft of the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -10,6 +10,10 @@ environment:
 dependencies:
   api_client:
     path: ../../packages/api_client
+  app_installer:
+    path: ../../packages/app_installer
+  background_downloader: ^9.8.1
+  clock: ^1.1.2
   design:
     path: ../../packages/design
   flutter:
