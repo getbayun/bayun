@@ -57,7 +57,7 @@ CI treats warnings as errors. It also runs [cargo-deny](https://github.com/Embar
 
 ### The app
 
-The app is in `apps/client` and its look in `packages/design` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
+The app is in `apps/client` its look in `packages/design` and the client of the API in `packages/api_client` (ADR-0081). It needs the exact version of [Flutter](https://docs.flutter.dev/install) from `pubspec.yaml`.
 
 ```sh
 flutter pub get
@@ -86,6 +86,13 @@ Never edit a migration that is on `main`. Add a new one.
 
 ```sh
 UPDATE_OPENAPI=1 cargo test -p bayun-api    # PowerShell: $env:UPDATE_OPENAPI = 1
+```
+
+The app's client in `packages/api_client/lib/src/generated` is made from `openapi.json`. Never edit it by hand. After a change of `openapi.json`, make it again and commit it:
+
+```sh
+cd packages/api_client
+dart run swagger_parser
 ```
 
 Our own rules for the API are in `lint/openapi-rules.yaml` (ADR-0071). A new rule also needs a mistake in `lint/broken-openapi.json`, which shows that the rule works.

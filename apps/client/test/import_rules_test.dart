@@ -27,9 +27,16 @@ bool isAllowed(String from, String to) {
   };
 }
 
+/// Says whether [from] may import [package], such as `http/http.dart`. Only
+/// `data` calls the server. The others can use the types in `models.dart`.
+bool isAllowedPackage(String from, String package) =>
+    !package.startsWith('api_client/') ||
+    package == 'api_client/models.dart' ||
+    partOf(from) == 'data';
+
 void main() {
   test('every file in lib keeps to the borders', () {
-    final import = RegExp("^(?:import|export) 'package:bayun/(.+?)'");
+    final import = RegExp("^(?:import|export) 'package:(.+?)'");
     final broken = <String>[];
     final files = Directory('lib')
         .listSync(recursive: true)
@@ -40,7 +47,11 @@ void main() {
       final from = file.uri.pathSegments.skip(1).join('/');
       for (final line in file.readAsLinesSync()) {
         final to = import.firstMatch(line)?.group(1);
-        if (to != null && !isAllowed(from, to)) broken.add('$from: $to');
+        if (to == null) continue;
+        final allowed = to.startsWith('bayun/')
+            ? isAllowed(from, to.substring('bayun/'.length))
+            : isAllowedPackage(from, to);
+        if (!allowed) broken.add('$from: $to');
       }
     }
     expect(files, isNotEmpty);
@@ -61,5 +72,10 @@ void main() {
     expect(isAllowed('data/progress.dart', screen), isFalse);
     expect(isAllowed('data/progress.dart', 'shared/a.dart'), isFalse);
     expect(isAllowed('app/router.dart', screen), isTrue);
+
+    const client = 'api_client/api_client.dart';
+    expect(isAllowedPackage(screen, 'api_client/models.dart'), isTrue);
+    expect(isAllowedPackage(screen, client), isFalse);
+    expect(isAllowedPackage('data/progress.dart', client), isTrue);
   });
 }

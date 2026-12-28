@@ -1,0 +1,15 @@
+name: api_client
+description: The client of the Bayun API, generated from openapi.json.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  http: ^1.7.0
+
+dev_dependencies:
+  swagger_parser: ^2.5.1
+  test: ^1.30.0

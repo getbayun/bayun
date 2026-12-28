@@ -496,4 +496,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Set up the Flutter app ([issue 61](https://github.com/getbayun/bayun/issues/61)). The empty app with its theme is there. The API client, the navigation and the translations are next. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Set up the Flutter app ([issue 61](https://github.com/getbayun/bayun/issues/61)). The empty app with its theme and the API client are there. The navigation, the translations and the test with NVDA are next. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
