@@ -157,6 +157,8 @@ jobs:
         run: .github/install-flutter.sh
       - name: Install packages
         run: flutter pub get --enforce-lockfile
+      - name: Android build tools match Flutter
+        run: .github/check-android-versions.sh
       - name: Formatting
         run: dart format --output none --set-exit-if-changed apps packages
       - name: Analysis
