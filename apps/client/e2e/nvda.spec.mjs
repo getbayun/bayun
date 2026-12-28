@@ -20,15 +20,14 @@ async function start(page, nvda, address) {
     console.log(`${key}: ${said}`);
     return said;
   };
-  // For an answer of the server, which can take long. It has to be on the page
-  // first, so that a slow server doesn't look like a silent NVDA.
+  // For an answer of the server, which can take long. Guidepup only hears what
+  // NVDA says until this time after a key, so waiting later is no use.
   const pressAndHear = async (key, text) => {
     const before = (await nvda.spokenPhraseLog()).length;
-    await nvda.press(key);
-    await page.getByText(text).first().waitFor({ state: "attached", timeout: 30_000 });
-    const said = async () => (await nvda.spokenPhraseLog()).slice(before).join(" | ");
-    await expect.poll(said, { timeout: 10_000 }).toMatch(text);
-    console.log(`${key}: ${await said()}`);
+    await nvda.press(key, { captureOptions: { initialTimeout: 30_000 } });
+    const said = (await nvda.spokenPhraseLog()).slice(before).join(" | ");
+    console.log(`${key}: ${said}`);
+    expect(said).toMatch(text);
   };
   const pressUntil = async (key, pattern) => {
     for (let i = 0; i < 8; i++) {
