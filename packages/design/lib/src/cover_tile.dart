@@ -36,12 +36,19 @@ class CoverTile extends StatelessWidget {
   /// Opens it.
   final VoidCallback? onTap;
 
+  /// The space around the cover and the text, inside the highlight. To stand in
+  /// line with a heading, a tile has to start this much before it.
+  static const double padding = 8;
+
   static const double _space = 8;
   static const int _lines = 2;
 
   /// Covers of comics are 2:3. Another one keeps its proportions and stands on
   /// the same baseline.
   static const double _heightToWidth = 3 / 2;
+
+  static double _coverHeight(double width) =>
+      (width - 2 * padding) * _heightToWidth;
 
   /// How high a tile of this [width] is, also with large text.
   static double heightAt(BuildContext context, double width) {
@@ -50,44 +57,80 @@ class CoverTile extends StatelessWidget {
     double height(TextStyle style) =>
         (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
     final lines = height(text.titleSmall!) + height(text.bodySmall!);
-    return width * _heightToWidth + 2 * _space + lines * _lines;
+    return _coverHeight(width) + 2 * padding + _space + lines * _lines;
+  }
+
+  /// From the top of a line of the title to the line its letters stand on.
+  static double _titleBaseline(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: 'A', style: Theme.of(context).textTheme.titleSmall),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final baseline = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    painter.dispose();
+    return baseline;
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final coverHeight = _coverHeight(constraints.maxWidth);
+      // The titles of a row stand on one line. The highlight wraps only what is
+      // there, so a lower cover leaves no empty space inside it.
+      return Baseline(
+        baseline: padding + coverHeight + _space + _titleBaseline(context),
+        baselineType: TextBaseline.alphabetic,
+        child: _content(context, coverHeight),
+      );
+    },
+  );
+
+  Widget _content(BuildContext context, double coverHeight) {
     final theme = Theme.of(context);
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1 / _heightToWidth,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: _Cover(image: image, progress: progress),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(padding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: coverHeight),
+                  child: Center(
+                    heightFactor: 1,
+                    // It has no baseline, so the one of the title counts and
+                    // not the one of an icon.
+                    child: RotatedBox(
+                      quarterTurns: 0,
+                      child: _Cover(image: image, progress: progress),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: _space),
-              Text(
-                title,
-                maxLines: _lines,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
-              ),
-              Text(
-                detail,
-                maxLines: _lines,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall!.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: _space),
+                Text(
+                  title,
+                  maxLines: _lines,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
                 ),
-              ),
-            ],
+                Text(
+                  detail,
+                  maxLines: _lines,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall!.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -200,22 +243,19 @@ class SliverCoverGrid extends StatelessWidget {
   /// Builds the tile at an index.
   final IndexedWidgetBuilder builder;
 
-  static const _widest = 168.0;
-  static const _gap = 16.0;
+  static const double _widest = 168 + 2 * CoverTile.padding;
 
   @override
   Widget build(BuildContext context) => SliverLayoutBuilder(
     builder: (context, constraints) {
-      final space = constraints.crossAxisExtent + _gap;
-      final columns = max(2, (space / (_widest + _gap)).ceil());
+      final space = constraints.crossAxisExtent;
+      final columns = max(2, (space / _widest).ceil());
       return SliverGrid.builder(
         itemCount: count,
         itemBuilder: builder,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          crossAxisSpacing: _gap,
-          mainAxisSpacing: _gap,
-          mainAxisExtent: CoverTile.heightAt(context, space / columns - _gap),
+          mainAxisExtent: CoverTile.heightAt(context, space / columns),
         ),
       );
     },
@@ -234,8 +274,7 @@ class CoverRow extends StatelessWidget {
   /// The space at both ends, which scrolls with the tiles.
   final double padding;
 
-  static const _width = 128.0;
-  static const _gap = 16.0;
+  static const double _width = 128 + 2 * CoverTile.padding;
 
   @override
   Widget build(BuildContext context) => ScrollConfiguration(
@@ -246,7 +285,6 @@ class CoverRow extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.symmetric(horizontal: padding),
       child: Row(
-        spacing: _gap,
         children: [
           for (final tile in tiles)
             SizedBox(
