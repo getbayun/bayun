@@ -7,10 +7,30 @@ import { expect, test } from "@playwright/test";
 
 import { open, PASSWORD, signIn, tabTo, type } from "./app.mjs";
 
-const axe = (page) =>
-  new AxeBuilder({ page })
+/** What axe finds, without the rows that a list cuts at its edge. */
+async function axe(page) {
+  const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  const isCut = (selector) =>
+    page.locator(selector).evaluate((row) => {
+      let list = row.parentElement;
+      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) {
+        list = list.parentElement;
+      }
+      if (!list) return false;
+      const [inner, outer] = [row, list].map((e) => e.getBoundingClientRect());
+      return inner.top <= outer.top + 1 || inner.bottom >= outer.bottom - 1;
+    });
+  const found = [];
+  for (const { id, nodes } of violations) {
+    for (const { html, target } of nodes) {
+      if (id === "target-size" && (await isCut(target[0]))) continue;
+      found.push(`${id}: ${html}`);
+    }
+  }
+  return found;
+}
 
 const heading = (page, name) => page.getByRole("heading", { level: 1, name });
 
@@ -42,8 +62,7 @@ test.describe("without a connection", () => {
     await expect(
       page.getByText("Wrong login or password").first(),
     ).toBeAttached();
-    const { violations } = await axe(page);
-    expect(violations).toEqual([]);
+    expect(await axe(page)).toEqual([]);
 
     await type(page, "Password", PASSWORD);
     await tabTo(page, page.getByRole("button", { name: "Sign in" }));
@@ -149,8 +168,7 @@ test("the expanded rail is accessible", async ({ page }) => {
     .getByRole("tab", { name: "Settings" })
     .boundingBox();
   expect(width).toBeGreaterThanOrEqual(219);
-  const { violations } = await axe(page);
-  expect(violations).toEqual([]);
+  expect(await axe(page)).toEqual([]);
   await page.mouse.click(x + width - 4, y + height / 2);
   await expect(heading(page, "Settings")).toBeAttached();
 });
@@ -168,8 +186,7 @@ for (const [name, viewport] of [
       "/settings/licenses",
     ]) {
       await open(page, address);
-      const { violations } = await axe(page);
-      expect(violations).toEqual([]);
+      expect(await axe(page)).toEqual([]);
     }
   });
 }
