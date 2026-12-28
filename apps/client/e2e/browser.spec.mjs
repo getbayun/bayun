@@ -105,7 +105,7 @@ test("a link connects another browser", async ({ page, browser, baseURL }) => {
   const next = await other.newPage();
   await open(next, link);
   await expect(heading(next, "Connect with a link")).toBeAttached();
-  expect((await axe(next)).violations).toEqual([]);
+  expect(await axe(next)).toEqual([]);
   // The code stays neither in the address nor in the history (ADR-0085).
   const addresses = () =>
     next.evaluate(() => navigation.entries().map((entry) => entry.url).join());
