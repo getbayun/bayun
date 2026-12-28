@@ -1,6 +1,7 @@
 # Only what the build needs.
 *
 !.sqlx
+!.github/fetch-fonts.sh
 !.github/install-flutter.sh
 !Cargo.lock
 !Cargo.toml

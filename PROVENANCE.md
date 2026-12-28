@@ -143,3 +143,10 @@ This is a port, not clean room, like the navigation rail.
 - The code of the text field and the buttons in `material_ui` 1.14.0 and of the text field in `material_3_expressive` 1.2.5, to see what they already do.
 
 Result: the text field in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.
+
+## Fonts for other scripts, 2026-12-28
+
+- `font_fallback_data.dart` in https://github.com/flutter/flutter, the version from `pubspec.yaml`: which files of the Noto fonts Flutter asks for. `.github/fetch-fonts.sh` fetches them unchanged from https://fonts.gstatic.com while the image is built.
+- https://github.com/google/fonts, the file `OFL.txt` of each of these 144 fonts: the copyright lines in `apps/client/web/fonts/OFL.txt`. The fonts are under the SIL OFL 1.1.
+
+Result: ADR-0087.

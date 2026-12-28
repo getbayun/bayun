@@ -2,6 +2,8 @@
 // What only a real browser shows: addresses, the keyboard and the page that
 // Flutter builds for screen readers.
 
+import { existsSync } from "node:fs";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -202,6 +204,19 @@ test("asks no other server for anything", async ({ page }) => {
   await open(page);
   await open(page, "/settings");
   expect(others).toEqual([]);
+});
+
+test("our server has the letters of other scripts", async ({ page }) => {
+  // Fonts come from .github/fetch-fonts.sh, which doesn't run on every computer.
+  test.skip(!process.env.CI && !existsSync("../build/web/fonts/notosansjp"));
+  const answer = page.waitForResponse(/\/fonts\/.*\.woff2$/);
+  await page.context().clearCookies();
+  await open(page);
+  await type(page, "Login", "ねこ");
+  const font = await answer;
+  expect(font.status()).toBe(200);
+  expect(new URL(font.url()).hostname).toBe("127.0.0.1");
+  expect(font.headers()["cache-control"]).toContain("immutable");
 });
 
 test.describe("in Polish", () => {

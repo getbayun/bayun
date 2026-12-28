@@ -28,6 +28,8 @@ body="Flutter $latest is out. We have $ours.
 - [ ] Read the [release notes](https://docs.flutter.dev/release/release-notes)
 - [ ] Change the version in \`pubspec.yaml\` and the checksum in \`.github/install-flutter.sh\` to \`$sha256\`
 - [ ] Change Gradle, the Android plugin and Kotlin in \`apps/client/android\`. The \`App\` check says which versions this Flutter needs
+- [ ] Change the checksum in \`.github/fetch-fonts.sh\` when the \`App\` check says that the fonts changed (ADR-0087)
+- [ ] When \`targetSdk\` becomes 37, ask for \`ACCESS_LOCAL_NETWORK\`, or the app can't reach a server in the home network ([Android 17](https://developer.android.com/privacy-and-security/local-network-permission))
 - [ ] Test with NVDA (ADR-0005)"
 
 open=$(jq --raw-output 'first(.[] | select(.state == "OPEN" and (.title | startswith("Update Flutter to "))) | .number) // empty' <<< "$issues")
