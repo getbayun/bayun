@@ -1,0 +1,65 @@
+# Makes lib/src/generated from openapi.json. After a change of the API:
+#   dart run swagger_parser
+swagger_parser:
+  schema_path: ../../openapi.json
+  output_directory: lib/src/generated
+  generation:
+    root_api_class_name: BayunApi
+    http_client: http
+    serializer: plain
+    # `null` clears a field and a missing field leaves it alone (ADR-0071). Only
+    # with this option can the client say which one it means.
+    use_presence_records: true
+    # A newer server can send a value that this app doesn't know yet.
+    unknown_enum_values: preserve
+    naming:
+      replace_rules:
+        # `library` is a word of Dart, so the generator would call it `library2`.
+        - target: clients
+          pattern: "^library$"
+          replacement: catalogue
+    type_mappings:
+      # Without these every ID would be an object of its own, and two equal ones
+      # wouldn't be equal in Dart.
+      - schema: "#/components/schemas/ClientId"
+        dart_type: String
+        import: dart:core
+        codec: &text
+          import: package:api_client/src/codecs.dart
+          from_json: textFromJson
+          to_json: textToJson
+      - schema: "#/components/schemas/Id"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/LanguageTag"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/Login"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/Name"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/PublicationDate"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/TimeOfDay"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/Title"
+        dart_type: String
+        import: dart:core
+        codec: *text
+      - schema: "#/components/schemas/Moment"
+        dart_type: DateTime
+        import: dart:core
+        codec:
+          import: package:api_client/src/codecs.dart
+          from_json: momentFromJson
+          to_json: momentToJson

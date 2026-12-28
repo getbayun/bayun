@@ -1,4 +1,5 @@
 # LF everywhere: SQLx checksums the bytes of migrations, so CRLF would break them.
 * text=auto eol=lf
+packages/api_client/lib/src/generated/** linguist-generated
 *.png binary
 *.ico binary

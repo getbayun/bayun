@@ -117,3 +117,9 @@ Result: ADR-0005.
 - The owner's list of packages from other projects.
 
 Result: ADR-0030, ADR-0031, ADR-0035, ADR-0080 and ADR-0081.
+
+## Generator of the API client, 2026-12-28
+
+- https://pub.dev/packages/swagger_parser 2.5.1 and https://pub.dev/packages/openapi_generator_cli: both ran on our `openapi.json`. The second one sends `null` for every field that was left out, which the server reads as clearing it (ADR-0071). The first one can tell the two apart.
+
+Result: `packages/api_client`, made with `swagger_parser` as ADR-0080 describes.

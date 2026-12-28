@@ -1,0 +1,6 @@
+include: ../../analysis_options.yaml
+
+analyzer:
+  exclude:
+    # The generator checks this code itself, and nobody edits it.
+    - lib/src/generated/**

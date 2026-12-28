@@ -161,6 +161,12 @@ jobs:
         run: dart format --output none --set-exit-if-changed apps packages
       - name: Analysis
         run: flutter analyze --fatal-infos --fatal-warnings
+      - name: The API client matches openapi.json
+        working-directory: packages/api_client
+        run: dart run swagger_parser --check
+      - name: Tests of the API client
+        working-directory: packages/api_client
+        run: dart test
       - name: Tests of the design package
         working-directory: packages/design
         run: flutter test
