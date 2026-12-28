@@ -5,6 +5,7 @@ import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/sign_out_button.dart';
+import 'package:bayun/shared/top_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,10 +19,9 @@ class SettingsScreen extends ConsumerWidget {
     final connection = ref.watch(connectionProvider);
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         children: [
-          ScreenHeading(l10n.settingsTitle),
-          const SizedBox(height: 16),
+          TopRow(child: ScreenHeading(l10n.settingsTitle)),
           if (connection != null) ...[
             Text('${l10n.connectedServer}: ${connection.server}'),
             if (connection.profileName case final name?)

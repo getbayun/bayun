@@ -15,6 +15,7 @@ The code is a port of [Compose Material 3](https://github.com/androidx/androidx/
 | What | Compose or the guidelines | Here | Why |
 |---|---|---|---|
 | Width when collapsed | Compose: always 96 dp | at least 96 dp, wider when a label needs it | At 200% text a long word would break in the middle. The guidelines want the whole label visible. |
+| Space above | Compose: always 44 dp | `topSpace`, 44 dp by default | Bayun uses 8 dp, so that the menu stands level with the app bar of the screen next to it. |
 | Low window | Compose: the rail doesn't scroll | it scrolls | A phone on its side or 200% text would hide the last places. |
 | Label with more lines | Compose: no extra space | 8 dp above and below when expanded, 8 dp at the sides when collapsed | Large text would touch the edges. |
 | Icon of the selected place | Compose: the caller decides. Guidelines: filled | a filled icon is a required parameter | Colour must not be the only sign. |

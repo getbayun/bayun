@@ -2,6 +2,7 @@
 
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/screen_heading.dart';
+import 'package:bayun/shared/top_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// All series of the profile. Empty until the app can connect a server.
@@ -13,10 +14,9 @@ class LibraryScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         children: [
-          ScreenHeading(l10n.libraryTitle),
-          const SizedBox(height: 16),
+          TopRow(child: ScreenHeading(l10n.libraryTitle)),
           Text(l10n.libraryEmpty),
         ],
       ),

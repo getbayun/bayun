@@ -2,6 +2,7 @@
 
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/screen_heading.dart';
+import 'package:bayun/shared/top_row.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,16 +35,12 @@ class _LicensesScreenState extends State<LicensesScreen> {
     final l10n = AppLocalizations.of(context);
     return SafeArea(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const TopRow.back(),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 16, 24, 8),
-            child: Row(
-              children: [
-                const BackButton(),
-                const SizedBox(width: 8),
-                Expanded(child: ScreenHeading(l10n.licenses)),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: ScreenHeading(l10n.licenses),
           ),
           Expanded(
             child: FutureBuilder(
