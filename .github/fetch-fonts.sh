@@ -19,3 +19,5 @@ if [ "$found" != "$sha256" ]; then
   echo "The fonts have the checksum $found, not $sha256" >&2
   exit 1
 fi
+# curl lets only the owner into new folders, and the server isn't the owner.
+chmod -R a+rX .

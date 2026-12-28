@@ -72,7 +72,8 @@ async fn with_headers(request: Request, next: Next) -> Response {
     let font = request.uri().path().strip_prefix("/fonts/");
     let is_versioned = font.is_some_and(|font| font.contains('/'));
     let mut answer = next.run(request).await;
-    let caching = if is_versioned && !answer.status().is_client_error() {
+    let status = answer.status();
+    let caching = if is_versioned && (status.is_success() || status == StatusCode::NOT_MODIFIED) {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"

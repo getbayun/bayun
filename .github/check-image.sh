@@ -25,9 +25,11 @@ curl --silent --show-error --fail --header 'Accept: text/html' "$api/settings" |
 curl --silent --show-error --fail --header 'Accept-Encoding: gzip' --output /dev/null \
   --write-out '%header{content-encoding}' "$api/main.dart.js" | grep --quiet gzip
 
-# With the license of the fonts that the app asks for.
+# The fonts for other scripts come with their license.
 curl --silent --show-error --fail "$api/fonts/OFL.txt" | grep --quiet Noto
-[[ $(docker export bayun | tar --list | grep --count '^web/fonts/.*\.woff2$') -gt 700 ]]
+mapfile -t fonts < <(docker export bayun | tar --list | grep '^web/fonts/.*\.woff2$')
+[[ ${#fonts[@]} -gt 700 ]]
+curl --silent --show-error --fail --output /dev/null "$api/${fonts[0]#web/}"
 
 password=$(head -c 16 /dev/urandom | base64)
 echo "$password" | docker exec --interactive bayun bayun admin create tavi
