@@ -14,6 +14,8 @@ const COMICS = [
   "Moon Lantern/Moon Lantern v01.cbz",
   "Moon Lantern/Moon Lantern v02.cbz",
   "The Quiet Kiln.cbz",
+  // Long enough for a strip of numbers.
+  ...Array.from({ length: 60 }, (_, i) => `Long Pier/Long Pier c${i + 1}.cbz`),
 ];
 const PAGES = 5;
 
@@ -82,7 +84,7 @@ export async function addLibrary(page) {
   for (const [index, name] of COMICS.entries()) {
     const file = path.join(folder, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const pages = Array.from({ length: PAGES }, (_, i) => picture(index * 35, i));
+    const pages = Array.from({ length: PAGES }, (_, i) => picture((index * 35) % 256, i));
     fs.writeFileSync(file, comic(pages));
   }
 

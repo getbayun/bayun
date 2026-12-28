@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import 'dart:math';
 
 typedef Json = Map<String, Object?>;
 
 /// A small library with titles that nobody has published.
 class FakeLibrary {
-  /// How many items a part of a list has.
+  /// How many items a part of a list has at most.
   int partSize = 50;
 
   /// Paths that answer as if the server had nothing there.
@@ -51,6 +52,22 @@ class FakeLibrary {
     return switch (path.split('/').skip(1).toList()) {
       ['continue-reading'] => _part(next, query),
       ['series'] => _part(series.where(isFound), query),
+      ['series', 'letters'] => _places(
+        series.where(isFound),
+        (one) => one['title']!.toString()[0],
+        (letter, count) => {'letter': letter, 'series_count': count},
+      ),
+      ['series', final id, 'ranges'] => _places(
+        works[id] ?? [],
+        (work) => (
+          work['number_unit'],
+          switch (double.tryParse('${work['number']}')) {
+            final number? => (number - 1) ~/ 10,
+            null => null,
+          },
+        ),
+        (range, count) => {'number_unit': range.$1, 'work_count': count},
+      ),
       ['series', final id] => switch (series.where((one) => one['id'] == id)) {
         final found when found.isEmpty => null,
         final found => {
@@ -75,11 +92,43 @@ class FakeLibrary {
     };
   }
 
+  /// Neighbours with the same key are one place.
+  Json _places<K>(
+    Iterable<Json> all,
+    K Function(Json item) keyOf,
+    Json Function(K key, int count) describe,
+  ) {
+    final items = all.toList();
+    final starts = [
+      for (var i = 0; i < items.length; i++)
+        if (i == 0 || keyOf(items[i]) != keyOf(items[i - 1])) i,
+    ];
+    return {
+      'items': [
+        for (final (index, start) in starts.indexed)
+          {
+            'first_number': items[start]['number'],
+            'last_number': items[_endOf(starts, index, items) - 1]['number'],
+            'cursor': '$start',
+            ...describe(
+              keyOf(items[start]),
+              _endOf(starts, index, items) - start,
+            ),
+          },
+      ],
+      'next_cursor': null,
+    };
+  }
+
+  static int _endOf(List<int> starts, int index, List<Json> items) =>
+      index + 1 < starts.length ? starts[index + 1] : items.length;
+
   Json _part(Iterable<Json> all, Map<String, String> query) {
     final start = int.parse(query['cursor'] ?? '0');
-    final end = start + partSize;
+    final size = min(partSize, int.parse(query['limit'] ?? '50'));
+    final end = start + size;
     return {
-      'items': all.skip(start).take(partSize).toList(),
+      'items': all.skip(start).take(size).toList(),
       'next_cursor': end < all.length ? '$end' : null,
     };
   }

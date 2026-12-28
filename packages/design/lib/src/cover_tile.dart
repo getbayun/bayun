@@ -45,10 +45,10 @@ class CoverTile extends StatelessWidget {
 
   /// Covers of comics are 2:3. Another one keeps its proportions and stands on
   /// the same baseline.
-  static const double _heightToWidth = 3 / 2;
+  static const double heightToWidth = 3 / 2;
 
   static double _coverHeight(double width) =>
-      (width - 2 * padding) * _heightToWidth;
+      (width - 2 * padding) * heightToWidth;
 
   /// How high a tile of this [width] is, also with large text.
   static double heightAt(BuildContext context, double width) {
@@ -148,7 +148,7 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final missing = AspectRatio(
-      aspectRatio: 1 / CoverTile._heightToWidth,
+      aspectRatio: 1 / CoverTile.heightToWidth,
       child: ColoredBox(
         color: colors.surfaceContainerHighest,
         child: Icon(
@@ -229,37 +229,6 @@ class BookmarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(BookmarkPainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.color != color;
-}
-
-/// Rows of [CoverTile]s that fill the width, for a [CustomScrollView]. It
-/// builds only those near the screen.
-class SliverCoverGrid extends StatelessWidget {
-  /// Creates a grid of [count] tiles from [builder].
-  const new({required this.count, required this.builder, super.key});
-
-  /// How many tiles there are.
-  final int count;
-
-  /// Builds the tile at an index.
-  final IndexedWidgetBuilder builder;
-
-  static const double _widest = 168 + 2 * CoverTile.padding;
-
-  @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, constraints) {
-      final space = constraints.crossAxisExtent;
-      final columns = max(2, (space / _widest).ceil());
-      return SliverGrid.builder(
-        itemCount: count,
-        itemBuilder: builder,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          mainAxisExtent: CoverTile.heightAt(context, space / columns),
-        ),
-      );
-    },
-  );
 }
 
 /// One row of [CoverTile]s that scrolls sideways, also with a mouse. A short

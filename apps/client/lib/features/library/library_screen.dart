@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:api_client/models.dart';
 import 'package:bayun/data/covers.dart';
 import 'package:bayun/features/library/library_controllers.dart';
+import 'package:bayun/features/library/long_list_view.dart';
 import 'package:bayun/features/library/parts.dart';
 import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/features/library/work_grid.dart';
@@ -28,40 +29,58 @@ class LibraryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final series = ref.watch(seriesProvider(search));
+    final provider = seriesProvider(search);
+    final series = ref.watch(provider);
     return SafeArea(
       bottom: false,
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            sliver: SliverList.list(
-              children: [
-                TopRow(child: ScreenHeading(l10n.libraryTitle)),
-                _Search(search),
-              ],
+      child: LongListView(
+        list: shownList(series),
+        places: [
+          for (final letter in shownList(series)?.places ?? <SeriesLetter>[])
+            letterPlace(l10n, letter),
+        ],
+        label: l10n.goToLetter,
+        onWanted: ref.read(provider.notifier).want,
+        onRetry: ref.read(provider.notifier).tryAgain,
+        slivers: (end, onLayout) => [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(start: 24, end: end),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TopRow(child: ScreenHeading(l10n.libraryTitle)),
+                  _Search(search),
+                ],
+              ),
             ),
           ),
-          if (search.isEmpty) const SliverToBoxAdapter(child: _Next()),
+          if (search.isEmpty) SliverToBoxAdapter(child: _Next(end: end)),
           SliverLoad(
             items: series,
-            onRetry: () => ref.invalidate(seriesProvider(search)),
-            builder: (loaded) => SliverMainAxisGroup(
+            onRetry: () => ref.invalidate(provider),
+            builder: (list) => SliverMainAxisGroup(
               slivers: [
-                if (loaded.items.isNotEmpty) ...[
+                if (list.items.isNotEmpty) ...[
                   SliverToBoxAdapter(child: SectionHeading(l10n.series)),
-                  _SeriesGrid(loaded.items, search: search),
+                  _SeriesGrid(
+                    list.items,
+                    search: search,
+                    end: end,
+                    onLayout: (layout) =>
+                        onLayout(0, list.items.length, layout),
+                  ),
                 ],
-                SliverMore(
-                  loaded: loaded,
-                  onMore: ref.read(seriesProvider(search).notifier).loadMore,
+                SliverWhenNear(
+                  child: _SingleWorks(
+                    search,
+                    isAlone: list.items.isEmpty,
+                    end: end,
+                  ),
                 ),
               ],
             ),
           ),
-          // Series can come in many parts, and these stand after the last one.
-          if (series case AsyncData(value: Loaded(:final items, next: null)))
-            _SingleWorks(search, isAlone: items.isEmpty),
           const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
         ],
       ),
@@ -137,7 +156,10 @@ class _SearchState extends State<_Search> {
 /// The started and the next works. It isn't here without them, and a problem
 /// shows under the list of series.
 class _Next extends ConsumerWidget {
-  const new();
+  const new({required this.end});
+
+  /// The space at the end, up to the row of covers.
+  final double end;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -151,27 +173,31 @@ class _Next extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeading(l10n.continueReading),
-        CoverRow(
-          padding: 24 - CoverTile.padding,
-          tiles: [
-            for (final NextWork(:work, :series) in next.value)
-              CoverTile(
-                image: covers.of(work.cover),
-                title: series?.title ?? work.title,
-                detail: [
-                  if (series != null) workName(l10n, work),
-                  if (work.progress == null)
-                    l10n.nextToRead
-                  else
-                    workText(l10n, work),
-                ].join('\n'),
-                progress: workProgress(work),
-                // The reader will open from here, once the app has it.
-                onTap: series == null
-                    ? null
-                    : () => context.go(Routes.series(series.id)),
-              ),
-          ],
+        Padding(
+          // A strip stands there. Otherwise the row goes to the edge.
+          padding: EdgeInsetsDirectional.only(end: end - 24),
+          child: CoverRow(
+            padding: 24 - CoverTile.padding,
+            tiles: [
+              for (final NextWork(:work, :series) in next.value)
+                CoverTile(
+                  image: covers.of(work.cover),
+                  title: series?.title ?? work.title,
+                  detail: [
+                    if (series != null) workName(l10n, work),
+                    if (work.progress == null)
+                      l10n.nextToRead
+                    else
+                      workText(l10n, work),
+                  ].join('\n'),
+                  progress: workProgress(work),
+                  // The reader will open from here, once the app has it.
+                  onTap: series == null
+                      ? null
+                      : () => context.go(Routes.series(series.id)),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -179,21 +205,32 @@ class _Next extends ConsumerWidget {
 }
 
 class _SeriesGrid extends ConsumerWidget {
-  const new(this.series, {required this.search});
+  const new(
+    this.series, {
+    required this.search,
+    required this.end,
+    required this.onLayout,
+  });
 
-  final List<Series> series;
+  final List<Series?> series;
   final String search;
+
+  /// The space after every row.
+  final double end;
+  final ValueChanged<CoverGridLayout> onLayout;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 24 - CoverTile.padding),
+      padding: coverGridPadding(end),
       sliver: SliverCoverGrid(
         count: series.length,
+        onLayout: onLayout,
         builder: (context, index) {
           final one = series[index];
+          if (one == null) return const CoverPlaceholder();
           return CoverTile(
             image: covers.of(one.cover),
             title: one.title,
@@ -214,12 +251,15 @@ class _SeriesGrid extends ConsumerWidget {
 }
 
 class _SingleWorks extends ConsumerWidget {
-  const new(this.search, {required this.isAlone});
+  const new(this.search, {required this.isAlone, required this.end});
 
   final String search;
 
   /// Whether there are no series before it.
   final bool isAlone;
+
+  /// The space after every row.
+  final double end;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,7 +272,7 @@ class _SingleWorks extends ConsumerWidget {
         slivers: [
           if (loaded.items.isNotEmpty) ...[
             SliverToBoxAdapter(child: SectionHeading(l10n.singleComics)),
-            SliverWorkGrid(loaded.items),
+            SliverWorkGrid(loaded.items, end: end),
           ] else if (isAlone)
             SliverToBoxAdapter(
               child: Padding(

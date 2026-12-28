@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/library/library_controllers.dart';
+import 'package:bayun/features/library/long_list.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/server_problem_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,25 @@ class SliverLoad<T> extends StatelessWidget {
     AsyncData(:final value) => builder(value),
     _ => const SliverToBoxAdapter(child: _Loading()),
   };
+}
+
+/// The list that [SliverLoad] shows, or `null` when it shows something else.
+LongList<T, P>? shownList<T, P>(AsyncValue<LongList<T, P>> items) =>
+    items is AsyncData<LongList<T, P>> ? items.value : null;
+
+/// Builds [child] only when it is near the screen, so that what stands after
+/// thousands of items doesn't load before anyone gets there.
+class SliverWhenNear extends StatelessWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) => constraints.remainingCacheExtent > 0
+        ? child
+        : const SliverToBoxAdapter(),
+  );
 }
 
 /// Stands after the items and asks for the following part when it is near the

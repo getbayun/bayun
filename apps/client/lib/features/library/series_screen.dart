@@ -2,6 +2,8 @@
 
 import 'package:api_client/models.dart';
 import 'package:bayun/features/library/library_controllers.dart';
+import 'package:bayun/features/library/long_list.dart';
+import 'package:bayun/features/library/long_list_view.dart';
 import 'package:bayun/features/library/parts.dart';
 import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/features/library/work_grid.dart';
@@ -9,6 +11,7 @@ import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
+import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +23,9 @@ class SeriesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final works = worksProvider(id);
+    final l10n = AppLocalizations.of(context);
+    final provider = worksProvider(id);
+    final works = ref.watch(provider);
     return SafeArea(
       bottom: false,
       child: Column(
@@ -28,25 +33,24 @@ class SeriesScreen extends ConsumerWidget {
         children: [
           const TopRow.back(),
           Expanded(
-            child: CustomScrollView(
-              slivers: [
+            child: LongListView(
+              list: shownList(works),
+              places: rangePlaces(l10n, shownList(works)?.places ?? []),
+              label: l10n.goToNumber,
+              onWanted: ref.read(provider.notifier).want,
+              onRetry: ref.read(provider.notifier).tryAgain,
+              slivers: (end, onLayout) => [
                 SliverLoad(
                   items: ref.watch(oneSeriesProvider(id)),
                   onRetry: () => ref.invalidate(oneSeriesProvider(id)),
                   builder: (series) => SliverMainAxisGroup(
                     slivers: [
-                      SliverToBoxAdapter(child: _About(series)),
+                      SliverToBoxAdapter(child: _About(series, end: end)),
                       SliverLoad(
-                        items: ref.watch(works),
-                        onRetry: () => ref.invalidate(works),
-                        builder: (loaded) => SliverMainAxisGroup(
-                          slivers: [
-                            ..._sections(context, series, loaded.items),
-                            SliverMore(
-                              loaded: loaded,
-                              onMore: ref.read(works.notifier).loadMore,
-                            ),
-                          ],
+                        items: works,
+                        onRetry: () => ref.invalidate(provider),
+                        builder: (list) => SliverMainAxisGroup(
+                          slivers: _sections(l10n, list, end, onLayout),
                         ),
                       ),
                     ],
@@ -61,42 +65,60 @@ class SeriesScreen extends ConsumerWidget {
     );
   }
 
-  /// Volumes, then chapters, then the rest. The server sends them in the same
-  /// order (ADR-0067).
+  /// Volumes, then chapters, then the rest, in the order of the server
+  /// (ADR-0067).
   List<Widget> _sections(
-    BuildContext context,
-    SeriesDetails series,
-    List<Work> works,
+    AppLocalizations l10n,
+    LongList<Work, WorkRange> list,
+    double end,
+    OnGridLayout onLayout,
   ) {
-    final l10n = AppLocalizations.of(context);
-    List<Work> of(NumberUnit unit) =>
-        works.where((work) => work.numberUnit == unit).toList();
-    final volumes = of(NumberUnit.volume);
-    final chapters = of(NumberUnit.chapter);
-    final others = works.where(
-      (work) =>
-          work.numberUnit != NumberUnit.volume &&
-          work.numberUnit != NumberUnit.chapter,
-    );
-    final hasUnits = series.volumeCount + series.chapterCount > 0;
+    final LongList(:places, :starts, :items) = list;
+    final firsts = [
+      for (final (index, place) in places.indexed)
+        if (index == 0 || places[index - 1].numberUnit != place.numberUnit)
+          index,
+    ];
     return [
-      for (final (name, some) in [
-        (l10n.volumes, volumes),
-        (l10n.chapters, chapters),
-        (hasUnits ? l10n.others : l10n.comics, others.toList()),
-      ])
-        if (some.isNotEmpty) ...[
-          SliverToBoxAdapter(child: SectionHeading(name)),
-          SliverWorkGrid(some),
-        ],
+      for (final (index, first) in firsts.indexed)
+        ..._section(
+          name: switch (places[first].numberUnit) {
+            NumberUnit.volume => l10n.volumes,
+            NumberUnit.chapter => l10n.chapters,
+            _ => firsts.length > 1 ? l10n.others : l10n.comics,
+          },
+          works: items.sublist(
+            starts[first],
+            index + 1 < firsts.length ? starts[firsts[index + 1]] : null,
+          ),
+          end: end,
+          onLayout: (count, layout) => onLayout(starts[first], count, layout),
+        ),
     ];
   }
+
+  List<Widget> _section({
+    required String name,
+    required List<Work?> works,
+    required double end,
+    required void Function(int count, CoverGridLayout layout) onLayout,
+  }) => [
+    SliverToBoxAdapter(child: SectionHeading(name)),
+    SliverWorkGrid(
+      works,
+      end: end,
+      onLayout: (layout) => onLayout(works.length, layout),
+    ),
+  ];
 }
 
 class _About extends StatelessWidget {
-  const new(this.series);
+  const new(this.series, {required this.end});
 
   final SeriesDetails series;
+
+  /// The space after every line.
+  final double end;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +126,7 @@ class _About extends StatelessWidget {
     final SeriesDetails(:firstYear, :lastYear) = series;
     final others = series.otherTitles.map((other) => other.title).toSet();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsetsDirectional.only(start: 24, end: end),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
