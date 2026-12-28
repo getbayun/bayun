@@ -44,3 +44,13 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Every version of Flutter supports its own set of these three. They change
+    # together with Flutter, to the versions in its template for new apps.
+    # Security updates still come.
+    ignore:
+      - dependency-name: com.android.application
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: org.jetbrains.kotlin.android
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: gradle-wrapper
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
