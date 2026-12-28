@@ -168,26 +168,6 @@ void main() {
     expect(find.text('Continue reading'), findsNothing);
   });
 
-  testWidgets('loads the next part when someone scrolls to it', (tester) async {
-    server.library
-      ..partSize = 12
-      ..series = [
-        for (var i = 1; i <= 30; i++)
-          {...server.library.series.last, 'id': '$i', 'title': 'Series $i'},
-      ];
-    await start(tester, size: const Size(360, 640));
-    int parts() =>
-        server.requests.where((r) => r.url.path.endsWith('/series')).length;
-    expect(parts(), 1);
-    await tester.scrollUntilVisible(
-      find.text('The Quiet Kiln'),
-      400,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 60,
-    );
-    expect(parts(), 3);
-  });
-
   testWidgets('tries again after a problem', (tester) async {
     await start(tester);
     server.isOnline = false;

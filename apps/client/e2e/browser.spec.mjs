@@ -159,6 +159,22 @@ test("finds a comic and shows its progress", async ({ page }) => {
   await expect(series).toBeAttached();
 });
 
+test("a strip goes through a long series with the keyboard", async ({ page }) => {
+  await open(page, "/?q=pier");
+  await page.getByRole("button", { name: /Long Pier/ }).click();
+  const strip = page.getByRole("slider", { name: "Go to a number" });
+  await expect(strip).toHaveAttribute("aria-valuetext", "Chapters 1–10, 10 chapters");
+  await tabTo(page, strip);
+  await page.keyboard.press("End");
+  await expect(strip).toHaveAttribute("aria-valuetext", "Chapters 51–60, 10 chapters");
+  await page.keyboard.press("ArrowUp");
+  await expect(strip).toHaveAttribute("aria-valuetext", "Chapters 41–50, 10 chapters");
+  await expect(page.getByText("Chapter 41").first()).toBeAttached();
+  // Volumes and chapters can't be opened yet, so the list has nothing to focus.
+  const found = await axe(page);
+  expect(found.filter((one) => !one.startsWith("scrollable-region-focusable"))).toEqual([]);
+});
+
 test("shows that it is loading until the first screen", async ({ page }) => {
   const loading = page.getByRole("progressbar", { name: "Bayun" });
   let release;

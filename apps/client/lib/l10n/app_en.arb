@@ -374,6 +374,71 @@
   "@others": {
     "description": "Heading of the comics of a series that are not volumes or chapters."
   },
+  "goToLetter": "Go to a letter",
+  "@goToLetter": {
+    "description": "What a screen reader says about the strip of letters next to the list of series."
+  },
+  "goToNumber": "Go to a number",
+  "@goToNumber": {
+    "description": "What a screen reader says about the strip of numbers next to the volumes and chapters of a series."
+  },
+  "digitsAndSymbols": "Digits and symbols",
+  "@digitsAndSymbols": {
+    "description": "The place in the list of series before the letter A."
+  },
+  "otherScripts": "Other scripts",
+  "@otherScripts": {
+    "description": "The place in the list of series after the letter Z, with titles in Japanese, Cyrillic and so on."
+  },
+  "withoutNumber": "Without a number",
+  "@withoutNumber": {
+    "description": "The place in a series with the comics that have no number."
+  },
+  "seriesCount": "{count, plural, one{1 series} other{{count} series}}",
+  "@seriesCount": {
+    "description": "How many series start with a letter.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "volumeRange": "Volumes {first}–{last}",
+  "@volumeRange": {
+    "description": "A range of volumes in a series.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "chapterRange": "Chapters {first}–{last}",
+  "@chapterRange": {
+    "description": "A range of chapters in a series.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "numberRange": "No. {first}–{last}",
+  "@numberRange": {
+    "description": "A range of comics in a series when it is not known whether they are volumes or chapters.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "volume": "Volume {number}",
   "@volume": {
     "description": "Name of a volume in a series. The number can have a text, such as 10.5.",

@@ -5,8 +5,10 @@ library;
 
 export 'package:m3e/m3e.dart' show ConnectedTextFields, ExpressiveSearchField;
 
+export 'src/cover_grid.dart';
 export 'src/cover_tile.dart';
 export 'src/focus_ring.dart';
+export 'src/index_strip.dart';
 export 'src/main_navigation.dart';
 export 'src/palette.dart';
 export 'src/theme.dart';
