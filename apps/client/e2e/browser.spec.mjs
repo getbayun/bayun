@@ -64,7 +64,7 @@ for (const [name, viewport] of [
 ]) {
   test(`axe finds nothing on ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const address of ["/", "/settings"]) {
+    for (const address of ["/", "/settings", "/settings/licenses"]) {
       await open(page, address);
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

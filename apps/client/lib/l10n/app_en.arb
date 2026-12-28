@@ -14,7 +14,7 @@
   },
   "licenses": "Open source licenses",
   "@licenses": {
-    "description": "Button that opens the licenses of the software that the app uses."
+    "description": "Button that opens the licenses of the software that the app uses, and the heading of that screen."
   },
   "navigationExpand": "Expand navigation",
   "@navigationExpand": {
@@ -23,5 +23,18 @@
   "navigationCollapse": "Collapse navigation",
   "@navigationCollapse": {
     "description": "Button that puts the names of the places back under their icons."
+  },
+  "licenseCount": "{count, plural, one{1 license} other{{count} licenses}}",
+  "@licenseCount": {
+    "description": "How many licenses a package has. Shown under its name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loading": "Loading",
+  "@loading": {
+    "description": "What a screen reader says while a screen loads."
   }
 }

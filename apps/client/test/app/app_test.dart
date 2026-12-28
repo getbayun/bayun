@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/app/app.dart';
+import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,16 +76,17 @@ void main() {
     expect(heading('Library'), findsOneWidget);
   });
 
-  testWidgets('licenses open over settings and back leads there', (
-    tester,
-  ) async {
+  testWidgets('back from the licenses leads to the settings', (tester) async {
     await start(tester, address: '/settings');
     await tester.tap(find.text('Open source licenses'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsOneWidget);
+    // The loading indicator never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LicensesScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsNothing);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LicensesScreen), findsNothing);
     expect(heading('Settings'), findsOneWidget);
   });
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/features/library/library_screen.dart';
+import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
@@ -32,8 +33,7 @@ GoRouter createRouter() => GoRouter(
               routes: [
                 GoRoute(
                   path: 'licenses',
-                  builder: (context, state) =>
-                      const LicensePage(applicationName: 'Bayun'),
+                  builder: (context, state) => const LicensesScreen(),
                 ),
               ],
             ),
