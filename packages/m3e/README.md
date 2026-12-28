@@ -101,4 +101,9 @@ The navigation rail and the text field are ported. This is what else M3E has, co
 
 `material_ui` already has the expressive colours, typography, shapes, springs, common buttons, icon buttons, basic floating button and loading indicator.
 
-We compared its common buttons with the guidelines on 2026-12-28. Heights, padding, corners and the shape of a pressed button match in all five styles and sizes, and a test in `packages/design` keeps it that way. Two things differ. The shape changes in 200 ms and not on a spring as in Compose. In Bayun, the labels of large and extra large buttons, which it doesn't use yet, would get the font of headings.
+We compared its common buttons with the guidelines and with Compose on 2026-12-28. Icon buttons weren't a part of it. Heights, padding, corners and the shape of a pressed button match in all five styles and sizes, and a test in `packages/design` keeps it that way. The colours match too, except for a disabled label. We left these differences, because each is small and a port of all the buttons isn't worth it:
+
+- The shape changes in 200 ms and not on a spring.
+- A button under the mouse gets only the darker or lighter layer. In Compose it also gets a slight shadow, except for outlined and text buttons.
+- The label of a disabled button has the colour `onSurface`, in Compose `onSurfaceVariant`. Both are at 38%.
+- In Bayun, the labels of large and extra large buttons, which it doesn't use yet, would get the font of headings.
