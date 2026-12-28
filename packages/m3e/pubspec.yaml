@@ -1,0 +1,17 @@
+name: m3e
+description: Material 3 Expressive components that material_ui doesn't have yet.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

@@ -172,6 +172,9 @@ jobs:
       - name: Tests of the design package
         working-directory: packages/design
         run: flutter test
+      - name: Tests of the expressive components
+        working-directory: packages/m3e
+        run: flutter test
       - name: Tests of the app
         working-directory: apps/client
         run: flutter test

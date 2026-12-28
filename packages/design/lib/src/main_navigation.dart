@@ -1,26 +1,35 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:m3e/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One of the main places of the app, such as the library.
 @immutable
 class Place {
   /// Creates a place with a [label] and an [icon].
-  const new({required this.label, required this.icon});
+  const new({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
 
   /// The name, always visible.
   final String label;
 
-  /// The picture next to the name.
+  /// The picture next to the name, outlined.
   final IconData icon;
+
+  /// The filled version of [icon], for the current place.
+  final IconData selectedIcon;
 }
 
 /// The frame of the main places: a bar at the bottom of a narrow window, a rail
 /// at the side of a wide one (ADR-0031).
 ///
-/// These are the plain ones from `material_ui`. The ones from
-/// `material_3_expressive` 1.2.5 don't tell a screen reader that a place can
-/// have the focus, and its rail says that it is a menu (ADR-0035).
+/// The rail is our own (ADR-0082) and the bar is the plain one from
+/// `material_ui`. The ones from `material_3_expressive` 1.2.5 don't tell a
+/// screen reader that a place can have the focus, and its rail says that it is
+/// a menu (ADR-0035).
 class MainNavigation extends StatefulWidget {
   /// Creates a frame around [child], which shows the place at [selected].
   const new({
@@ -100,44 +109,25 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  Widget _rail(ColorScheme colors) {
-    // The sizes of the collapsed and the expanded rail in Material 3.
-    const collapsedWidth = 96.0;
-    const expandedWidth = 220.0;
-    return NavigationRail(
-      backgroundColor: colors.surfaceContainer,
-      minWidth: collapsedWidth,
-      minExtendedWidth: expandedWidth,
-      extended: _expanded,
-      labelType: _expanded
-          ? NavigationRailLabelType.none
-          : NavigationRailLabelType.all,
-      scrollable: true,
-      leading: SizedBox(
-        width: _expanded ? expandedWidth : collapsedWidth,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 24),
-            child: IconButton(
-              tooltip: _expanded ? widget.collapseLabel : widget.expandLabel,
-              icon: Icon(_expanded ? Icons.menu_open : Icons.menu),
-              onPressed: () => setState(() => _expanded = !_expanded),
-            ),
-          ),
+  Widget _rail(ColorScheme colors) => ExpressiveNavigationRail(
+    backgroundColor: colors.surfaceContainer,
+    expanded: _expanded,
+    menu: IconButton(
+      tooltip: _expanded ? widget.collapseLabel : widget.expandLabel,
+      icon: Icon(_expanded ? Icons.menu_open : Icons.menu),
+      onPressed: () => setState(() => _expanded = !_expanded),
+    ),
+    selectedIndex: widget.selected,
+    onDestinationSelected: widget.onSelected,
+    destinations: [
+      for (final place in widget.places)
+        ExpressiveRailDestination(
+          icon: place.icon,
+          selectedIcon: place.selectedIcon,
+          label: place.label,
         ),
-      ),
-      selectedIndex: widget.selected,
-      onDestinationSelected: widget.onSelected,
-      destinations: [
-        for (final place in widget.places)
-          NavigationRailDestination(
-            icon: Icon(place.icon),
-            label: Text(place.label),
-          ),
-      ],
-    );
-  }
+    ],
+  );
 
   Widget _bar(BuildContext context) {
     final style = Theme.of(context).textTheme.labelMedium!;
@@ -158,7 +148,11 @@ class _MainNavigationState extends State<MainNavigation> {
       onDestinationSelected: widget.onSelected,
       destinations: [
         for (final place in widget.places)
-          NavigationDestination(icon: Icon(place.icon), label: place.label),
+          NavigationDestination(
+            icon: Icon(place.icon),
+            selectedIcon: Icon(place.selectedIcon),
+            label: place.label,
+          ),
       ],
     );
   }

@@ -11,6 +11,7 @@ workspace:
   - apps/client
   - packages/api_client
   - packages/design
+  - packages/m3e
 
 dev_dependencies:
   very_good_analysis: ^11.1.0
