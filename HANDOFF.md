@@ -138,6 +138,8 @@ bayun/
 | 0083 | Signing in in a browser | Accepted |
 | 0084 | The web app comes from the server | Accepted |
 | 0085 | Connecting with a link or a QR code | Accepted |
+| 0086 | Progress in lists, and what to read next | Accepted |
+| 0087 | Fonts for other scripts in a browser | Accepted |
 
 ## 5. MVP scope
 
@@ -365,11 +367,12 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | GET | `/api/v1/admin/libraries/{id}/problems` | files that need attention (admin) |
 | GET | `/api/v1/admin/jobs?state=&library_id=&needs_attention=&cursor=` | what the server does in the background (admin) |
 | GET | `/api/v1/admin/server` | the time zone of the server and the size of the cache (admin) |
-| GET | `/api/v1/series?q=&library_id=&cursor=` | list and search series |
+| GET | `/api/v1/series?q=&library_id=&cursor=` | list and search series, with the number of read works |
 | GET | `/api/v1/series/{id}` | a series with all its titles |
 | POST | `/api/v1/admin/series/{id}/titles` | add a title to a series (admin) |
 | DELETE | `/api/v1/admin/titles/{id}` | delete an added title (admin) |
-| GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series |
+| GET | `/api/v1/works?q=&kind=&series_id=&library_id=&cursor=` | works, also without a series, with the place of the profile |
+| GET | `/api/v1/continue-reading?cursor=` | the started or the next work of each series, the last read first (ADR-0086) |
 | GET | `/api/v1/works/{id}` | a work with its editions and their renditions |
 | PATCH | `/api/v1/admin/editions/{id}` | correct the edition, line and coverage (admin); a scan leaves the sent fields alone |
 | GET | `/api/v1/admin/duplicates?library_id=&cursor=` | groups of identical files, the largest first (admin) |

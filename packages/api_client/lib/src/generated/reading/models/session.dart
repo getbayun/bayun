@@ -7,9 +7,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../catalogue/models/position.dart';
 
-abstract final class _Scalar328 {
+abstract final class _Scalar349 {
   static mapped1.String read(Object? value) {
-    if (!_matches61(value) || value == null) {
+    if (!_matches64(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -17,16 +17,16 @@ abstract final class _Scalar328 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches61(wire)) {
+    if (!_matches64(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar330 {
+abstract final class _Scalar351 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches62(value) || value == null) {
+    if (!_matches65(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -34,16 +34,16 @@ abstract final class _Scalar330 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches62(wire)) {
+    if (!_matches65(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar332 {
+abstract final class _Scalar353 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches63(value) || value == null) {
+    if (!_matches66(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -51,7 +51,7 @@ abstract final class _Scalar332 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches63(wire)) {
+    if (!_matches66(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -83,15 +83,15 @@ class Session {
       throw ArgumentError('Unexpected JSON property.');
     }
     return Session(
-      clientId: _Scalar328.read(json["client_id"]),
+      clientId: _Scalar349.read(json["client_id"]),
       endPosition: Position.fromJson(
         json["end_position"] as Map<String, Object?>,
       ),
-      endedAt: _Scalar330.read(json["ended_at"]),
+      endedAt: _Scalar351.read(json["ended_at"]),
       startPosition: Position.fromJson(
         json["start_position"] as Map<String, Object?>,
       ),
-      startedAt: _Scalar332.read(json["started_at"]),
+      startedAt: _Scalar353.read(json["started_at"]),
     );
   }
 
@@ -120,19 +120,19 @@ class Session {
   };
 
   Map<String, Object?> toJson() => {
-    "client_id": _Scalar328.write(this.clientId),
+    "client_id": _Scalar349.write(this.clientId),
     "end_position": this.endPosition.toJson(),
-    "ended_at": _Scalar330.write(this.endedAt),
+    "ended_at": _Scalar351.write(this.endedAt),
     "start_position": this.startPosition.toJson(),
-    "started_at": _Scalar332.write(this.startedAt),
+    "started_at": _Scalar353.write(this.startedAt),
   };
 }
 
-bool _matches61(Object? value) => (_matches23(value));
+bool _matches64(Object? value) => (_matches23(value));
 bool _matches23(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&
     ((value is String));
-bool _matches62(Object? value) => (_matches34(value));
+bool _matches65(Object? value) => (_matches34(value));
 bool _matches34(Object? value) => ((value is String));
-bool _matches63(Object? value) => (_matches34(value));
+bool _matches66(Object? value) => (_matches34(value));

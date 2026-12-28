@@ -9,6 +9,7 @@ import 'models/full_rendition.dart' as models show FullRendition;
 import 'models/full_work.dart' as models show FullWork;
 import 'models/list_works_kind.dart' as models show ListWorksKind;
 import 'models/page_library.dart' as models show PageLibrary;
+import 'models/page_next_work.dart' as models show PageNextWork;
 import 'models/page_series.dart' as models show PageSeries;
 import 'models/page_work.dart' as models show PageWork;
 import 'models/series_details.dart' as models show SeriesDetails;
@@ -49,6 +50,74 @@ class CatalogueClient {
 
     fields.forEach(add);
     return entries.join('&');
+  }
+
+  /// List works to continue
+  ///
+  /// Sends at most one work of each series, the last read series first: the work that the
+  /// profile has started, or the next one that isn't read after a work that is.
+  Future<models.PageNextWork> continueReading({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The largest number of works to send.
+    int? limit,
+
+    /// `next_cursor` from the previous part.
+    String? cursor,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(_base + ("/api/v1/continue-reading"));
+    final _query = _httpQuery(<String, Object?>{
+      if (limit != null) "limit": limit,
+      if (cursor != null) "cursor": cursor,
+    });
+    if (_query.isNotEmpty) {
+      _url = _url.replace(
+        query: [_url.query, _query].where((s) => s.isNotEmpty).join('&'),
+      );
+    }
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.PageNextWork.fromJson(value as Map<String, Object?>);
+    });
   }
 
   /// List libraries of a profile

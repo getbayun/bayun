@@ -161,7 +161,7 @@ async fn works_of_a_series_are_in_the_order_of_reading() -> TestResult {
     let id = senvar["id"].as_str().ok_or("no ID")?;
     let expected = json!({
         "id": id, "title": "Übel Senvar (2018)", "work_count": 5, "volume_count": 2,
-        "chapter_count": 2, "first_year": 2018, "last_year": 2020, "cover": null,
+        "chapter_count": 2, "read_count": 0, "first_year": 2018, "last_year": 2020, "cover": null,
     });
     assert_eq!(*senvar, expected);
 

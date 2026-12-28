@@ -8,9 +8,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import '../../administration/models/other_title.dart';
 import 'cover.dart';
 
-abstract final class _Scalar283 {
+abstract final class _Scalar315 {
   static mapped1.String read(Object? value) {
-    if (!_matches57(value) || value == null) {
+    if (!_matches61(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -18,7 +18,7 @@ abstract final class _Scalar283 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches57(wire)) {
+    if (!_matches61(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -40,6 +40,9 @@ class SeriesDetails {
 
     /// The year of the newest edition. It doesn't say that the series is finished.
     required this.lastYear,
+
+    /// How many of the works the profile has read.
+    required this.readCount,
 
     /// The main title.
     required this.title,
@@ -71,8 +74,9 @@ class SeriesDetails {
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
       firstYear: json["first_year"] as int?,
-      id: _Scalar283.read(json["id"]),
+      id: _Scalar315.read(json["id"]),
       lastYear: json["last_year"] as int?,
+      readCount: json["read_count"] as int,
       title: json["title"] as String,
       volumeCount: json["volume_count"] as int,
       workCount: json["work_count"] as int,
@@ -100,6 +104,9 @@ class SeriesDetails {
   /// The year of the newest edition. It doesn't say that the series is finished.
   final int? lastYear;
 
+  /// How many of the works the profile has read.
+  final int readCount;
+
   /// The main title.
   final String title;
 
@@ -118,6 +125,7 @@ class SeriesDetails {
     "first_year",
     "id",
     "last_year",
+    "read_count",
     "title",
     "volume_count",
     "work_count",
@@ -132,8 +140,9 @@ class SeriesDetails {
     "chapter_count": this.chapterCount,
     "cover": this.cover?.toJson(),
     "first_year": this.firstYear,
-    "id": _Scalar283.write(this.id),
+    "id": _Scalar315.write(this.id),
     "last_year": this.lastYear,
+    "read_count": this.readCount,
     "title": this.title,
     "volume_count": this.volumeCount,
     "work_count": this.workCount,
@@ -141,5 +150,5 @@ class SeriesDetails {
   };
 }
 
-bool _matches57(Object? value) => (_matches2(value));
+bool _matches61(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

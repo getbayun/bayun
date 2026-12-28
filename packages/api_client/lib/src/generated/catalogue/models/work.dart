@@ -8,10 +8,11 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import '../../administration/models/kind.dart';
 import '../../administration/models/number_unit.dart';
 import 'cover.dart';
+import 'work_progress.dart';
 
-abstract final class _Scalar295 {
+abstract final class _Scalar227 {
   static mapped1.String read(Object? value) {
-    if (!_matches58(value) || value == null) {
+    if (!_matches52(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -19,7 +20,7 @@ abstract final class _Scalar295 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches58(wire)) {
+    if (!_matches52(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -48,6 +49,7 @@ class Work {
 
     /// How many pages it has.
     required this.pageCount,
+    required this.progress,
 
     /// The date of publication, which can be only a year or a month.
     required this.published,
@@ -70,6 +72,9 @@ class Work {
     if (!json.containsKey("number_unit")) {
       throw ArgumentError("Missing required property: number_unit");
     }
+    if (!json.containsKey("progress")) {
+      throw ArgumentError("Missing required property: progress");
+    }
     if (!json.containsKey("published")) {
       throw ArgumentError("Missing required property: published");
     }
@@ -77,7 +82,7 @@ class Work {
       cover: json["cover"] == null
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
-      id: _Scalar295.read(json["id"]),
+      id: _Scalar227.read(json["id"]),
       kind: Kind.fromJson(json["kind"]),
       language: json["language"] as String?,
       number: json["number"] as String?,
@@ -85,6 +90,9 @@ class Work {
           ? null
           : NumberUnit.fromJson(json["number_unit"]),
       pageCount: json["page_count"] as int,
+      progress: json["progress"] == null
+          ? null
+          : WorkProgress.fromJson(json["progress"] as Map<String, Object?>),
       published: json["published"] as String?,
       title: json["title"] as String,
       additionalProperties: {
@@ -114,6 +122,8 @@ class Work {
   /// How many pages it has.
   final int pageCount;
 
+  final WorkProgress? progress;
+
   /// The date of publication, which can be only a year or a month.
   final String? published;
 
@@ -128,6 +138,7 @@ class Work {
     "number",
     "number_unit",
     "page_count",
+    "progress",
     "published",
     "title",
   };
@@ -138,16 +149,17 @@ class Work {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "cover": this.cover?.toJson(),
-    "id": _Scalar295.write(this.id),
+    "id": _Scalar227.write(this.id),
     "kind": this.kind.toJson(),
     "language": this.language,
     "number": this.number,
     "number_unit": this.numberUnit?.toJson(),
     "page_count": this.pageCount,
+    "progress": this.progress?.toJson(),
     "published": this.published,
     "title": this.title,
   };
 }
 
-bool _matches58(Object? value) => (_matches2(value));
+bool _matches52(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

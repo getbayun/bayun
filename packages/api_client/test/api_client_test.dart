@@ -37,6 +37,7 @@ void main() {
     'volume_count': 3,
     'chapter_count': 0,
     'work_count': 3,
+    'read_count': 0,
   };
 
   group('an answer', () {
