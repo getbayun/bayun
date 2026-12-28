@@ -1,0 +1,93 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT edition.work_id AS \"work: WorkId\",\n                      progress.rendition_id AS \"rendition: RenditionId\",\n                      position_json AS \"position!\", fraction AS \"fraction!\",\n                      completed AS \"completed: bool\", updated_at AS \"updated_at: UnixMillis\",\n                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS \"pages!: u32\"\n               FROM edition\n               JOIN rendition ON rendition.edition_id = edition.id\n               JOIN progress ON progress.rendition_id = rendition.id\n                            AND progress.profile_id = ?1\n               JOIN file AS shown ON shown.id = (\n                   SELECT file.id FROM file\n                   WHERE file.rendition_id = rendition.id AND file.missing_since IS NULL\n                     AND +file.library_id IN (\n                         SELECT library_id FROM visible_library WHERE profile_id = ?1)\n                   ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1)\n               WHERE edition.work_id IN (SELECT value FROM json_each(?2))\n                 AND position_json IS NOT NULL\n               ORDER BY updated_at DESC, progress.rendition_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "work: WorkId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "work_id"
+          }
+        }
+      },
+      {
+        "name": "rendition: RenditionId",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "rendition_id"
+          }
+        }
+      },
+      {
+        "name": "position!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "position_json"
+          }
+        }
+      },
+      {
+        "name": "fraction!",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "fraction"
+          }
+        }
+      },
+      {
+        "name": "completed: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "completed"
+          }
+        }
+      },
+      {
+        "name": "updated_at: UnixMillis",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "progress",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "name": "pages!: u32",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "514dea05304a8e7884f5125ea4ee44b72192db7d7e5f45404033fd39371ede61"
+}

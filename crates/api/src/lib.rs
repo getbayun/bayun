@@ -136,6 +136,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(catalogue::one_series))
         .routes(routes!(catalogue::list_works))
         .routes(routes!(catalogue::one_work))
+        .routes(routes!(catalogue::continue_reading))
         .routes(routes!(pages::rendition))
         .routes(routes!(pages::page))
         .routes(routes!(thumbnails::thumbnail))

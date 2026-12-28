@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar310 {
+abstract final class _Scalar331 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches59(value) || value == null) {
+    if (!_matches62(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -15,7 +15,7 @@ abstract final class _Scalar310 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches59(wire)) {
+    if (!_matches62(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -35,7 +35,7 @@ class PairingCode {
 
   factory PairingCode.fromJson(Map<String, Object?> json) => PairingCode(
     code: json["code"] as String,
-    expiresAt: _Scalar310.read(json["expires_at"]),
+    expiresAt: _Scalar331.read(json["expires_at"]),
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -56,9 +56,9 @@ class PairingCode {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "code": this.code,
-    "expires_at": _Scalar310.write(this.expiresAt),
+    "expires_at": _Scalar331.write(this.expiresAt),
   };
 }
 
-bool _matches59(Object? value) => (_matches34(value));
+bool _matches62(Object? value) => (_matches34(value));
 bool _matches34(Object? value) => ((value is String));

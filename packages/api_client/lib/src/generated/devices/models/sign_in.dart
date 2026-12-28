@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar334 {
+abstract final class _Scalar355 {
   static mapped1.String read(Object? value) {
-    if (!_matches64(value) || value == null) {
+    if (!_matches67(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,7 +15,7 @@ abstract final class _Scalar334 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches64(wire)) {
+    if (!_matches67(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -44,7 +44,7 @@ class SignIn {
       throw ArgumentError('Unexpected JSON property.');
     }
     return SignIn(
-      deviceName: _Scalar334.read(json["device_name"]),
+      deviceName: _Scalar355.read(json["device_name"]),
       inCookie: json.containsKey("in_cookie")
           ? json["in_cookie"] as bool
           : null,
@@ -74,14 +74,14 @@ class SignIn {
   };
 
   Map<String, Object?> toJson() => {
-    "device_name": _Scalar334.write(this.deviceName),
+    "device_name": _Scalar355.write(this.deviceName),
     if (this.inCookie != null) "in_cookie": this.inCookie,
     "login": this.login,
     "password": this.password,
   };
 }
 
-bool _matches64(Object? value) => (_matches8(value));
+bool _matches67(Object? value) => (_matches8(value));
 bool _matches8(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&

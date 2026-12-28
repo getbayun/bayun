@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar271 {
+abstract final class _Scalar303 {
   static mapped1.String read(Object? value) {
-    if (!_matches55(value) || value == null) {
+    if (!_matches59(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar271 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches55(wire)) {
+    if (!_matches59(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar273 {
+abstract final class _Scalar305 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches56(value) || value == null) {
+    if (!_matches60(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar273 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches56(wire)) {
+    if (!_matches60(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -65,9 +65,9 @@ class Reading {
       finishedAt: json["finished_at"] == null
           ? null
           : DateTime.parse(json["finished_at"] as String).toUtc(),
-      id: _Scalar271.read(json["id"]),
+      id: _Scalar303.read(json["id"]),
       isOpen: json["is_open"] as bool,
-      startedAt: _Scalar273.read(json["started_at"]),
+      startedAt: _Scalar305.read(json["started_at"]),
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -101,13 +101,13 @@ class Reading {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "finished_at": this.finishedAt?.toUtc().toIso8601String(),
-    "id": _Scalar271.write(this.id),
+    "id": _Scalar303.write(this.id),
     "is_open": this.isOpen,
-    "started_at": _Scalar273.write(this.startedAt),
+    "started_at": _Scalar305.write(this.startedAt),
   };
 }
 
-bool _matches55(Object? value) => (_matches2(value));
+bool _matches59(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches56(Object? value) => (_matches34(value));
+bool _matches60(Object? value) => (_matches34(value));
 bool _matches34(Object? value) => ((value is String));

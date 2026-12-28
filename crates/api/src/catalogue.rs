@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Series and works, as a profile sees them (ADR-0033, ADR-0076).
+//! Series and works, as a profile sees them (ADR-0033, ADR-0076, ADR-0086).
 
 use std::sync::Arc;
 
 use axum::{Json, extract::State, http::StatusCode};
+use bayun_domain::{self as domain, Fraction};
 use bayun_storage::{
     CatalogueFilter, LibraryId, RenditionId, SeriesId, SeriesSummary, SeriesTitle, TitleId,
-    VisibleEdition, VisibleRendition, WorkDetails, WorkId, WorkInSeries, WorkOrder, WorkSummary,
+    UnixMillis, VisibleEdition, VisibleRendition, WorkDetails, WorkId, WorkInSeries, WorkOrder,
+    WorkSummary, WorkToContinue,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -17,10 +19,10 @@ use crate::{
     editions::EditionDetails,
     list::{Cursor, Limit, Page},
     problem::Problem,
-    reading::{ReadingProgress, current},
+    reading::{Position, ReadingProgress, current},
     request::{self, Administrator, PathId, Profile, Query},
     thumbnails::Cover,
-    values::{Id, Kind, LanguageTag, NumberUnit, Title},
+    values::{Id, Kind, LanguageTag, Moment, NumberUnit, Title},
 };
 
 /// A series and what the profile can read in it.
@@ -37,6 +39,8 @@ pub(crate) struct Series {
     volume_count: u32,
     /// How many works are chapters. A number without a marker isn't counted here.
     chapter_count: u32,
+    /// How many of the works the profile has read.
+    read_count: u32,
     /// The year of the oldest edition.
     #[schema(required)]
     first_year: Option<u32>,
@@ -57,6 +61,7 @@ impl From<SeriesSummary> for Series {
             work_count: series.works,
             volume_count: series.volumes,
             chapter_count: series.chapters,
+            read_count: series.read,
             first_year: series.first_year,
             last_year: series.last_year,
             cover: series.cover.map(Into::into),
@@ -140,6 +145,75 @@ pub(crate) struct Work {
     /// The cover, or `null` when there is no thumbnail of it, also when it isn't made yet.
     #[schema(required)]
     cover: Option<Cover>,
+    /// Where the profile is in it. `null` when it wasn't opened yet or is marked as not
+    /// read.
+    #[schema(required)]
+    progress: Option<WorkProgress>,
+}
+
+/// Where a profile is in a work, in the rendition that it used last.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct WorkProgress {
+    /// The ID of the rendition.
+    rendition_id: Id,
+    /// The place in the rendition.
+    #[schema(value_type = Position)]
+    position: domain::Position,
+    /// The place as a share of the whole, from 0 to 1.
+    #[schema(value_type = f64, minimum = 0, maximum = 1)]
+    fraction: Fraction,
+    /// How many pages the rendition has.
+    page_count: u32,
+    /// Whether the work is read in any of its renditions. Reading it again doesn't change
+    /// this.
+    is_read: bool,
+    /// The time of the report that the place comes from.
+    updated_at: Moment,
+}
+
+impl From<bayun_storage::WorkProgress> for WorkProgress {
+    fn from(progress: bayun_storage::WorkProgress) -> Self {
+        Self {
+            rendition_id: Id(progress.rendition.0),
+            position: progress.position,
+            fraction: progress.fraction,
+            page_count: progress.pages,
+            is_read: progress.is_read,
+            updated_at: Moment(progress.updated_at),
+        }
+    }
+}
+
+/// A work to go on with.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct NextWork {
+    /// The work. Its number is the one in `series`.
+    work: Work,
+    /// The series that it goes on with. `null` when it has none.
+    #[schema(required)]
+    series: Option<SeriesName>,
+}
+
+/// A series by its name.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct SeriesName {
+    /// The ID of the series.
+    id: Id,
+    /// The main title.
+    #[schema(example = "Senvar")]
+    title: String,
+}
+
+impl From<WorkToContinue> for NextWork {
+    fn from(next: WorkToContinue) -> Self {
+        Self {
+            work: next.work.into(),
+            series: next.series.map(|(id, title)| SeriesName {
+                id: Id(id.0),
+                title,
+            }),
+        }
+    }
 }
 
 impl From<WorkSummary> for Work {
@@ -154,6 +228,7 @@ impl From<WorkSummary> for Work {
             published: work.published,
             page_count: work.pages,
             cover: work.cover.map(Into::into),
+            progress: work.progress.map(Into::into),
         }
     }
 }
@@ -432,6 +507,59 @@ pub(crate) async fn list_works(
     Ok(Json(Page::from_rows(works, query.limit, |last| {
         let order = &last.order;
         Cursor((order.rank, order.number, order.name.clone(), order.id.0)).to_string()
+    })))
+}
+
+/// Which part of the works to continue to send.
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ContinueQuery {
+    /// The largest number of works to send.
+    #[serde(default)]
+    #[param(inline, required = false)]
+    limit: Limit,
+    /// `next_cursor` from the previous part.
+    #[param(value_type = Option<String>)]
+    cursor: Option<Cursor<(i64, i64)>>,
+}
+
+/// List works to continue
+///
+/// Sends at most one work of each series, the last read series first: the work that the
+/// profile has started, or the next one that isn't read after a work that is.
+#[utoipa::path(
+    get,
+    path = "/api/v1/continue-reading",
+    tag = "library",
+    params(
+        ContinueQuery,
+        ("X-Profile-Id" = Option<String>, Header, description = "The profile that reads. Only a device limited to one profile can leave it out"),
+    ),
+    responses(
+        (status = 200, description = "Works to continue", body = Page<NextWork>),
+        (status = 400, description = "A parameter is wrong or the account has no such profile", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 401, description = "No valid token", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 403, description = "The device can use only another profile", body = Problem,
+            content_type = "application/problem+json"),
+    ),
+)]
+pub(crate) async fn continue_reading(
+    State(app): State<Arc<App>>,
+    Profile(profile): Profile,
+    Query(query): Query<ContinueQuery>,
+) -> Result<Json<Page<NextWork>>, Problem> {
+    let after = query
+        .cursor
+        .map(|Cursor((time, id))| (UnixMillis(time), WorkId(id)));
+    let works = app
+        .database
+        .works_to_continue(profile, after, query.limit.0 + 1)
+        .await?;
+    Ok(Json(Page::from_rows(works, query.limit, |last| {
+        Cursor((last.opened_at.0, last.work.id.0)).to_string()
     })))
 }
 

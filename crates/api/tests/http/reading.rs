@@ -346,3 +346,113 @@ async fn wrong_places_and_times_are_rejected() -> TestResult {
     assert_eq!(reader.get(&progress).await?.body, saved.body);
     Ok(())
 }
+
+/// What "continue reading" shows: the series, the unit, the number and whether the work is
+/// started.
+async fn to_continue(reader: &Reader) -> TestResult<Value> {
+    let answer = reader.get("continue-reading").await?;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    let items = answer.body["items"].as_array().ok_or("no items")?;
+    let shown = items.iter().map(|item| {
+        let work = &item["work"];
+        let is_started = !work["progress"].is_null();
+        json!([
+            item["series"]["title"],
+            work["number_unit"],
+            work["number"],
+            is_started
+        ])
+    });
+    Ok(shown.collect())
+}
+
+#[tokio::test]
+async fn lists_show_progress_and_what_to_read_next() -> TestResult {
+    let (reader, _) = with_comics([
+        (
+            "Comics",
+            &[
+                "Senvar/Senvar v01.cbz",
+                "Senvar/Senvar v02.cbz",
+                "Senvar/Senvar v03.cbz",
+                "Senvar/Senvar c1.cbz",
+                "Senvar/Senvar c2.cbz",
+                "Moon-Lantern/Moon-Lantern v01.cbz",
+            ],
+        ),
+        ("Hidden", &["Mira/Mira v01.cbz"]),
+    ])
+    .await?;
+    let series = reader.get("series").await?.body;
+    let senvar = series["items"][1]["id"].as_str().ok_or("no series")?;
+    let works = format!("works?series_id={senvar}");
+    let mut renditions = Vec::new();
+    for uri in [&works, "works?q=lantern"] {
+        for id in reader.list(uri, "id").await? {
+            let id = id.as_str().ok_or("no ID")?;
+            let work = reader.get(&format!("works/{id}")).await?.body;
+            let rendition = &work["editions"][0]["renditions"][0];
+            let last = rendition["page_count"].as_u64().ok_or("no pages")? - 1;
+            let id = rendition["id"].as_str().ok_or("no rendition")?.to_owned();
+            renditions.push((id, u32::try_from(last)?));
+        }
+    }
+    let [one, two, three, chapter_one, _, lantern] = &renditions[..] else {
+        return Err("expected six works".into());
+    };
+    assert_eq!(to_continue(&reader).await?, json!([]));
+    assert_eq!(reader.list(&works, "progress").await?, vec![Value::Null; 5]);
+
+    // A started volume is shown itself.
+    reader.read(&two.0, 0, &on(1)).await?;
+    let started = json!([["Senvar", "volume", "2", true]]);
+    assert_eq!(to_continue(&reader).await?, started);
+    let progress = &reader.list(&works, "progress").await?[1];
+    let expected = json!({
+        "rendition_id": two.0, "position": page(0), "fraction": 0.5, "page_count": 2,
+        "is_read": false, "updated_at": on(1),
+    });
+    assert_eq!(*progress, expected);
+    assert_eq!(reader.list("series", "read_count").await?, [0, 0]);
+
+    // After the last page comes the next volume, and the series read last is first.
+    reader.read(&two.0, two.1, &on(2)).await?;
+    let next = json!([["Senvar", "volume", "3", false]]);
+    assert_eq!(to_continue(&reader).await?, next);
+    assert_eq!(reader.list("series", "read_count").await?, [0, 1]);
+    reader.read(&lantern.0, 0, &on(3)).await?;
+    let both = json!([
+        ["Moon-Lantern", "volume", "1", true],
+        ["Senvar", "volume", "3", false],
+    ]);
+    assert_eq!(to_continue(&reader).await?, both);
+    let paged = reader.one_by_one("continue-reading?", "series").await?;
+    let all = reader.list("continue-reading", "series").await?;
+    assert_eq!(paged, all);
+
+    // Volume 1 is read after volume 2, so 2 is left out. Nothing follows the last volume,
+    // also not a chapter, and a series with nothing left isn't shown.
+    reader.read(&one.0, one.1, &on(4)).await?;
+    assert_eq!(to_continue(&reader).await?[0], next[0]);
+    reader.read(&three.0, three.1, &on(5)).await?;
+    reader.read(&lantern.0, lantern.1, &on(6)).await?;
+    assert_eq!(to_continue(&reader).await?, json!([]));
+    assert_eq!(reader.list("series", "read_count").await?, [1, 3]);
+
+    // A chapter leads to a chapter.
+    reader.read(&chapter_one.0, chapter_one.1, &on(7)).await?;
+    let chapter = json!([["Senvar", "chapter", "2", false]]);
+    assert_eq!(to_continue(&reader).await?, chapter);
+
+    // Reading again counts as started, and a work marked as not read as never opened.
+    let again = json!({"started_at": on(8)});
+    let uri = format!("renditions/{}/readings", one.0);
+    assert!(reader.send("POST", &uri, &again).await?.status < 300);
+    let again = json!([["Senvar", "volume", "1", true]]);
+    assert_eq!(to_continue(&reader).await?, again);
+    let uri = format!("renditions/{}/progress?marked_at={}", one.0, on(9));
+    assert!(reader.send("DELETE", &uri, &Value::Null).await?.status < 300);
+    assert_eq!(to_continue(&reader).await?, chapter);
+    assert_eq!(reader.list("series", "read_count").await?, [1, 3]);
+    Ok(())
+}

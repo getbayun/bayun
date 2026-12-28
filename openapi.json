@@ -1277,6 +1277,95 @@
         }
       }
     },
+    "/api/v1/continue-reading": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List works to continue",
+        "description": "Sends at most one work of each series, the last read series first: the work that the\nprofile has started, or the next one that isn't read after a work that is.",
+        "operationId": "continue_reading",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The largest number of works to send.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "The largest number of items in one part of a list.",
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the previous part.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Works to continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_NextWork"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries": {
       "get": {
         "tags": [
@@ -4515,6 +4604,31 @@
           }
         }
       },
+      "NextWork": {
+        "type": "object",
+        "description": "A work to go on with.",
+        "required": [
+          "work",
+          "series"
+        ],
+        "properties": {
+          "series": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SeriesName",
+                "description": "The series that it goes on with. `null` when it has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work",
+            "description": "The work. Its number is the one in `series`."
+          }
+        }
+      },
       "NumberUnit": {
         "type": "string",
         "description": "What a number in a series counts.",
@@ -4765,6 +4879,29 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LibrarySettings"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sent back as `cursor`, it gives the next part. `null` at the end."
+          }
+        }
+      },
+      "Page_NextWork": {
+        "type": "object",
+        "description": "A part of a list. Every list has this shape.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NextWork"
             }
           },
           "next_cursor": {
@@ -5262,6 +5399,7 @@
           "work_count",
           "volume_count",
           "chapter_count",
+          "read_count",
           "first_year",
           "last_year",
           "cover"
@@ -5306,6 +5444,12 @@
             "description": "The year of the newest edition. It doesn't say that the series is finished.",
             "minimum": 0
           },
+          "read_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of the works the profile has read.",
+            "minimum": 0
+          },
           "title": {
             "type": "string",
             "description": "The main title.",
@@ -5347,6 +5491,25 @@
           }
         ],
         "description": "A series with all its titles."
+      },
+      "SeriesName": {
+        "type": "object",
+        "description": "A series by its name.",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the series."
+          },
+          "title": {
+            "type": "string",
+            "description": "The main title.",
+            "example": "Senvar"
+          }
+        }
       },
       "Server": {
         "type": "object",
@@ -5509,7 +5672,8 @@
           "language",
           "published",
           "page_count",
-          "cover"
+          "cover",
+          "progress"
         ],
         "properties": {
           "cover": {
@@ -5564,6 +5728,17 @@
             "description": "How many pages it has.",
             "minimum": 0
           },
+          "progress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkProgress",
+                "description": "Where the profile is in it. `null` when it wasn't opened yet or is marked as not\nread."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "published": {
             "type": [
               "string",
@@ -5576,6 +5751,49 @@
             "type": "string",
             "description": "The title.",
             "example": "Senvar v01"
+          }
+        }
+      },
+      "WorkProgress": {
+        "type": "object",
+        "description": "Where a profile is in a work, in the rendition that it used last.",
+        "required": [
+          "rendition_id",
+          "position",
+          "fraction",
+          "page_count",
+          "is_read",
+          "updated_at"
+        ],
+        "properties": {
+          "fraction": {
+            "type": "number",
+            "format": "double",
+            "description": "The place as a share of the whole, from 0 to 1.",
+            "maximum": 1,
+            "minimum": 0
+          },
+          "is_read": {
+            "type": "boolean",
+            "description": "Whether the work is read in any of its renditions. Reading it again doesn't change\nthis."
+          },
+          "page_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many pages the rendition has.",
+            "minimum": 0
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The place in the rendition."
+          },
+          "rendition_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The ID of the rendition."
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "The time of the report that the place comes from."
           }
         }
       }

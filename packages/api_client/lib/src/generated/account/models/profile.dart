@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar260 {
+abstract final class _Scalar292 {
   static mapped1.String read(Object? value) {
-    if (!_matches53(value) || value == null) {
+    if (!_matches57(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar260 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches53(wire)) {
+    if (!_matches57(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar262 {
+abstract final class _Scalar294 {
   static mapped1.String read(Object? value) {
-    if (!_matches54(value) || value == null) {
+    if (!_matches58(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar262 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches54(wire)) {
+    if (!_matches58(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -57,9 +57,9 @@ class Profile {
   });
 
   factory Profile.fromJson(Map<String, Object?> json) => Profile(
-    id: _Scalar260.read(json["id"]),
+    id: _Scalar292.read(json["id"]),
     libraryIds: (json["library_ids"] as List<Object?>)
-        .map((item) => _Scalar262.read(item))
+        .map((item) => _Scalar294.read(item))
         .toList(),
     name: json["name"] as String,
     savesHistory: json["saves_history"] as bool,
@@ -93,15 +93,15 @@ class Profile {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar260.write(this.id),
+    "id": _Scalar292.write(this.id),
     "library_ids": this.libraryIds
-        .map((item) => _Scalar262.write(item))
+        .map((item) => _Scalar294.write(item))
         .toList(),
     "name": this.name,
     "saves_history": this.savesHistory,
   };
 }
 
-bool _matches53(Object? value) => (_matches2(value));
+bool _matches57(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches54(Object? value) => (_matches2(value));
+bool _matches58(Object? value) => (_matches2(value));
