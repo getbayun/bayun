@@ -1,8 +1,8 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "oldestServer": "0.1.0",
   "changes": {
-    "en": ["The first version, for testing."],
-    "pl": ["Pierwsza wersja, do testów."]
+    "en": ["The first update from inside the app. Nothing else is new."],
+    "pl": ["Pierwsza aktualizacja prosto z aplikacji. Poza tym bez zmian."]
   }
 }

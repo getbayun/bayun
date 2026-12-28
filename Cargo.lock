@@ -123,7 +123,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bayun-api"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "argon2",
  "axum",
@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "bayun-domain"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "serde",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "bayun-formats"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "image",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "bayun-scanner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bayun-domain",
  "bayun-formats",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "bayun-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "bayun-api",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "bayun-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bayun-domain",
  "serde",
@@ -282,7 +282,7 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "byteorder-lite"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
