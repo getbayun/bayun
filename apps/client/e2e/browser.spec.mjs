@@ -291,3 +291,46 @@ test.describe("in Polish", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", /^pl/);
   });
 });
+
+test("reads a comic with the keyboard and finds the place again", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
+  await expect(page).toHaveTitle("The Quiet Kiln · Bayun");
+  expect(page.url()).toMatch(/8321\/read\/\d+$/);
+  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` });
+  await expect(place(1)).toBeAttached();
+  expect(await axe(page)).toEqual([]);
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(place(3)).toBeAttached();
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(place(2)).toBeAttached();
+
+  await page.waitForResponse((answer) => /progress$/.test(answer.url()));
+  await page.reload();
+  await expect(place(2)).toBeAttached();
+
+  // The button lies over the parts that turn pages.
+  await page.route(/pages\/3$/, (route) => route.abort());
+  await page.reload();
+  await expect(place(2)).toBeAttached();
+  await page.keyboard.press("PageDown");
+  await expect(place(3)).toBeAttached();
+  await page.keyboard.press("PageDown");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeAttached();
+  await page.unroute(/pages\/3$/);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(place(4)).toBeAttached();
+  await page.keyboard.press("Enter");
+
+  await tabTo(page, page.getByRole("button", { name: "Close the reader" }));
+  await page.keyboard.press("Enter");
+  await expect(heading(page, "Library")).toBeAttached();
+  await expect(page).toHaveTitle("Library · Bayun");
+  await expect(page.getByRole("button", { name: /Quiet Kiln.*Page 4 of 5/s }).first()).toBeAttached();
+});

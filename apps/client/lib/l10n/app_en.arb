@@ -595,5 +595,37 @@
   "problemUpdateUnknown": "Android couldn't install the new version. Try again later.",
   "@problemUpdateUnknown": {
     "description": "Any other problem with the installation."
+  },
+  "closeReader": "Close the reader",
+  "@closeReader": {
+    "description": "The button that leads from the reader back to the library."
+  },
+  "nextPage": "Next page",
+  "@nextPage": {
+    "description": "Read by a screen reader on the side of the screen that leads forward."
+  },
+  "previousPage": "Previous page",
+  "@previousPage": {
+    "description": "Read by a screen reader on the side of the screen that leads back."
+  },
+  "showReaderMenu": "Show the menu",
+  "@showReaderMenu": {
+    "description": "Read by a screen reader on the middle of a page."
+  },
+  "hideReaderMenu": "Hide the menu",
+  "@hideReaderMenu": {
+    "description": "Read by a screen reader on the middle of a page."
+  },
+  "pages": "Pages",
+  "@pages": {
+    "description": "The name of the slider that leads to any page."
+  },
+  "problemPage": "This page can't be shown",
+  "@problemPage": {
+    "description": "When an image is damaged or didn't come."
+  },
+  "problemFormat": "The app can't open this format yet",
+  "@problemFormat": {
+    "description": "When the format has no reader in the app."
   }
 }

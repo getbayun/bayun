@@ -22,7 +22,8 @@ final connectedToTavi = Connection(
   profileName: 'Tavi',
 );
 
-/// Starts the whole app. Without [connection] it isn't connected.
+/// Starts the whole app. Without [connection] it isn't connected. A screen that
+/// waits for pictures doesn't settle on its own.
 Future<void> startApp(
   WidgetTester tester, {
   Connection? connection,
@@ -34,6 +35,7 @@ Future<void> startApp(
   Size size = const Size(360, 640),
   String address = '/',
   FakeUpdates? updates,
+  bool settles = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -61,7 +63,7 @@ Future<void> startApp(
       child: const BayunApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settles) await tester.pumpAndSettle();
 }
 
 /// The main heading of a screen, not the same name in the navigation.

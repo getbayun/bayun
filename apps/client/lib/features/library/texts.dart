@@ -2,6 +2,7 @@
 
 import 'package:api_client/models.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/shared/number_name.dart';
 import 'package:design/design.dart';
 
 /// Such as "4 of 11 read", or "11 volumes" when nothing is.
@@ -20,12 +21,7 @@ String seriesText(
 
 /// Such as "Volume 4". The title when it has no number.
 String workName(AppLocalizations l10n, Work work) =>
-    switch ((work.number, work.numberUnit)) {
-      (null, _) => work.title,
-      (final number?, NumberUnit.volume) => l10n.volume(number),
-      (final number?, NumberUnit.chapter) => l10n.chapter(number),
-      (final number?, _) => l10n.number(number),
-    };
+    numberName(l10n, work.number, work.numberUnit) ?? work.title;
 
 /// Such as "Page 12 of 180", "Read", or "180 pages" before the first one.
 String workText(AppLocalizations l10n, Work work) => switch (work.progress) {

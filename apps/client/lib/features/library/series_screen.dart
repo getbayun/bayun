@@ -8,6 +8,7 @@ import 'package:bayun/features/library/parts.dart';
 import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/features/library/work_grid.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/routes.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
@@ -17,9 +18,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// A series with its volumes and chapters.
 class SeriesScreen extends ConsumerWidget {
-  const new(this.id, {super.key});
+  const new(this.id, {this.search = '', super.key});
 
   final String id;
+
+  /// The search of the library behind it.
+  final String search;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,6 +111,7 @@ class SeriesScreen extends ConsumerWidget {
     SliverWorkGrid(
       works,
       end: end,
+      addressOf: (work) => Routes.read(work.id, series: id, search: search),
       onLayout: (layout) => onLayout(works.length, layout),
     ),
   ];

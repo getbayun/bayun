@@ -2,11 +2,10 @@
 
 import 'dart:async';
 
-import 'package:bayun/data/server.dart';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
-import 'package:bayun/shared/server_problem_text.dart';
+import 'package:bayun/shared/load_problem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -115,32 +114,4 @@ class _Loading extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// What went wrong, with a button to try again.
-class LoadProblem extends StatelessWidget {
-  const new(this.error, {required this.onRetry, super.key});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final problem = ServerProblem.of(error);
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          ServerProblemText(problem),
-          if (problem != ServerProblem.notFound)
-            FilledButton(
-              onPressed: onRetry,
-              child: Text(AppLocalizations.of(context).retry),
-            ),
-        ],
-      ),
-    );
-  }
 }

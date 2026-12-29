@@ -41,6 +41,122 @@ class FakeLibrary {
     null: [work('31', title: 'The Quiet Kiln')],
   };
 
+  /// Whether files say that they are read from right to left.
+  bool isRightToLeft = false;
+
+  /// Whether the format has fixed pages. The app can't open others yet.
+  bool hasFixedPages = true;
+
+  /// What someone reports in the reader.
+  final places = <Json>[];
+  final sessions = <Json>[];
+
+  /// Saves a report of the reader. Every rendition has the ID of its work.
+  Object? put(Uri address, Json body) {
+    final id = address.pathSegments[3];
+    if (address.path.endsWith('/sessions')) {
+      sessions.add(body);
+      return const <int>[];
+    }
+    places.add(body);
+    final index = (body['position']! as Json)['index']! as int;
+    for (final work in [
+      ...works.values.expand((all) => all),
+      for (final item in next) item['work']! as Json,
+    ]) {
+      if (work['id'] != id) continue;
+      work['progress'] = FakeLibrary.work(
+        id,
+        page: index,
+        isRead: index == 39,
+      )['progress'];
+    }
+    return _progress(_find(id));
+  }
+
+  Json _find(String id) => [
+    ...works.values.expand((all) => all),
+    for (final item in next) item['work']! as Json,
+  ].firstWhere((work) => work['id'] == id);
+
+  static Json _progress(Json work) {
+    final saved = work['progress'] as Json?;
+    return {
+      'position': saved?['position'],
+      'fraction': saved?['fraction'],
+      'is_read': saved?['is_read'] ?? false,
+      'times_read': 0,
+      'last_finished_at': null,
+      'updated_at': saved?['updated_at'],
+    };
+  }
+
+  Json _fullWork(Json work) {
+    final id = work['id']! as String;
+    return {
+      'id': id,
+      'title': work['title'],
+      'first_published': null,
+      'series': [
+        for (final one in series)
+          if ((works[one['id']] ?? []).contains(work))
+            {
+              'series_id': one['id'],
+              'title': one['title'],
+              'number': work['number'],
+              'number_unit': work['number_unit'],
+            },
+      ],
+      'editions': [
+        {
+          'id': id,
+          'kind': 'comic',
+          'title': null,
+          'edition_number': null,
+          'statement': null,
+          'publisher': null,
+          'published': null,
+          'language': null,
+          'line': null,
+          'coverage': <Json>[],
+          'renditions': [
+            {
+              'id': id,
+              'format': 'cbz',
+              'page_count': 40,
+              'cover': null,
+              'progress': _progress(work),
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  Json _rendition(Json work) => {
+    'id': work['id'],
+    'kind': 'comic',
+    'format': 'cbz',
+    'capabilities': ['pages'],
+    'cover': null,
+    'right_to_left': isRightToLeft,
+    'progress': _progress(work),
+    'pages': [
+      for (var i = 0; i < 40; i++) {'width': null, 'height': null},
+    ],
+    'page_settings': hasFixedPages
+        ? {
+            'mode': isRightToLeft ? 'right_to_left' : 'left_to_right',
+            'mode_source': 'file',
+            'first_page_alone': true,
+            'first_page_alone_source': 'default',
+            'series_id': null,
+            'work_id': work['id'],
+            'library_id': '1',
+          }
+        : null,
+  };
+
   /// A body, the bytes of a picture, or `null` when there is nothing.
   Object? answer(Uri address) {
     final path = address.path.replaceFirst('/api/v1', '');
@@ -87,7 +203,9 @@ class FakeLibrary {
         (works[query['series_id']] ?? []).where(isFound),
         query,
       ),
-      ['covers', ...] => _picture,
+      ['works', final id] => _fullWork(_find(id)),
+      ['renditions', final id] => _rendition(_find(id)),
+      ['renditions', _, 'pages', _] || ['covers', ...] => _picture,
       _ => null,
     };
   }
@@ -185,9 +303,9 @@ class FakeLibrary {
           },
   };
 
-  /// One grey point.
+  /// Grey, as wide and high as a cover.
   static final List<int> _picture = base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mM8c+bMfwAG/gLoWl7t'
-    'nAAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAAAAACcgYFdAAAADUlEQVR4nGNoaGAAIwANiQMB'
+    'Nh/1KwAAAABJRU5ErkJggg==',
   );
 }

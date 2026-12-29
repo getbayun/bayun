@@ -6,6 +6,7 @@ import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Puts covers in line with the headings, with [end] free after every row.
@@ -14,15 +15,24 @@ EdgeInsetsGeometry coverGridPadding(double end) => EdgeInsetsDirectional.only(
   end: end - CoverTile.padding,
 );
 
-/// Works with their place. They only show it until the app has a reader.
+/// Works with their place. A tap opens the reader.
 class SliverWorkGrid extends ConsumerWidget {
-  const new(this.works, {required this.end, this.onLayout, super.key});
+  const new(
+    this.works, {
+    required this.end,
+    required this.addressOf,
+    this.onLayout,
+    super.key,
+  });
 
   /// `null` stands for a work that isn't loaded.
   final List<Work?> works;
 
   /// The space after every row.
   final double end;
+
+  /// Where to read a work.
+  final String Function(Work work) addressOf;
   final ValueChanged<CoverGridLayout>? onLayout;
 
   @override
@@ -42,6 +52,7 @@ class SliverWorkGrid extends ConsumerWidget {
             title: workName(l10n, work),
             detail: workText(l10n, work),
             progress: workProgress(work),
+            onTap: () => context.go(addressOf(work)),
           );
         },
       ),

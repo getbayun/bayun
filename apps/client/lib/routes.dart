@@ -18,6 +18,10 @@ abstract final class Routes {
   static String series(String id, {String search = ''}) =>
       _address('/series/$id', search);
 
+  /// Reads a work. The way back leads to its [series], or to the library.
+  static String read(String work, {String? series, String search = ''}) =>
+      _address('${series == null ? '' : '/series/$series'}/read/$work', search);
+
   static String _address(String path, String search) => Uri(
     path: path,
     queryParameters: search.isEmpty ? null : {'q': search},

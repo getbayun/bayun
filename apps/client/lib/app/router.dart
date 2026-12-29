@@ -9,6 +9,7 @@ import 'package:bayun/features/connect/profiles_screen.dart';
 import 'package:bayun/features/devices/add_device_screen.dart';
 import 'package:bayun/features/library/library_screen.dart';
 import 'package:bayun/features/library/series_screen.dart';
+import 'package:bayun/features/reader/reader_screen.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
@@ -88,75 +89,92 @@ GoRouter _createRouter(
   ValueNotifier<Connection?> connection,
   String? Function(Uri address) redirect,
   ValueNotifier<PairingLink?> link,
-) => GoRouter(
-  refreshListenable: connection,
-  redirect: (context, state) => redirect(state.uri),
-  // An address that doesn't exist, such as an old link, leads to the library.
-  onException: (context, state, router) => router.go(Routes.library),
-  routes: [
-    GoRoute(
-      path: Routes.connect,
-      builder: (context, state) => const ConnectScreen(),
+) {
+  final window = GlobalKey<NavigatorState>();
+  // Without the navigation around it.
+  GoRoute reader() => GoRoute(
+    path: 'read/:work',
+    parentNavigatorKey: window,
+    builder: (context, state) => ReaderScreen(
+      state.pathParameters['work']!,
+      series: state.pathParameters['id'],
     ),
-    GoRoute(
-      path: Routes.connectLink,
-      // Another link can come while this screen is open. Without a link the
-      // redirect above leads away from here.
-      builder: (context, state) => ValueListenableBuilder(
-        valueListenable: link,
-        builder: (context, link, _) =>
-            link == null ? const SizedBox.shrink() : LinkScreen(link),
+  );
+  return GoRouter(
+    navigatorKey: window,
+    refreshListenable: connection,
+    redirect: (context, state) => redirect(state.uri),
+    // An address that doesn't exist, such as an old link, leads to the library.
+    onException: (context, state, router) => router.go(Routes.library),
+    routes: [
+      GoRoute(
+        path: Routes.connect,
+        builder: (context, state) => const ConnectScreen(),
       ),
-    ),
-    GoRoute(
-      path: Routes.profiles,
-      builder: (context, state) => const ProfilesScreen(),
-    ),
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => _MainPlaces(shell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.library,
-              builder: (context, state) =>
-                  LibraryScreen(search: state.uri.queryParameters['q'] ?? ''),
-              routes: [
-                GoRoute(
-                  path: 'series/:id',
-                  builder: (context, state) =>
-                      SeriesScreen(state.pathParameters['id']!),
-                ),
-              ],
-            ),
-          ],
+      GoRoute(
+        path: Routes.connectLink,
+        // Another link can come while this screen is open. Without a link the
+        // redirect above leads away from here.
+        builder: (context, state) => ValueListenableBuilder(
+          valueListenable: link,
+          builder: (context, link, _) =>
+              link == null ? const SizedBox.shrink() : LinkScreen(link),
         ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.settings,
-              builder: (context, state) => const SettingsScreen(),
-              routes: [
-                GoRoute(
-                  path: 'add-device',
-                  builder: (context, state) => const AddDeviceScreen(),
-                ),
-                GoRoute(
-                  path: 'updates',
-                  builder: (context, state) => const UpdatesScreen(),
-                ),
-                GoRoute(
-                  path: 'licenses',
-                  builder: (context, state) => const LicensesScreen(),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    ),
-  ],
-);
+      ),
+      GoRoute(
+        path: Routes.profiles,
+        builder: (context, state) => const ProfilesScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => _MainPlaces(shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.library,
+                builder: (context, state) =>
+                    LibraryScreen(search: state.uri.queryParameters['q'] ?? ''),
+                routes: [
+                  GoRoute(
+                    path: 'series/:id',
+                    builder: (context, state) => SeriesScreen(
+                      state.pathParameters['id']!,
+                      search: state.uri.queryParameters['q'] ?? '',
+                    ),
+                    routes: [reader()],
+                  ),
+                  reader(),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.settings,
+                builder: (context, state) => const SettingsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'add-device',
+                    builder: (context, state) => const AddDeviceScreen(),
+                  ),
+                  GoRoute(
+                    path: 'updates',
+                    builder: (context, state) => const UpdatesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'licenses',
+                    builder: (context, state) => const LicensesScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
 
 /// The main places with the navigation around them.
 class _MainPlaces extends ConsumerWidget {
@@ -166,6 +184,9 @@ class _MainPlaces extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A title is only set when it changes, so it has to change under the reader
+    // to come back when the reader closes.
+    final isCovered = !(ModalRoute.isCurrentOf(context) ?? true);
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(
       updatesProvider.select((updates) => updates.value?.release?.version),
@@ -185,7 +206,9 @@ class _MainPlaces extends ConsumerWidget {
       ),
     ];
     return Title(
-      title: '${places[shell.currentIndex].label} · Bayun',
+      title: isCovered
+          ? 'Bayun'
+          : '${places[shell.currentIndex].label} · Bayun',
       color: Theme.of(context).colorScheme.primary,
       child: MainNavigation(
         places: places,

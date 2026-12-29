@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bayun/features/library/long_list.dart';
-import 'package:bayun/features/library/parts.dart';
+import 'package:bayun/shared/load_problem.dart';
 import 'package:design/design.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';

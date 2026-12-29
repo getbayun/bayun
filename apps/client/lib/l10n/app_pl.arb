@@ -113,5 +113,13 @@
   "problemUpdateOtherKey": "Ta aplikacja pochodzi z innego źródła, więc nie da się jej zaktualizować. Odinstaluj ją, zainstaluj nową wersję z GitHuba i ponownie połącz z serwerem.",
   "problemUpdateNoSpace": "Na urządzeniu brakuje miejsca",
   "problemUpdateDamaged": "Pobrany plik jest uszkodzony. Spróbuj ponownie.",
-  "problemUpdateUnknown": "Android nie mógł zainstalować nowej wersji. Spróbuj ponownie później."
+  "problemUpdateUnknown": "Android nie mógł zainstalować nowej wersji. Spróbuj ponownie później.",
+  "closeReader": "Zamknij czytnik",
+  "nextPage": "Następna strona",
+  "previousPage": "Poprzednia strona",
+  "showReaderMenu": "Pokaż menu",
+  "hideReaderMenu": "Ukryj menu",
+  "pages": "Strony",
+  "problemPage": "Nie da się pokazać tej strony",
+  "problemFormat": "Aplikacja nie otwiera jeszcze tego formatu"
 }

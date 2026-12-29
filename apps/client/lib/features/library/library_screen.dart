@@ -191,10 +191,7 @@ class _Next extends ConsumerWidget {
                       workText(l10n, work),
                   ].join('\n'),
                   progress: workProgress(work),
-                  // The reader will open from here, once the app has it.
-                  onTap: series == null
-                      ? null
-                      : () => context.go(Routes.series(series.id)),
+                  onTap: () => context.go(Routes.read(work.id)),
                 ),
             ],
           ),
@@ -272,7 +269,11 @@ class _SingleWorks extends ConsumerWidget {
         slivers: [
           if (loaded.items.isNotEmpty) ...[
             SliverToBoxAdapter(child: SectionHeading(l10n.singleComics)),
-            SliverWorkGrid(loaded.items, end: end),
+            SliverWorkGrid(
+              loaded.items,
+              end: end,
+              addressOf: (work) => Routes.read(work.id, search: search),
+            ),
           ] else if (isAlone)
             SliverToBoxAdapter(
               child: Padding(
