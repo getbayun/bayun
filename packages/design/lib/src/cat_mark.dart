@@ -56,15 +56,16 @@ class _Cat extends CustomPainter {
       );
     final hole = Path.combine(PathOperation.difference, eye, pupil);
     final mirrored = hole.transform(Matrix4.diagonal3Values(-1, 1, 1).storage);
-    final holes = hole.shift(const Offset(386, 436))
+    // With this rule the direction of the mirrored eye doesn't matter.
+    final cat = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addPath(head, Offset.zero)
+      ..addPath(hole, const Offset(386, 436))
       ..addPath(mirrored, const Offset(638, 436));
     canvas
       ..scale(size.width / width)
       ..translate(-(512 - width / 2), -78)
-      ..drawPath(
-        Path.combine(PathOperation.difference, head, holes),
-        Paint()..color = color,
-      );
+      ..drawPath(cat, Paint()..color = color);
   }
 
   @override
