@@ -25,6 +25,7 @@ class ScreenSettings {
     this.background = PageBackground.dark,
     this.canZoomOut = true,
     this.isSliderLeft = false,
+    this.isFullScreen = false,
   });
 
   /// What an older or newer app saved can lack a value.
@@ -42,6 +43,7 @@ class ScreenSettings {
           start.background,
       canZoomOut: read('can_zoom_out', or: start.canZoomOut),
       isSliderLeft: read('is_slider_left', or: start.isSliderLeft),
+      isFullScreen: read('is_full_screen', or: start.isFullScreen),
     );
   }
 
@@ -59,12 +61,16 @@ class ScreenSettings {
   /// The side of the slider in a strip.
   final bool isSliderLeft;
 
+  /// Whether a browser hides its bars with the first tap or key (ADR-0092).
+  final bool isFullScreen;
+
   Map<String, Object?> toJson() => {
     'has_pairs': hasPairs,
     'is_animated': isAnimated,
     'background': background.name,
     'can_zoom_out': canZoomOut,
     'is_slider_left': isSliderLeft,
+    'is_full_screen': isFullScreen,
   };
 
   ScreenSettings copyWith({
@@ -73,12 +79,14 @@ class ScreenSettings {
     PageBackground? background,
     bool? canZoomOut,
     bool? isSliderLeft,
+    bool? isFullScreen,
   }) => ScreenSettings(
     hasPairs: hasPairs ?? this.hasPairs,
     isAnimated: isAnimated ?? this.isAnimated,
     background: background ?? this.background,
     canZoomOut: canZoomOut ?? this.canZoomOut,
     isSliderLeft: isSliderLeft ?? this.isSliderLeft,
+    isFullScreen: isFullScreen ?? this.isFullScreen,
   );
 }
 
