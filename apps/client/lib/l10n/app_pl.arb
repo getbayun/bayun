@@ -28,6 +28,7 @@
   "signOut": "Wyloguj się",
   "signOutAnyway": "Wyloguj mimo to",
   "signOutFailed": "Serwer jeszcze nie wie o wylogowaniu tego urządzenia. Możesz wylogować się mimo to i usunąć je później z innego urządzenia.",
+  "signOutLosesReading": "Część postępu i historii czytania jest tylko na tym urządzeniu. Jeśli wylogujesz się teraz, zginie.",
   "connectedServer": "Serwer",
   "currentProfile": "Profil",
   "retry": "Spróbuj ponownie",

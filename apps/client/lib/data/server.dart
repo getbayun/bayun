@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/pairing.dart';
+import 'package:bayun/data/server_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -169,7 +170,10 @@ final connectedClientProvider = Provider<http.Client>((ref) {
   final connection = ref.watch(connectionProvider);
   if (connection == null) throw StateError('The app is not connected.');
   return _ConnectedClient(
-    ref.watch(httpClientProvider),
+    _ListeningClient(
+      ref.watch(httpClientProvider),
+      ref.watch(serverClockProvider),
+    ),
     connection,
     onSignedOut: () => ref.read(connectionProvider.notifier).forget(),
   );
@@ -211,6 +215,27 @@ class _ConnectedClient extends ApiHttpClient {
       rethrow;
     }
   }
+}
+
+/// Learns the time of the server from its answers, also from refusals.
+class _ListeningClient extends http.BaseClient {
+  new(this._inner, this._clock);
+
+  final http.Client _inner;
+  final ServerClock _clock;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final answer = await _inner.send(request);
+    // A browser or a proxy can keep other answers, with their old date.
+    if (request.method != 'GET' || request.url.path.endsWith('/health')) {
+      _clock.hear(answer.headers['date']);
+    }
+    return answer;
+  }
+
+  @override
+  void close() => _inner.close();
 }
 
 /// Whether [server] has an address that means a different computer on every

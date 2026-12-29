@@ -131,6 +131,14 @@ cd packages/api_client
 dart run swagger_parser
 ```
 
+The app keeps what waits for the server in a small database, described in `apps/client/lib/data/database/database.dart`. After changing a table, raise `schemaVersion`, make the code again and commit it:
+
+```sh
+cd apps/client
+dart run build_runner build
+dart run drift_dev make-migrations
+```
+
 Our own rules for the API are in `lint/openapi-rules.yaml` (ADR-0071). A new rule also needs a mistake in `lint/broken-openapi.json`, which shows that the rule works.
 
 The repository uses the SHA-256 object format, so you need Git 2.29 or later.

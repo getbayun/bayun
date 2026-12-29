@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:api_client/models.dart';
+import 'package:bayun/data/waiting_store.dart';
 import 'package:design/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +171,75 @@ void main() {
     await press(tester, find.text('Sign out'));
     await press(tester, find.text('Sign out anyway'));
     expect(heading('Connect to a server'), findsOneWidget);
+  });
+
+  group('with reading that waits', () {
+    const loses = 'only on this device';
+    late MemoryWaitingStore waiting;
+    setUp(() async {
+      waiting = MemoryWaitingStore();
+      server.isOnline = false;
+      final report = Report(
+        position: const Position(type: PositionKind.page, index: 3),
+        readAt: DateTime.utc(2026, 12, 20),
+      );
+      await waiting.add(
+        (server: '${server.address}', profile: '1'),
+        WaitingKind.place,
+        '12',
+        report.toJson(),
+      );
+    });
+
+    Future<void> settings(WidgetTester tester) => startApp(
+      tester,
+      server: server,
+      connection: connectedToTavi,
+      address: '/settings',
+      waiting: waiting,
+    );
+
+    testWidgets('it asks before signing out', (tester) async {
+      await settings(tester);
+      await press(tester, find.text('Sign out'));
+      expect(find.textContaining("doesn't answer"), findsOneWidget);
+      expect(find.textContaining(loses), findsOneWidget);
+      expect(await waiting.hasAny('${server.address}'), isTrue);
+
+      await press(tester, find.text('Sign out anyway'));
+      expect(heading('Connect to a server'), findsOneWidget);
+      expect(await waiting.hasAny('${server.address}'), isFalse);
+    });
+
+    testWidgets('it asks also about another profile', (tester) async {
+      server.isOnline = true;
+      await waiting.add(
+        (server: '${server.address}', profile: '2'),
+        WaitingKind.place,
+        '12',
+        const {},
+      );
+      await settings(tester);
+      await press(tester, find.text('Sign out'));
+      expect(find.textContaining(loses), findsOneWidget);
+      expect(find.textContaining("doesn't answer"), findsNothing);
+      await press(tester, find.text('Sign out anyway'));
+      expect(heading('Connect to a server'), findsOneWidget);
+      expect(server.requests.last.method, 'DELETE');
+    });
+
+    testWidgets('it sends when the app starts and when someone comes back', (
+      tester,
+    ) async {
+      await settings(tester);
+      expect(server.library.places, isEmpty);
+      server.isOnline = true;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(server.library.places, hasLength(1));
+    });
   });
 
   for (final palette in Palette.values) {

@@ -2,7 +2,9 @@
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
+import 'package:bayun/data/waiting_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final accountRepositoryProvider = Provider<AccountRepository>(
@@ -38,15 +40,42 @@ class AccountRepository {
     } catch (_) {}
   }
 
-  /// Disconnects this device on the server, then forgets the connection.
-  Future<void> signOut() async {
+  /// Sends what waits, disconnects this device on the server and forgets the
+  /// connection. Throws [UnsentReading] when some of the reading would be lost,
+  /// unless [losesUnsent].
+  Future<void> signOut({bool losesUnsent = false}) async {
     final connection = _ref.read(connectionProvider)!;
+    if (!losesUnsent) {
+      final progress = _ref.read(progressRepositoryProvider);
+      await progress.send();
+      // The server didn't know the device any more. What waits stays, until
+      // someone signs in again.
+      if (_ref.read(connectionProvider) == null) return;
+      final server = connection.server.toString();
+      if (await _ref.read(waitingStoreProvider).hasAny(server)) {
+        throw UnsentReading(progress.problem);
+      }
+    }
     try {
       await _ref.read(apiProvider).devices.disconnect(id: connection.deviceId);
     } on ApiException catch (error) {
       // Someone has already disconnected it from another device.
       if (error.status != 401 && error.status != 404) rethrow;
     }
+    await forget(connection);
+  }
+
+  /// Forgets [connection] and everything of its server on this device.
+  Future<void> forget(Connection connection) async {
+    await _ref.read(waitingStoreProvider).clear(connection.server.toString());
     await _ref.read(connectionProvider.notifier).forget();
   }
+}
+
+/// Some of the reading isn't on the server yet.
+class UnsentReading implements Exception {
+  const new(this.problem);
+
+  /// Why it couldn't be sent. `null` when it belongs to another profile.
+  final Object? problem;
 }

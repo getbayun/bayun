@@ -1,0 +1,12 @@
+# Makes lib/data/database/database.g.dart: dart run build_runner build
+targets:
+  $default:
+    builders:
+      drift_dev:
+        # Reading the whole app takes many times longer.
+        generate_for: [lib/data/database/database.dart]
+        options:
+          databases:
+            app: lib/data/database/database.dart
+          schema_dir: test/data/database/schemas/
+          test_dir: test/data/database/

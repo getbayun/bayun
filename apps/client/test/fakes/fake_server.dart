@@ -3,8 +3,10 @@
 import 'dart:convert';
 
 import 'package:bayun/data/connection.dart';
+import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:http_parser/http_parser.dart';
 
 import 'fake_library.dart';
 
@@ -46,9 +48,39 @@ class FakeServer {
   /// The `ETag` of the web app that the server has.
   String? webVersion;
 
+  /// Renditions that are gone from the server.
+  final gone = <String>{};
+
   final requests = <http.Request>[];
 
+  /// How far its clock is from the clock of the device. `null` when a proxy
+  /// removes the date of the answers.
+  Duration? clockDifference;
+
   late final http.Client client = MockClient((request) async {
+    final answer = await _answer(request);
+    return http.Response.bytes(
+      answer.bodyBytes,
+      answer.statusCode,
+      headers: {
+        ...answer.headers,
+        if (clockDifference case final difference?)
+          'date': formatHttpDate(clock.now().add(difference)),
+      },
+    );
+  });
+
+  /// Whether a time in [body] is more than 5 minutes ahead (ADR-0077).
+  bool _isAhead(Map<String, Object?> body) {
+    final now = clock.now().add(clockDifference ?? Duration.zero);
+    return [body['read_at'], body['ended_at']].nonNulls.any(
+      (time) =>
+          DateTime.parse(time as String)
+              .isAfter(now.add(const Duration(minutes: 5))),
+    );
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
     requests.add(request);
     if (latestRelease case final release?
         when request.url.host != address.host) {
@@ -114,6 +146,13 @@ class FakeServer {
       ('PUT', _)
           when library.broken.contains(path.replaceFirst('/api/v1', '')) =>
         _problem(500, 'internal'),
+      ('PUT' || 'POST', _)
+          when gone.any((id) => path.contains('/renditions/$id/')) =>
+        _problem(404, 'not-found'),
+      ('PUT' || 'POST', _)
+          when request.body.isNotEmpty &&
+              _isAhead(jsonDecode(request.body) as Map<String, Object?>) =>
+        _problem(400, 'invalid-request'),
       ('PUT', _) || ('POST', _)
           when path.startsWith('/api/v1/renditions/') ||
               path.endsWith('/page-settings') =>
@@ -126,7 +165,7 @@ class FakeServer {
         },
       _ => _problem(404, 'not-found'),
     };
-  });
+  }
 
   http.Response _signIn(http.Request request) {
     final body = jsonDecode(request.body) as Map<String, Object?>;
