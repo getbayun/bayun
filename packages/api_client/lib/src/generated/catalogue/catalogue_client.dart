@@ -327,6 +327,85 @@ class CatalogueClient {
     return await response.stream.expand((chunk) => chunk).toList();
   }
 
+  /// Get a thumbnail of a page
+  ///
+  /// Makes a small JPEG of the page. The server doesn't keep it and makes one at a time, so
+  /// ask only for what is on the screen and stop waiting for what isn't there any more. The
+  /// answer has an `ETag`, and a client that sends it back in `If-None-Match` gets 304 when
+  /// the page is still the same.
+  Future<List<int>> pageThumbnail({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the rendition
+    required String id,
+
+    /// The number of the page in reading order, from 0
+    required int number,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+
+    /// The `ETag` of the thumbnail that the client has
+    String? ifNoneMatch,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {
+      '',
+      '.',
+      '..',
+    }.contains(Uri.encodeComponent(number.toString()))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base +
+          ("/api/v1/renditions/" +
+              Uri.encodeComponent(id) +
+              "/pages/" +
+              Uri.encodeComponent(number.toString()) +
+              "/thumbnail"),
+    );
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "image/jpeg",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+        if (ifNoneMatch != null) "If-None-Match": ifNoneMatch,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await response.stream.expand((chunk) => chunk).toList();
+  }
+
   /// Get a thumbnail
   ///
   /// Sends a cover made smaller. Its address comes from `cover` in series, works and

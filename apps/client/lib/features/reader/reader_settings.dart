@@ -8,6 +8,7 @@ import 'package:bayun/data/full_screen.dart';
 import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
+import 'package:bayun/features/reader/reader_panel.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/own_mode_buttons.dart';
 import 'package:bayun/shared/server_problem_text.dart';
@@ -15,72 +16,9 @@ import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens the settings of the reader over the comic: at the side of a wide
-/// screen, otherwise at the bottom. The page behind stays bright, because it
-/// shows every change at once.
-Future<void> showReaderSettings(BuildContext context, String work) {
-  final Size(:width, :height) = MediaQuery.sizeOf(context);
-  final settings = _ReaderSettings(work);
-  if (width <= height) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      barrierColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (context) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-        ),
-        child: settings,
-      ),
-    );
-  }
-  // Neither Material package for Flutter that we use has a side sheet. The
-  // sizes are from https://m3.material.io/components/side-sheets/specs.
-  final theme = Theme.of(context);
-  return showGeneralDialog(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.transparent,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 250),
-    transitionBuilder: (context, animation, _, child) => SlideTransition(
-      position: animation.drive(
-        Tween(
-          begin: const Offset(1, 0),
-          end: Offset.zero,
-        ).chain(CurveTween(curve: Curves.easeOutCubic)),
-      ),
-      textDirection: Directionality.of(context),
-      child: child,
-    ),
-    pageBuilder: (context, _, _) => Theme(
-      data: theme,
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 400,
-            minHeight: double.infinity,
-          ),
-          child: Material(
-            color: theme.colorScheme.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadiusDirectional.horizontal(
-                start: Radius.circular(28),
-              ),
-            ),
-            child: SafeArea(left: false, child: settings),
-          ),
-        ),
-      ),
-    ),
-  );
-}
+/// Opens the settings of the reader over the comic.
+Future<void> showReaderSettings(BuildContext context, String work) =>
+    showReaderPanel(context, _ReaderSettings(work));
 
 class _ReaderSettings extends ConsumerWidget {
   const new(this.work);
@@ -91,42 +29,28 @@ class _ReaderSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final reading = ref.watch(readerProvider(work)).value;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  headingLevel: 1,
-                  child: Text(
-                    l10n.readerSettings,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
+    return ReaderPanel(
+      title: l10n.readerSettings,
+      child: Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            ReaderPanel.padding,
+            0,
+            ReaderPanel.padding,
+            24,
+          ),
+          child: reading == null
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ComicSettings(reading),
+                    const SizedBox(height: 32),
+                    _DeviceSettings(isStrip: reading.isStrip),
+                  ],
                 ),
-              ),
-              const CloseButton(),
-            ],
-          ),
         ),
-        if (reading != null)
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ComicSettings(reading),
-                  const SizedBox(height: 32),
-                  _DeviceSettings(isStrip: reading.isStrip),
-                ],
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

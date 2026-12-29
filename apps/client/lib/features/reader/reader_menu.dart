@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/data/page_thumbnails.dart';
+import 'package:bayun/features/reader/page_thumbnail.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +19,8 @@ class ReaderMenu extends StatefulWidget {
     required this.isSliderLeft,
     required this.onClose,
     required this.onSettings,
+    required this.thumbnails,
+    required this.onThumbnails,
     required this.isFullScreen,
     required this.onFullScreen,
     required this.onPage,
@@ -45,6 +49,8 @@ class ReaderMenu extends StatefulWidget {
   final bool isSliderLeft;
   final VoidCallback onClose;
   final VoidCallback onSettings;
+  final PageThumbnails thumbnails;
+  final VoidCallback onThumbnails;
 
   /// `null` where the browser has no full screen.
   final bool? isFullScreen;
@@ -148,6 +154,12 @@ class _ReaderMenuState extends State<ReaderMenu> {
                     icon: Icon(isOn ? Icons.fullscreen_exit : Icons.fullscreen),
                     tooltip: isOn ? l10n.leaveFullScreen : l10n.fullScreen,
                   ),
+                if (pageCount > 1)
+                  IconButton(
+                    onPressed: widget.onThumbnails,
+                    icon: const Icon(Icons.grid_view_outlined),
+                    tooltip: l10n.thumbnails,
+                  ),
                 IconButton(
                   onPressed: widget.onSettings,
                   icon: const Icon(Icons.settings_outlined),
@@ -157,32 +169,36 @@ class _ReaderMenuState extends State<ReaderMenu> {
             ),
           ),
         ),
-        if (widget.isStrip && pageCount > 1)
-          Expanded(
-            child: Align(
-              alignment: widget.isSliderLeft
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
-              child: SafeArea(
-                top: false,
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Material(
-                    color: colorScheme.surfaceContainer,
-                    shape: const StadiumBorder(),
-                    child: SizedBox(
-                      width: 48,
-                      child: RotatedBox(
-                        quarterTurns: 1,
-                        child: _slider(context, l10n),
+        Expanded(
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: Row(
+              textDirection: widget.isSliderLeft
+                  ? TextDirection.ltr
+                  : TextDirection.rtl,
+              children: [
+                if (widget.isStrip && pageCount > 1)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Material(
+                      color: colorScheme.surfaceContainer,
+                      shape: const StadiumBorder(),
+                      child: SizedBox(
+                        width: 48,
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: _slider(context, l10n),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                if (_held case final page?)
+                  Expanded(child: _bubble(context, page)),
+              ],
             ),
           ),
+        ),
         _Bar(
           isTop: false,
           child: Padding(
@@ -225,6 +241,51 @@ class _ReaderMenuState extends State<ReaderMenu> {
           ),
         ),
       ],
+    );
+  }
+
+  /// The page under the finger, next to it. A screen reader hears the slider.
+  Widget _bubble(BuildContext context, int page) {
+    final place = page / (widget.pageCount - 1) * 2 - 1;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: widget.isStrip
+              ? Alignment(widget.isSliderLeft ? -1 : 1, place)
+              : Alignment(widget.isRightToLeft ? -place : place, 1),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(16),
+              elevation: 3,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 180),
+                        child: PageThumbnail(
+                          widget.thumbnails,
+                          page,
+                          key: ValueKey(page),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${page + 1}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

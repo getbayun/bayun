@@ -53,6 +53,10 @@ const HASHED_AT_ONCE: usize = 2;
 /// Each page takes up to 100 MiB of memory, although a usual one has under 1 MiB.
 const PAGES_READ_AT_ONCE: usize = 4;
 
+/// Each takes up to 256 MiB of memory and a whole core. The pages that people read have
+/// their own turns (ADR-0093).
+const THUMBNAILS_MADE_AT_ONCE: usize = 1;
+
 /// What the handlers share.
 struct App {
     database: Database,
@@ -61,6 +65,7 @@ struct App {
     attempts: Attempts,
     hashing: Arc<Semaphore>,
     reading: Arc<Semaphore>,
+    thumbnails: Arc<Semaphore>,
 }
 
 impl App {
@@ -78,7 +83,8 @@ async fn in_turn<T: Send + 'static>(
     turns: &Arc<Semaphore>,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, Problem> {
-    // Kept by the thread that works, because it goes on when the client disconnects.
+    // A client that disconnects while it waits here loses its place. The thread keeps the
+    // turn, because its work goes on.
     let turn = Arc::clone(turns).acquire_owned().await;
     let turn = turn.map_err(|error| Problem::internal(&error))?;
     spawn_blocking(move || {
@@ -144,6 +150,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(catalogue::continue_reading))
         .routes(routes!(pages::rendition))
         .routes(routes!(pages::page))
+        .routes(routes!(pages::page_thumbnail))
         .routes(routes!(thumbnails::thumbnail))
         .routes(routes!(
             reading::progress,
@@ -194,6 +201,7 @@ pub fn router(database: Database, scans: Scans, trusted_proxies: &[IpAddr]) -> R
         attempts: Attempts::default(),
         hashing: Arc::new(Semaphore::new(HASHED_AT_ONCE)),
         reading: Arc::new(Semaphore::new(PAGES_READ_AT_ONCE)),
+        thumbnails: Arc::new(Semaphore::new(THUMBNAILS_MADE_AT_ONCE)),
     };
     let (router, _) = routes().split_for_parts();
     router

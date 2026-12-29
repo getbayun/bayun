@@ -7,12 +7,14 @@ use std::{error::Error, fs::File, io::BufReader, path::Path, sync::Arc};
 use axum::{
     Json,
     extract::{self, State, rejection::PathRejection},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, HeaderName, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use bayun_domain::Format;
-use bayun_formats::{PageError, image_type, read_page};
-use bayun_storage::{PagePlace, RenditionId};
+use bayun_formats::{
+    PageError, THUMBNAIL_RULES, ThumbnailError, image_type, make_page_thumbnail, read_page,
+};
+use bayun_storage::{PagePlace, ProfileId, RenditionId};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -175,23 +177,9 @@ pub(crate) async fn page(
     path: Result<extract::Path<(Id, u32)>, PathRejection>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let extract::Path((Id(rendition), number)) = path.map_err(|_| Problem::not_found())?;
-    let place = app
-        .database
-        .page_visible_to(profile, RenditionId(rendition), number)
-        .await?;
-    let place = place.ok_or_else(Problem::not_found)?;
-    let Some(fingerprint) = place.fingerprint.clone() else {
-        return Err(Problem::page_unreadable());
-    };
-
+    let (place, fingerprint) = find(&app, profile, path).await?;
     let tag = format!("\"{fingerprint}-{}\"", place.entry);
-    // Clients ask every time, because the address stays when the file changes and the
-    // profile can lose access. The answer comes from the database, not the library disk.
-    let caching = [
-        (header::CACHE_CONTROL, "private, no-cache".to_owned()),
-        (header::ETAG, tag.clone()),
-    ];
+    let caching = caching(&tag);
     if has_tag(&headers, &tag) {
         return Ok((StatusCode::NOT_MODIFIED, caching).into_response());
     }
@@ -206,6 +194,94 @@ pub(crate) async fn page(
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
     ];
     Ok((caching, kind, image).into_response())
+}
+
+/// Get a thumbnail of a page
+///
+/// Makes a small JPEG of the page. The server doesn't keep it and makes one at a time, so
+/// ask only for what is on the screen and stop waiting for what isn't there any more. The
+/// answer has an `ETag`, and a client that sends it back in `If-None-Match` gets 304 when
+/// the page is still the same.
+#[utoipa::path(
+    get,
+    path = "/api/v1/renditions/{id}/pages/{number}/thumbnail",
+    tag = "library",
+    params(
+        ("id" = String, Path, description = "The ID of the rendition"),
+        ("number" = u32, Path, description = "The number of the page in reading order, from 0"),
+        ("X-Profile-Id" = Option<String>, Header, description = "The profile that reads. Only a device limited to one profile can leave it out"),
+        ("If-None-Match" = Option<String>, Header, description = "The `ETag` of the thumbnail that the client has"),
+    ),
+    responses(
+        (status = 200, description = "A JPEG that fits in 240 × 360 pixels. A page more than twice as tall as wide is cut to its top", body = inline(Image), content_type = "image/jpeg",
+            headers(("ETag" = String, description = "Changes when the thumbnail changes"))),
+        (status = 304, description = "The client has the thumbnail already"),
+        (status = 400, description = "The account has no such profile", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 401, description = "No valid token", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 403, description = "The device can use only another profile", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 404, description = "There is no such page, the profile can't read it, or the server can't make a thumbnail of it (`no-thumbnail`)", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 500, description = "The page is damaged or too large", body = Problem,
+            content_type = "application/problem+json"),
+        (status = 503, description = "The file is gone or changed after the last scan. The client can try again later", body = Problem,
+            content_type = "application/problem+json"),
+    ),
+)]
+pub(crate) async fn page_thumbnail(
+    State(app): State<Arc<App>>,
+    Profile(profile): Profile,
+    path: Result<extract::Path<(Id, u32)>, PathRejection>,
+    headers: HeaderMap,
+) -> Result<Response, Problem> {
+    let (place, fingerprint) = find(&app, profile, path).await?;
+    let tag = format!("\"{fingerprint}-{}-t{THUMBNAIL_RULES}\"", place.entry);
+    let caching = caching(&tag);
+    if has_tag(&headers, &tag) {
+        return Ok((StatusCode::NOT_MODIFIED, caching).into_response());
+    }
+
+    let image = in_turn(&app.thumbnails, move || {
+        let page = read(&place, &fingerprint)?;
+        make_page_thumbnail(&page).map_err(|error| match error {
+            ThumbnailError::Unsupported | ThumbnailError::TooLarge => Problem::no_thumbnail(),
+            _ => Problem::page_unreadable(),
+        })
+    });
+    let image = image.await??;
+    let kind = [
+        (header::CONTENT_TYPE, "image/jpeg"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ];
+    Ok((caching, kind, image).into_response())
+}
+
+/// Where the page is, and the fingerprint of its archive.
+async fn find(
+    app: &App,
+    profile: ProfileId,
+    path: Result<extract::Path<(Id, u32)>, PathRejection>,
+) -> Result<(PagePlace, String), Problem> {
+    let extract::Path((Id(rendition), number)) = path.map_err(|_| Problem::not_found())?;
+    let place = app
+        .database
+        .page_visible_to(profile, RenditionId(rendition), number)
+        .await?;
+    let place = place.ok_or_else(Problem::not_found)?;
+    let fingerprint = place.fingerprint.clone();
+    let fingerprint = fingerprint.ok_or_else(Problem::page_unreadable)?;
+    Ok((place, fingerprint))
+}
+
+/// Clients ask every time, because the address stays when the file changes and the profile
+/// can lose access. The answer comes from the database, not the library disk.
+fn caching(tag: &str) -> [(HeaderName, String); 2] {
+    [
+        (header::CACHE_CONTROL, "private, no-cache".to_owned()),
+        (header::ETAG, tag.to_owned()),
+    ]
 }
 
 /// Whether the client has the page with this tag.

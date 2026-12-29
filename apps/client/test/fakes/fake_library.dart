@@ -50,6 +50,9 @@ class FakeLibrary {
   /// Pages that are wider than high. The server knows it only from
   /// [measuredPages], and the images say it for the others.
   final widePages = <int>{};
+
+  /// Pages in a format that the server makes no thumbnails of.
+  Set<int> withoutThumbnail = {};
   int measuredPages = 0;
 
   /// Whether the format has fixed pages. The app can't open others yet.
@@ -279,6 +282,8 @@ class FakeLibrary {
       ),
       ['works', final id] => _fullWork(_find(id)),
       ['renditions', final id] => _rendition(_find(id)),
+      ['renditions', _, 'pages', final page, 'thumbnail'] =>
+        withoutThumbnail.contains(int.parse(page)) ? null : _picture,
       ['renditions', _, 'pages', final page]
           when widePages.contains(int.parse(page)) =>
         _widePicture,

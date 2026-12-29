@@ -7,8 +7,10 @@ import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/covers.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/full_screen.dart';
+import 'package:bayun/data/page_thumbnails.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
+import 'package:bayun/features/reader/page_grid.dart';
 import 'package:bayun/features/reader/page_layout.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
@@ -325,6 +327,17 @@ class _ReaderState extends ConsumerState<_Reader> {
     _goTo(page);
   }
 
+  Future<void> _choosePage() async {
+    final page = await showPageGrid(
+      context,
+      thumbnails: ref.read(pageThumbnailsProvider(_reading.rendition.id)),
+      pageCount: _reading.pageCount,
+      current: _screens[_screenOf(_reading.page)],
+      isRightToLeft: _reading.isRightToLeft,
+    );
+    if (page != null && mounted) _jump(page);
+  }
+
   /// 1 for forward and -1 for back.
   void _turn(int direction) {
     _startFullScreen();
@@ -413,6 +426,8 @@ class _ReaderState extends ConsumerState<_Reader> {
         ? l10n.pageOf(first + 1, pageCount)
         : l10n.pagesOf(first + 1, last + 1, pageCount);
     final comics = ref.watch(comicRepositoryProvider);
+    // Also without the menu, so that they stay while the comic is open.
+    final thumbnails = ref.watch(pageThumbnailsProvider(rendition.id));
     final place = _place;
     final title = place?.title ?? work.title;
     final detail = place == null
@@ -554,6 +569,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                 onClose: () => _close(context),
                 onSettings: () =>
                     unawaited(showReaderSettings(context, work.id)),
+                thumbnails: thumbnails,
+                onThumbnails: () => unawaited(_choosePage()),
                 isFullScreen: ref.watch(fullScreenProvider),
                 onFullScreen: _toggleFullScreen,
                 onPage: _goTo,

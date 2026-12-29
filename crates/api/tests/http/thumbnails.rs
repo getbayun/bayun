@@ -57,6 +57,63 @@ fn address<'a>(cover: &'a Value, size: &str) -> TestResult<&'a str> {
 }
 
 #[tokio::test]
+async fn a_page_has_a_thumbnail_when_someone_asks() -> TestResult {
+    let (reader, _) = with_comics(COMICS).await?;
+    let id = reader.rendition("lantern").await?;
+    let path = reader.file("Moon-Lantern/Moon-Lantern 001.cbz");
+    let page = picture(200)?;
+    let images = [
+        ("1.png", &*page),
+        ("2.avif", b"\0\0\0\x20ftypavif\0\0\0\0"),
+        ("3.png", &page[..60]),
+    ];
+    archive(path.clone(), &images)?;
+    reader.server.scans.start().await?;
+    let address = |page: &str| format!("/api/v1/renditions/{id}/pages/{page}/thumbnail");
+
+    // Until the scan ends, the file isn't the one that the server knows.
+    let wait = async {
+        loop {
+            let (status, headers, image) = reader.image(&address("0")).await?;
+            if status == 200 {
+                return TestResult::Ok((headers, image));
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let (headers, image) = timeout(Duration::from_secs(60), wait).await??;
+    assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    let image = image::load_from_memory_with_format(&image, ImageFormat::Jpeg)?;
+    assert_eq!((image.width(), image.height()), (240, 360));
+
+    for (page, status, problem) in [
+        ("1", 404, "no-thumbnail"),
+        ("2", 500, "page-unreadable"),
+        ("3", 404, "not-found"),
+        ("x", 404, "not-found"),
+    ] {
+        let address = address(page);
+        let answer = reader.get(address.trim_start_matches("/api/v1/")).await?;
+        assert_eq!(kind(&answer), (status, problem), "{page}");
+    }
+
+    // The client has it, so neither the disk nor any work is needed.
+    reader.server.scans.stop().await;
+    fs::remove_file(path)?;
+    let known = Request::builder()
+        .uri(address("0"))
+        .header(header::AUTHORIZATION, format!("Bearer {}", reader.token))
+        .header("X-Profile-Id", reader.server.profile.0.to_string())
+        .header(header::IF_NONE_MATCH, &headers[header::ETAG]);
+    let (status, _, body) = reader.server.raw(known.body(Body::empty())?).await?;
+    assert_eq!((status, &*body), (304, &b""[..]));
+    assert_eq!(reader.image(&address("0")).await?.0, 503);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_series_has_the_cover_of_its_first_work_that_has_one() -> TestResult {
     let (reader, libraries) = with_comics(COMICS).await?;
     // Other files hold no images. The first volume is one of them.
