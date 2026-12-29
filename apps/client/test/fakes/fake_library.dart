@@ -44,6 +44,9 @@ class FakeLibrary {
   /// Whether files say that they are read from right to left.
   bool isRightToLeft = false;
 
+  /// Whether the pages make a vertical strip.
+  bool isStrip = false;
+
   /// Pages that are wider than high. The server knows it only from
   /// [measuredPages], and the images say it for the others.
   final widePages = <int>{};
@@ -157,7 +160,11 @@ class FakeLibrary {
     ],
     'page_settings': hasFixedPages
         ? {
-            'mode': isRightToLeft ? 'right_to_left' : 'left_to_right',
+            'mode': isStrip
+                ? 'vertical_strip'
+                : isRightToLeft
+                ? 'right_to_left'
+                : 'left_to_right',
             'mode_source': 'file',
             'first_page_alone': true,
             'first_page_alone_source': 'default',

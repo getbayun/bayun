@@ -642,5 +642,13 @@
         "type": "int"
       }
     }
+  },
+  "scrollBack": "Scroll back",
+  "@scrollBack": {
+    "description": "A button for a screen reader that moves a vertical strip by almost a screen."
+  },
+  "scrollForward": "Scroll forward",
+  "@scrollForward": {
+    "description": "A button for a screen reader that moves a vertical strip by almost a screen."
   }
 }

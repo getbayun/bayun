@@ -122,5 +122,7 @@
   "pages": "Strony",
   "problemPage": "Nie da się pokazać tej strony",
   "problemFormat": "Aplikacja nie otwiera jeszcze tego formatu",
-  "pagesOf": "Strony {first}–{last} z {count}"
+  "pagesOf": "Strony {first}–{last} z {count}",
+  "scrollBack": "Przewiń wstecz",
+  "scrollForward": "Przewiń dalej"
 }

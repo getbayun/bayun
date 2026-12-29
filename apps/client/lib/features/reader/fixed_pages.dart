@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:async';
 import 'dart:math';
 
-import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/features/reader/page_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows a document of images, one or two pages at a time. It doesn't know
@@ -123,28 +122,13 @@ class FixedPagesState extends State<FixedPages> {
     for (final screen in widget.screens.skip(max(0, widget.screen - 1))) {
       if (screen.first > last) break;
       for (final page in screen) {
-        final image = _image(page, isHalf: screen.length > 1);
-        // The page itself says when it can't be shown, so nobody waits here.
-        // ignore: discarded_futures
-        precacheImage(image, context, onError: (_, _) {});
-        _measure(page, image);
+        loadPage(
+          _image(page, isHalf: screen.length > 1),
+          context,
+          onSize: (size) => widget.onSize(page, size),
+        );
       }
     }
-  }
-
-  void _measure(int page, ImageProvider image) {
-    final stream = image.resolve(createLocalImageConfiguration(context));
-    late final ImageStreamListener listener;
-    listener = ImageStreamListener((info, _) {
-      final size = Size(info.image.width / 1, info.image.height / 1);
-      info.dispose();
-      stream.removeListener(listener);
-      // It can come at once, while widgets are being built.
-      scheduleMicrotask(() {
-        if (mounted) widget.onSize(page, size);
-      });
-    }, onError: (_, _) => stream.removeListener(listener));
-    stream.addListener(listener);
   }
 
   /// Decoded only as large as someone sees it, because a whole page can take
@@ -266,7 +250,7 @@ class FixedPagesState extends State<FixedPages> {
                     children: [
                       for (final page in screen)
                         Expanded(
-                          child: _Page(
+                          child: PageImage(
                             key: ValueKey(page),
                             _image(
                               page,
@@ -288,100 +272,4 @@ class FixedPagesState extends State<FixedPages> {
       );
     },
   );
-}
-
-class _Page extends StatefulWidget {
-  const new(
-    this.image, {
-    required this.alignment,
-    required this.onBroken,
-    super.key,
-  });
-
-  final ImageProvider image;
-  final Alignment alignment;
-  final void Function({required bool isBroken}) onBroken;
-
-  @override
-  State<_Page> createState() => _PageState();
-}
-
-class _PageState extends State<_Page> {
-  int _attempt = 0;
-
-  Future<void> _tryAgain() async {
-    await widget.image.evict();
-    if (mounted) setState(() => _attempt++);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Image(
-      key: ValueKey(_attempt),
-      image: widget.image,
-      fit: BoxFit.contain,
-      alignment: widget.alignment,
-      width: double.infinity,
-      height: double.infinity,
-      // Shows the page until the sharper one comes.
-      gaplessPlayback: true,
-      // Nobody can describe it, and the reader says which page it is.
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, _) => frame == null
-          ? Center(child: LoadingIndicator(semanticsLabel: l10n.loading))
-          : child,
-      errorBuilder: (context, _, _) => _Broken(
-        onRetry: () => unawaited(_tryAgain()),
-        onBroken: widget.onBroken,
-      ),
-    );
-  }
-}
-
-class _Broken extends StatefulWidget {
-  const new({required this.onRetry, required this.onBroken});
-
-  final VoidCallback onRetry;
-  final void Function({required bool isBroken}) onBroken;
-
-  @override
-  State<_Broken> createState() => _BrokenState();
-}
-
-class _BrokenState extends State<_Broken> {
-  @override
-  void initState() {
-    super.initState();
-    _say(isBroken: true);
-  }
-
-  @override
-  void dispose() {
-    _say(isBroken: false);
-    super.dispose();
-  }
-
-  /// The reader can't change while its widgets are being built.
-  void _say({required bool isBroken}) {
-    final onBroken = widget.onBroken;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => onBroken(isBroken: isBroken),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text(l10n.problemPage),
-          FilledButton(onPressed: widget.onRetry, child: Text(l10n.retry)),
-        ],
-      ),
-    );
-  }
 }

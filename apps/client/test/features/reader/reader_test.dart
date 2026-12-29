@@ -3,6 +3,9 @@
 import 'dart:math';
 
 import 'package:bayun/features/reader/fixed_pages.dart';
+import 'package:bayun/features/reader/page_image.dart';
+import 'package:bayun/features/reader/page_strip.dart';
+import 'package:bayun/features/reader/reader_screen.dart';
 import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +66,7 @@ void main() {
   int page(WidgetTester tester) => pages(tester).single;
 
   Future<void> tapAt(WidgetTester tester, double share) async {
-    final size = tester.getSize(find.byType(FixedPages));
+    final size = tester.getSize(find.byType(ReaderScreen));
     await tester.tapAt(Offset(size.width * share, size.height / 2));
     await settle(tester, first: 400);
   }
@@ -484,6 +487,186 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowRight);
         expect(pages(tester), expected);
       }
+    });
+  });
+
+  testWidgets('the slider has dots only when they fit', (tester) async {
+    SliderTickMarkShape? dots() => tester
+        .widget<SliderTheme>(
+          find
+              .ancestor(
+                of: find.byType(Slider),
+                matching: find.byType(SliderTheme),
+              )
+              .first,
+        )
+        .data
+        .tickMarkShape;
+
+    // The comic has 40 pages.
+    await start(tester);
+    expect(dots(), SliderTickMarkShape.noTickMark);
+    tester.view.physicalSize = const Size(900, 600);
+    await settle(tester);
+    expect(dots(), isNot(SliderTickMarkShape.noTickMark));
+  });
+
+  group('a strip', () {
+    setUp(() => server.library.isStrip = true);
+
+    void saved(int page) =>
+        server.library.put(Uri.parse('/api/v1/renditions/13/progress'), {
+          'position': {'type': 'page', 'index': page},
+        });
+
+    int middle(WidgetTester tester) =>
+        tester.widget<PageStrip>(find.byType(PageStrip)).page + 1;
+
+    ScrollPosition position(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+    double topOf(WidgetTester tester, int page) => tester
+        .getTopLeft(
+          find.byWidgetPredicate(
+            (widget) => widget is Center && widget.key == ValueKey(page - 1),
+            skipOffstage: false,
+          ),
+        )
+        .dy;
+
+    testWidgets('scrolls without gaps and saves the page in the middle', (
+      tester,
+    ) async {
+      // The pages are as wide as the screen, so each is 900 high.
+      await start(tester, size: const Size(600, 900));
+      expect(middle(tester), 1);
+      expect(topOf(tester, 2), 900);
+      await tester.drag(find.byType(PageStrip), const Offset(0, -500));
+      await settle(tester);
+      expect(middle(tester), 2);
+      await tester.pump(const Duration(seconds: 2));
+      expect(sentPages(), [1]);
+    });
+
+    testWidgets('a tap moves by a little less than a screen', (tester) async {
+      server.library.isRightToLeft = true;
+      await start(tester, size: const Size(600, 900));
+      await tapAt(tester, 0.8);
+      expect(position(tester).pixels, 0.85 * 900);
+      await tapAt(tester, 0.1);
+      expect(position(tester).pixels, 0);
+      await tapAt(tester, 0.1);
+      expect(position(tester).pixels, 0);
+      expect(middle(tester), 1);
+    });
+
+    testWidgets('jumps to both ends and grows in both directions', (
+      tester,
+    ) async {
+      await start(tester, size: const Size(600, 900));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(middle(tester), 40);
+      expect(topOf(tester, 40), 0);
+      await tapAt(tester, 0.1);
+      expect(topOf(tester, 40), 0.85 * 900);
+      expect(middle(tester), 39);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(middle(tester), 1);
+      expect(topOf(tester, 1), 0);
+    });
+
+    testWidgets('opens at the last place', (tester) async {
+      saved(9);
+      await start(tester, size: const Size(600, 900));
+      expect(middle(tester), 10);
+      expect(topOf(tester, 10), 0);
+    });
+
+    testWidgets('a page before the place that gets its height moves nothing', (
+      tester,
+    ) async {
+      server.library.widePages.addAll({7, 8, 12});
+      saved(9);
+      await start(tester, size: const Size(600, 900));
+      expect(topOf(tester, 10), 0);
+      await tapAt(tester, 0.1);
+      // Page 9 is 400 high, and the start of the comic is far above.
+      expect(topOf(tester, 9), 0.85 * 900 - 400);
+      expect(middle(tester), 9);
+    });
+
+    testWidgets('stays at its place when the screen turns', (tester) async {
+      saved(9);
+      await start(tester, size: const Size(600, 900));
+      await tester.drag(find.byType(PageStrip), const Offset(0, -200));
+      await settle(tester);
+      final before = middle(tester);
+      tester.view.physicalSize = const Size(900, 600);
+      await settle(tester);
+      expect(middle(tester), before);
+      // The strip isn't wider than comfortable on a wide screen.
+      expect(tester.getSize(find.byType(PageImage).first).width, 720);
+    });
+
+    testWidgets('two fingers zoom in at their place', (tester) async {
+      await start(tester, size: const Size(600, 900));
+      await tapAt(tester, 0.8);
+      final pixels = position(tester).pixels;
+      const place = Offset(300, 300);
+      final one = await tester.startGesture(place - const Offset(50, 0));
+      final two = await tester.startGesture(place + const Offset(50, 0));
+      for (var i = 0; i < 10; i++) {
+        await one.moveBy(const Offset(-10, 0));
+        await two.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+      await one.up();
+      await two.up();
+      await settle(tester);
+      final strip = find.byType(CustomScrollView);
+      final zoom = tester.getRect(strip).width / 600;
+      expect(zoom, greaterThan(2));
+      // What was under the fingers is still there.
+      final now =
+          position(tester).pixels +
+          (place.dy - tester.getRect(strip).top) / zoom;
+      expect(now, moreOrLessEquals(pixels + place.dy, epsilon: 1));
+    });
+
+    testWidgets('a zoomed strip can be moved to its start', (tester) async {
+      await start(tester, size: const Size(600, 900));
+      Future<void> tapTwice() async {
+        for (var i = 0; i < 2; i++) {
+          await tester.tapAt(const Offset(300, 450));
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        await settle(tester);
+      }
+
+      await tapTwice();
+      expect(topOf(tester, 1), lessThan(-100));
+      await tester.drag(find.byType(PageStrip), const Offset(0, 2000));
+      await settle(tester);
+      expect(topOf(tester, 1), moreOrLessEquals(0));
+      await tapTwice();
+      expect(topOf(tester, 1), 0);
+      expect(tester.getRect(find.byType(CustomScrollView)).width, 600);
+    });
+
+    testWidgets('the slider stands at the side and down leads forward', (
+      tester,
+    ) async {
+      await start(tester, size: const Size(600, 900));
+      final slider = tester.getRect(find.byType(Slider));
+      expect(slider.height, greaterThan(slider.width));
+      expect(slider.center.dx, greaterThan(500));
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(middle(tester), 3);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(middle(tester), 2);
     });
   });
 

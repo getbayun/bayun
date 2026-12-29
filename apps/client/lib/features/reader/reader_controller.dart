@@ -23,16 +23,17 @@ class Reading {
 
   int get pageCount => rendition.pages.length;
 
-  /// Whether it is wider than high. `null` when the server doesn't know yet.
-  bool? isWide(int page) => switch (rendition.pages[page]) {
-    PageSize(:final width?, :final height?) => width > height,
+  /// The width divided by the height. `null` when the server doesn't know yet.
+  double? ratioOf(int page) => switch (rendition.pages[page]) {
+    PageSize(:final width?, :final height?) => width / height,
     _ => null,
   };
 
   /// Whether the app has a way to show it.
   bool get isSupported => rendition.pageSettings != null && pageCount > 0;
 
-  // shortcut: a vertical strip is shown as pages until the reader has strips.
+  bool get isStrip => rendition.pageSettings?.mode == ReadingMode.verticalStrip;
+
   bool get isRightToLeft =>
       rendition.pageSettings?.mode == ReadingMode.rightToLeft;
 }
