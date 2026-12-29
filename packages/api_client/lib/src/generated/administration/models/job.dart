@@ -10,9 +10,9 @@ import 'job_result.dart';
 import 'job_state.dart';
 import 'progress.dart';
 
-abstract final class _Scalar170 {
+abstract final class _Scalar188 {
   static mapped1.String read(Object? value) {
-    if (!_matches45(value) || value == null) {
+    if (!_matches48(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -20,16 +20,16 @@ abstract final class _Scalar170 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches45(wire)) {
+    if (!_matches48(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar174 {
+abstract final class _Scalar192 {
   static mapped1.String read(Object? value) {
-    if (!_matches46(value) || value == null) {
+    if (!_matches49(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -37,7 +37,7 @@ abstract final class _Scalar174 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches46(wire)) {
+    if (!_matches49(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -103,12 +103,12 @@ class Job {
       folder: json["folder"] as String?,
       id: switch (json["id"]) {
         null => null,
-        final item => _Scalar170.read(item),
+        final item => _Scalar188.read(item),
       },
       kind: JobKind.fromJson(json["kind"]),
       libraryId: switch (json["library_id"]) {
         null => null,
-        final item => _Scalar174.read(item),
+        final item => _Scalar192.read(item),
       },
       progress: json["progress"] == null
           ? null
@@ -178,12 +178,12 @@ class Job {
     "folder": this.folder,
     "id": switch (this.id) {
       null => null,
-      final item => _Scalar170.write(item),
+      final item => _Scalar188.write(item),
     },
     "kind": this.kind.toJson(),
     "library_id": switch (this.libraryId) {
       null => null,
-      final item => _Scalar174.write(item),
+      final item => _Scalar192.write(item),
     },
     "progress": this.progress?.toJson(),
     "result": this.result?.toJson(),
@@ -193,6 +193,6 @@ class Job {
   };
 }
 
-bool _matches45(Object? value) => (_matches2(value));
+bool _matches48(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches46(Object? value) => (_matches2(value));
+bool _matches49(Object? value) => (_matches2(value));

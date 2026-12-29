@@ -9,9 +9,9 @@ import 'kind.dart';
 import 'quiet_hours.dart';
 import 'scan_interval.dart';
 
-abstract final class _Scalar33 {
+abstract final class _Scalar45 {
   static mapped1.String read(Object? value) {
-    if (!_matches17(value) || value == null) {
+    if (!_matches20(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -19,7 +19,7 @@ abstract final class _Scalar33 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches17(wire)) {
+    if (!_matches20(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -51,7 +51,7 @@ class ChangeLibrary {
       defaultKind: json.containsKey("default_kind")
           ? Kind.fromJson(json["default_kind"])
           : null,
-      name: json.containsKey("name") ? _Scalar33.read(json["name"]) : null,
+      name: json.containsKey("name") ? _Scalar45.read(json["name"]) : null,
       quietHours: json.containsKey("quiet_hours")
           ? (
               value: json["quiet_hours"] == null
@@ -97,7 +97,7 @@ class ChangeLibrary {
     if (this.name != null)
       "name": switch (this.name) {
         null => null,
-        final item => _Scalar33.write(item),
+        final item => _Scalar45.write(item),
       },
     if (this.quietHours case final record?)
       "quiet_hours": record.value?.toJson(),
@@ -107,7 +107,7 @@ class ChangeLibrary {
   };
 }
 
-bool _matches17(Object? value) => (_matches8(value));
+bool _matches20(Object? value) => (_matches8(value));
 bool _matches8(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&

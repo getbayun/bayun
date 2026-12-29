@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar29 {
+abstract final class _Scalar41 {
   static mapped1.String read(Object? value) {
-    if (!_matches15(value) || value == null) {
+    if (!_matches18(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar29 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches15(wire)) {
+    if (!_matches18(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar30 {
+abstract final class _Scalar42 {
   static mapped1.String read(Object? value) {
-    if (!_matches16(value) || value == null) {
+    if (!_matches19(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar30 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches16(wire)) {
+    if (!_matches19(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -61,10 +61,10 @@ class ChangeAccount {
       isAdmin: json.containsKey("is_admin") ? json["is_admin"] as bool : null,
       libraryIds: json.containsKey("library_ids")
           ? (json["library_ids"] as List<Object?>)
-                .map((item) => _Scalar29.read(item))
+                .map((item) => _Scalar41.read(item))
                 .toList()
           : null,
-      login: json.containsKey("login") ? _Scalar30.read(json["login"]) : null,
+      login: json.containsKey("login") ? _Scalar42.read(json["login"]) : null,
     );
   }
 
@@ -84,19 +84,19 @@ class ChangeAccount {
     if (this.isAdmin != null) "is_admin": this.isAdmin,
     if (this.libraryIds != null)
       "library_ids": this.libraryIds
-          ?.map((item) => _Scalar29.write(item))
+          ?.map((item) => _Scalar41.write(item))
           .toList(),
     if (this.login != null)
       "login": switch (this.login) {
         null => null,
-        final item => _Scalar30.write(item),
+        final item => _Scalar42.write(item),
       },
   };
 }
 
-bool _matches15(Object? value) => (_matches2(value));
+bool _matches18(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches16(Object? value) => (_matches6(value));
+bool _matches19(Object? value) => (_matches6(value));
 bool _matches6(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&

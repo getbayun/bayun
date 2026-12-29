@@ -8,9 +8,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import 'edition.dart';
 import 'place_in_series.dart';
 
-abstract final class _Scalar153 {
+abstract final class _Scalar171 {
   static mapped1.String read(Object? value) {
-    if (!_matches43(value) || value == null) {
+    if (!_matches46(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -18,7 +18,7 @@ abstract final class _Scalar153 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches43(wire)) {
+    if (!_matches46(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -54,7 +54,7 @@ class FullWork {
           .map((item) => Edition.fromJson(item as Map<String, Object?>))
           .toList(),
       firstPublished: json["first_published"] as String?,
-      id: _Scalar153.read(json["id"]),
+      id: _Scalar171.read(json["id"]),
       series: (json["series"] as List<Object?>)
           .map((item) => PlaceInSeries.fromJson(item as Map<String, Object?>))
           .toList(),
@@ -96,11 +96,11 @@ class FullWork {
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "editions": this.editions.map((item) => item.toJson()).toList(),
     "first_published": this.firstPublished,
-    "id": _Scalar153.write(this.id),
+    "id": _Scalar171.write(this.id),
     "series": this.series.map((item) => item.toJson()).toList(),
     "title": this.title,
   };
 }
 
-bool _matches43(Object? value) => (_matches2(value));
+bool _matches46(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

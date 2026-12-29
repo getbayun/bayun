@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar37 {
+abstract final class _Scalar49 {
   static mapped1.String read(Object? value) {
-    if (!_matches18(value) || value == null) {
+    if (!_matches21(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar37 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches18(wire)) {
+    if (!_matches21(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar38 {
+abstract final class _Scalar50 {
   static mapped1.String read(Object? value) {
-    if (!_matches20(value) || value == null) {
+    if (!_matches23(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar38 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches20(wire)) {
+    if (!_matches23(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -54,8 +54,8 @@ class QuietHours {
       throw ArgumentError('Unexpected JSON property.');
     }
     return QuietHours(
-      from: _Scalar37.read(json["from"]),
-      to: _Scalar38.read(json["to"]),
+      from: _Scalar49.read(json["from"]),
+      to: _Scalar50.read(json["to"]),
     );
   }
 
@@ -68,17 +68,17 @@ class QuietHours {
   static const _knownKeys = <String>{"from", "to"};
 
   Map<String, Object?> toJson() => {
-    "from": _Scalar37.write(this.from),
-    "to": _Scalar38.write(this.to),
+    "from": _Scalar49.write(this.from),
+    "to": _Scalar50.write(this.to),
   };
 }
 
-bool _matches18(Object? value) => (_matches19(value));
-bool _matches19(Object? value) =>
+bool _matches21(Object? value) => (_matches22(value));
+bool _matches22(Object? value) =>
     (value is! String ||
         (RegExp(
           "^([01][0-9]|2[0-3]):[0-5][0-9]\$",
           unicode: true,
         ).hasMatch(value))) &&
     ((value is String));
-bool _matches20(Object? value) => (_matches19(value));
+bool _matches23(Object? value) => (_matches22(value));

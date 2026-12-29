@@ -8,9 +8,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import 'cover.dart';
 import 'reading_progress.dart';
 
-abstract final class _Scalar114 {
+abstract final class _Scalar130 {
   static mapped1.String read(Object? value) {
-    if (!_matches41(value) || value == null) {
+    if (!_matches44(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -18,7 +18,7 @@ abstract final class _Scalar114 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches41(wire)) {
+    if (!_matches44(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -53,7 +53,7 @@ class Rendition {
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
       format: json["format"] as String,
-      id: _Scalar114.read(json["id"]),
+      id: _Scalar130.read(json["id"]),
       pageCount: json["page_count"] as int,
       progress: ReadingProgress.fromJson(
         json["progress"] as Map<String, Object?>,
@@ -94,11 +94,11 @@ class Rendition {
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "cover": this.cover?.toJson(),
     "format": this.format,
-    "id": _Scalar114.write(this.id),
+    "id": _Scalar130.write(this.id),
     "page_count": this.pageCount,
     "progress": this.progress.toJson(),
   };
 }
 
-bool _matches41(Object? value) => (_matches2(value));
+bool _matches44(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

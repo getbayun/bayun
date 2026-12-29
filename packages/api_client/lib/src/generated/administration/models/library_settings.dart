@@ -9,9 +9,9 @@ import 'kind.dart';
 import 'quiet_hours.dart';
 import 'scan_interval.dart';
 
-abstract final class _Scalar201 {
+abstract final class _Scalar219 {
   static mapped1.String read(Object? value) {
-    if (!_matches48(value) || value == null) {
+    if (!_matches51(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -19,7 +19,7 @@ abstract final class _Scalar201 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches48(wire)) {
+    if (!_matches51(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -56,7 +56,7 @@ class LibrarySettings {
     }
     return LibrarySettings(
       defaultKind: Kind.fromJson(json["default_kind"]),
-      id: _Scalar201.read(json["id"]),
+      id: _Scalar219.read(json["id"]),
       name: json["name"] as String,
       quietHours: json["quiet_hours"] == null
           ? null
@@ -102,7 +102,7 @@ class LibrarySettings {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "default_kind": this.defaultKind.toJson(),
-    "id": _Scalar201.write(this.id),
+    "id": _Scalar219.write(this.id),
     "name": this.name,
     "quiet_hours": this.quietHours?.toJson(),
     "root_path": this.rootPath,
@@ -110,5 +110,5 @@ class LibrarySettings {
   };
 }
 
-bool _matches48(Object? value) => (_matches2(value));
+bool _matches51(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

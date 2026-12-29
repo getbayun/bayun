@@ -14,6 +14,7 @@ mod ids;
 mod jobs;
 mod jumps;
 mod libraries;
+mod page_settings;
 mod page_sizes;
 mod placement;
 mod problems;
@@ -50,6 +51,7 @@ pub use ids::{
 pub use jobs::{BackupOutcome, FinishedJob, FinishedWork, JobFilter, Outcome, ScanCounts};
 pub use jumps::{LetterPlace, RangePlace};
 pub use libraries::{Library, LibraryChange, NewLibrary};
+pub use page_settings::{PageSettings, SettingsOfRendition, SettingsOwner};
 pub use page_sizes::{PageSize, UnmeasuredPages};
 pub use placement::{CataloguedFile, ComicPlace, SeriesFolder, SeriesPlace};
 pub use problems::FileProblem;

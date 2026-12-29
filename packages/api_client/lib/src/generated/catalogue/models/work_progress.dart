@@ -7,9 +7,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import 'position.dart';
 
-abstract final class _Scalar241 {
+abstract final class _Scalar259 {
   static mapped1.String read(Object? value) {
-    if (!_matches53(value) || value == null) {
+    if (!_matches56(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -17,16 +17,16 @@ abstract final class _Scalar241 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches53(wire)) {
+    if (!_matches56(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar242 {
+abstract final class _Scalar260 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches54(value) || value == null) {
+    if (!_matches57(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -34,7 +34,7 @@ abstract final class _Scalar242 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches54(wire)) {
+    if (!_matches57(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -70,8 +70,8 @@ class WorkProgress {
     isRead: json["is_read"] as bool,
     pageCount: json["page_count"] as int,
     position: Position.fromJson(json["position"] as Map<String, Object?>),
-    renditionId: _Scalar241.read(json["rendition_id"]),
-    updatedAt: _Scalar242.read(json["updated_at"]),
+    renditionId: _Scalar259.read(json["rendition_id"]),
+    updatedAt: _Scalar260.read(json["updated_at"]),
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -115,12 +115,12 @@ class WorkProgress {
     "is_read": this.isRead,
     "page_count": this.pageCount,
     "position": this.position.toJson(),
-    "rendition_id": _Scalar241.write(this.renditionId),
-    "updated_at": _Scalar242.write(this.updatedAt),
+    "rendition_id": _Scalar259.write(this.renditionId),
+    "updated_at": _Scalar260.write(this.updatedAt),
   };
 }
 
-bool _matches53(Object? value) => (_matches2(value));
+bool _matches56(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches54(Object? value) => (_matches34(value));
-bool _matches34(Object? value) => ((value is String));
+bool _matches57(Object? value) => (_matches37(value));
+bool _matches37(Object? value) => ((value is String));

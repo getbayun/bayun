@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar381 {
+abstract final class _Scalar403 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches68(value) || value == null) {
+    if (!_matches71(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -15,7 +15,7 @@ abstract final class _Scalar381 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches68(wire)) {
+    if (!_matches71(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -33,7 +33,7 @@ class StartReading {
     if (json.keys.any((key) => !_knownKeys.contains(key))) {
       throw ArgumentError('Unexpected JSON property.');
     }
-    return StartReading(startedAt: _Scalar381.read(json["started_at"]));
+    return StartReading(startedAt: _Scalar403.read(json["started_at"]));
   }
 
   /// When the person asked for it.
@@ -42,9 +42,9 @@ class StartReading {
   static const _knownKeys = <String>{"started_at"};
 
   Map<String, Object?> toJson() => {
-    "started_at": _Scalar381.write(this.startedAt),
+    "started_at": _Scalar403.write(this.startedAt),
   };
 }
 
-bool _matches68(Object? value) => (_matches34(value));
-bool _matches34(Object? value) => ((value is String));
+bool _matches71(Object? value) => (_matches37(value));
+bool _matches37(Object? value) => ((value is String));

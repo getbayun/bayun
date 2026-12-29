@@ -8,9 +8,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import '../../administration/models/other_title.dart';
 import 'cover.dart';
 
-abstract final class _Scalar315 {
+abstract final class _Scalar337 {
   static mapped1.String read(Object? value) {
-    if (!_matches61(value) || value == null) {
+    if (!_matches64(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -18,7 +18,7 @@ abstract final class _Scalar315 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches61(wire)) {
+    if (!_matches64(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -74,7 +74,7 @@ class SeriesDetails {
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
       firstYear: json["first_year"] as int?,
-      id: _Scalar315.read(json["id"]),
+      id: _Scalar337.read(json["id"]),
       lastYear: json["last_year"] as int?,
       readCount: json["read_count"] as int,
       title: json["title"] as String,
@@ -140,7 +140,7 @@ class SeriesDetails {
     "chapter_count": this.chapterCount,
     "cover": this.cover?.toJson(),
     "first_year": this.firstYear,
-    "id": _Scalar315.write(this.id),
+    "id": _Scalar337.write(this.id),
     "last_year": this.lastYear,
     "read_count": this.readCount,
     "title": this.title,
@@ -150,5 +150,5 @@ class SeriesDetails {
   };
 }
 
-bool _matches61(Object? value) => (_matches2(value));
+bool _matches64(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

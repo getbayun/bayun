@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT mode, first_page_alone AS \"first_page_alone: bool\" FROM page_setting\n           WHERE profile_id = ? AND series_id IS ? AND work_id IS ? AND library_id IS ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "mode",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page_setting",
+            "name": "mode"
+          }
+        }
+      },
+      {
+        "name": "first_page_alone: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "page_setting",
+            "name": "first_page_alone"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "74739eda86fdb8ab20f654b0118e185265554416c8c8b14aed23c3d53d3c405b"
+}

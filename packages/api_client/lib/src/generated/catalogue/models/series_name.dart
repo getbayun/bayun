@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar221 {
+abstract final class _Scalar239 {
   static mapped1.String read(Object? value) {
-    if (!_matches51(value) || value == null) {
+    if (!_matches54(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,7 +15,7 @@ abstract final class _Scalar221 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches51(wire)) {
+    if (!_matches54(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -34,7 +34,7 @@ class SeriesName {
   });
 
   factory SeriesName.fromJson(Map<String, Object?> json) => SeriesName(
-    id: _Scalar221.read(json["id"]),
+    id: _Scalar239.read(json["id"]),
     title: json["title"] as String,
     additionalProperties: {
       for (final entry in json.entries)
@@ -55,10 +55,10 @@ class SeriesName {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar221.write(this.id),
+    "id": _Scalar239.write(this.id),
     "title": this.title,
   };
 }
 
-bool _matches51(Object? value) => (_matches2(value));
+bool _matches54(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

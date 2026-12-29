@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar84 {
+abstract final class _Scalar100 {
   static mapped1.String read(Object? value) {
-    if (!_matches37(value) || value == null) {
+    if (!_matches40(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar84 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches37(wire)) {
+    if (!_matches40(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar86 {
+abstract final class _Scalar102 {
   static mapped1.String read(Object? value) {
-    if (!_matches38(value) || value == null) {
+    if (!_matches41(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar86 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches38(wire)) {
+    if (!_matches41(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -54,9 +54,9 @@ class DuplicateFile {
   });
 
   factory DuplicateFile.fromJson(Map<String, Object?> json) => DuplicateFile(
-    libraryId: _Scalar84.read(json["library_id"]),
+    libraryId: _Scalar100.read(json["library_id"]),
     path: json["path"] as String,
-    workId: _Scalar86.read(json["work_id"]),
+    workId: _Scalar102.read(json["work_id"]),
     additionalProperties: {
       for (final entry in json.entries)
         if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -79,12 +79,12 @@ class DuplicateFile {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "library_id": _Scalar84.write(this.libraryId),
+    "library_id": _Scalar100.write(this.libraryId),
     "path": this.path,
-    "work_id": _Scalar86.write(this.workId),
+    "work_id": _Scalar102.write(this.workId),
   };
 }
 
-bool _matches37(Object? value) => (_matches2(value));
+bool _matches40(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches38(Object? value) => (_matches2(value));
+bool _matches41(Object? value) => (_matches2(value));

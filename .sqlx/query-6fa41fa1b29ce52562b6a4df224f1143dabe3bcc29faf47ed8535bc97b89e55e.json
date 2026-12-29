@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO page_setting (profile_id, series_id, work_id, library_id, mode,\n                                             first_page_alone)\n                 VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "6fa41fa1b29ce52562b6a4df224f1143dabe3bcc29faf47ed8535bc97b89e55e"
+}

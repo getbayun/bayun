@@ -7,9 +7,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../administration/models/number_unit.dart';
 
-abstract final class _Scalar160 {
+abstract final class _Scalar178 {
   static mapped1.String read(Object? value) {
-    if (!_matches44(value) || value == null) {
+    if (!_matches47(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -17,7 +17,7 @@ abstract final class _Scalar160 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches44(wire)) {
+    if (!_matches47(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -51,7 +51,7 @@ class PlaceInSeries {
       numberUnit: json["number_unit"] == null
           ? null
           : NumberUnit.fromJson(json["number_unit"]),
-      seriesId: _Scalar160.read(json["series_id"]),
+      seriesId: _Scalar178.read(json["series_id"]),
       title: json["title"] as String,
       additionalProperties: {
         for (final entry in json.entries)
@@ -85,10 +85,10 @@ class PlaceInSeries {
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "number": this.number,
     "number_unit": this.numberUnit?.toJson(),
-    "series_id": _Scalar160.write(this.seriesId),
+    "series_id": _Scalar178.write(this.seriesId),
     "title": this.title,
   };
 }
 
-bool _matches44(Object? value) => (_matches2(value));
+bool _matches47(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

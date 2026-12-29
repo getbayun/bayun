@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT edition.work_id AS \"work: WorkId\", file.library_id AS \"library: LibraryId\",\n                      (SELECT series.id\n                       FROM series_work JOIN series ON series.id = series_work.series_id\n                       WHERE series_work.work_id = edition.work_id\n                       ORDER BY series.sort_title, series.id LIMIT 1) AS \"series?: SeriesId\"\n               FROM file\n               JOIN rendition ON rendition.id = file.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               WHERE file.rendition_id = ?2 AND file.missing_since IS NULL\n                 AND +file.library_id IN (\n                     SELECT library_id FROM visible_library WHERE profile_id = ?1)\n               ORDER BY file.replaced_by IS NOT NULL, file.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "work: WorkId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "work_id"
+          }
+        }
+      },
+      {
+        "name": "library: LibraryId",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "file",
+            "name": "library_id"
+          }
+        }
+      },
+      {
+        "name": "series?: SeriesId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "668871f4800ae449508e91929d9e2a18352a489dba6b50ca4c662b434f87c8e6"
+}

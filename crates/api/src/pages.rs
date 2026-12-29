@@ -18,6 +18,7 @@ use utoipa::ToSchema;
 
 use crate::{
     App, in_turn,
+    page_settings::AppliedSettings,
     problem::Problem,
     reading::{ReadingProgress, current},
     request::{PathId, Profile},
@@ -47,6 +48,9 @@ pub(crate) struct FullRendition {
     pages: Vec<PageSize>,
     /// Where the profile is in it.
     progress: ReadingProgress,
+    /// How the profile reads it, or `null` when it has no fixed pages, such as an EPUB.
+    #[schema(required)]
+    page_settings: Option<AppliedSettings>,
 }
 
 /// The dimensions of a page in pixels, as in the header of the image. Both are `null` until
@@ -96,6 +100,11 @@ pub(crate) async fn rendition(
         .rendition_visible_to(profile, RenditionId(id))
         .await?;
     let rendition = rendition.ok_or_else(Problem::not_found)?;
+    let settings = app
+        .database
+        .settings_of_rendition(profile, RenditionId(id))
+        .await?;
+    let settings = settings.ok_or_else(Problem::not_found)?;
     if !rendition.are_pages_measured {
         app.scans.measure_pages(rendition.file);
     }
@@ -115,6 +124,10 @@ pub(crate) async fn rendition(
         cover: rendition.cover.map(Into::into),
         pages: pages.collect(),
         progress: current(&app, profile, RenditionId(id)).await?,
+        page_settings: rendition
+            .format
+            .has_fixed_pages()
+            .then(|| AppliedSettings::new(&settings, rendition.right_to_left)),
     }))
 }
 
