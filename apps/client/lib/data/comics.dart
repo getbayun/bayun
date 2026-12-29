@@ -62,7 +62,10 @@ class ComicRepository {
 
   /// The image of a page, counted from 0, not larger than [within].
   ImageProvider page(String rendition, int number, Size within) => ServerImage(
-    Uri.parse('$_server/api/v1/renditions/$rendition/pages/$number'),
+    // Flutter can't show JPEG XL (ADR-0075).
+    Uri.parse(
+      '$_server/api/v1/renditions/$rendition/pages/$number?convert_jxl=true',
+    ),
     _file,
     within: within,
   );

@@ -98,6 +98,12 @@ void main() {
     expect(find.text('Volume 2'), findsOneWidget);
     expect(find.text('Page 12 of 40'), findsOneWidget);
     expect(find.byType(MainNavigation), findsNothing);
+    final pages = server.requests.where(
+      (request) => request.url.path.contains('/pages/'),
+    );
+    expect(pages.map((request) => request.url.query).toSet(), {
+      'convert_jxl=true',
+    });
 
     await close(tester);
     expect(addressOf(tester), '/series/1?q=sen');

@@ -12,18 +12,19 @@ use axum::{
 };
 use bayun_domain::Format;
 use bayun_formats::{
-    PageError, THUMBNAIL_RULES, ThumbnailError, image_type, make_page_thumbnail, read_page,
+    PageError, THUMBNAIL_RULES, ThumbnailError, image_type, make_page_thumbnail, page_to_jpeg,
+    read_page,
 };
 use bayun_storage::{PagePlace, ProfileId, RenditionId};
-use serde::Serialize;
-use utoipa::ToSchema;
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     App, in_turn,
     page_settings::AppliedSettings,
     problem::Problem,
     reading::{ReadingProgress, current},
-    request::{PathId, Profile},
+    request::{PathId, Profile, Query},
     thumbnails::Cover,
     values::{Id, Kind},
 };
@@ -139,9 +140,28 @@ pub(crate) async fn rendition(
 #[expect(dead_code, reason = "only describes the answer")]
 struct Image(Vec<u8>);
 
+/// The kind of file that not every client can show.
+const JPEG_XL: &str = "image/jxl";
+
+/// The version of how pages are converted. It has to grow when they come out different.
+const CONVERSION: u32 = 1;
+
+/// How to send a page.
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PageQuery {
+    /// For a client that can't show JPEG XL: such a page comes as a JPEG, which takes the
+    /// server time and lowers the quality. Pages in other formats don't change.
+    #[serde(default)]
+    #[param(required = false)]
+    convert_jxl: bool,
+}
+
 /// Get a page
 ///
-/// Sends the original image from the archive. The answer has an `ETag`, and a client that
+/// Sends the original image from the archive, unless the client asks for JPEG XL to be
+/// converted. The answer has an `ETag`, and a client that
 /// sends it back in `If-None-Match` gets 304 when the page is still the same.
 #[utoipa::path(
     get,
@@ -150,6 +170,7 @@ struct Image(Vec<u8>);
     params(
         ("id" = String, Path, description = "The ID of the rendition"),
         ("number" = u32, Path, description = "The number of the page in reading order, from 0"),
+        PageQuery,
         ("X-Profile-Id" = Option<String>, Header, description = "The profile that reads. Only a device limited to one profile can leave it out"),
         ("If-None-Match" = Option<String>, Header, description = "The `ETag` of the page that the client has"),
     ),
@@ -157,7 +178,7 @@ struct Image(Vec<u8>);
         (status = 200, description = "The image. Its format is in `Content-Type`", body = inline(Image), content_type = "image/*",
             headers(("ETag" = String, description = "Changes when the page changes"))),
         (status = 304, description = "The client has the page already"),
-        (status = 400, description = "The account has no such profile", body = Problem,
+        (status = 400, description = "A parameter is wrong or the account has no such profile", body = Problem,
             content_type = "application/problem+json"),
         (status = 401, description = "No valid token", body = Problem,
             content_type = "application/problem+json"),
@@ -175,19 +196,33 @@ pub(crate) async fn page(
     State(app): State<Arc<App>>,
     Profile(profile): Profile,
     path: Result<extract::Path<(Id, u32)>, PathRejection>,
+    Query(query): Query<PageQuery>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let (place, fingerprint) = find(&app, profile, path).await?;
-    let tag = format!("\"{fingerprint}-{}\"", place.entry);
+    let media_type = image_type(&place.name).unwrap_or("application/octet-stream");
+    let is_converted = query.convert_jxl && media_type == JPEG_XL;
+    let tag = if is_converted {
+        format!("\"{fingerprint}-{}-j{CONVERSION}\"", place.entry)
+    } else {
+        format!("\"{fingerprint}-{}\"", place.entry)
+    };
     let caching = caching(&tag);
     if has_tag(&headers, &tag) {
         return Ok((StatusCode::NOT_MODIFIED, caching).into_response());
     }
 
-    let media_type = image_type(&place.name).unwrap_or("application/octet-stream");
     // shortcut: a slow client keeps its page in memory after the turn, stream large pages
     // if that fills the memory of a small server.
-    let image = in_turn(&app.reading, move || read(&place, &fingerprint)).await??;
+    let (media_type, image) = if is_converted {
+        let image = in_turn(&app.converting, move || {
+            page_to_jpeg(&read(&place, &fingerprint)?).map_err(|_| Problem::page_unreadable())
+        });
+        ("image/jpeg", image.await??)
+    } else {
+        let image = in_turn(&app.reading, move || read(&place, &fingerprint));
+        (media_type, image.await??)
+    };
     let kind = [
         (header::CONTENT_TYPE, media_type),
         // The archive is from an untrusted source, so its image has to stay an image.

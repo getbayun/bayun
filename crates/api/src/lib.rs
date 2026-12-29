@@ -57,6 +57,10 @@ const PAGES_READ_AT_ONCE: usize = 4;
 /// their own turns (ADR-0093).
 const THUMBNAILS_MADE_AT_ONCE: usize = 1;
 
+/// Each takes as much as a thumbnail. Someone waits for it, so it doesn't stand in the same
+/// line.
+const PAGES_CONVERTED_AT_ONCE: usize = 1;
+
 /// What the handlers share.
 struct App {
     database: Database,
@@ -66,6 +70,7 @@ struct App {
     hashing: Arc<Semaphore>,
     reading: Arc<Semaphore>,
     thumbnails: Arc<Semaphore>,
+    converting: Arc<Semaphore>,
 }
 
 impl App {
@@ -202,6 +207,7 @@ pub fn router(database: Database, scans: Scans, trusted_proxies: &[IpAddr]) -> R
         hashing: Arc::new(Semaphore::new(HASHED_AT_ONCE)),
         reading: Arc::new(Semaphore::new(PAGES_READ_AT_ONCE)),
         thumbnails: Arc::new(Semaphore::new(THUMBNAILS_MADE_AT_ONCE)),
+        converting: Arc::new(Semaphore::new(PAGES_CONVERTED_AT_ONCE)),
     };
     let (router, _) = routes().split_for_parts();
     router

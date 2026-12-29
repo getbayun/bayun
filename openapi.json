@@ -2229,7 +2229,7 @@
           "library"
         ],
         "summary": "Get a page",
-        "description": "Sends the original image from the archive. The answer has an `ETag`, and a client that\nsends it back in `If-None-Match` gets 304 when the page is still the same.",
+        "description": "Sends the original image from the archive, unless the client asks for JPEG XL to be\nconverted. The answer has an `ETag`, and a client that\nsends it back in `If-None-Match` gets 304 when the page is still the same.",
         "operationId": "page",
         "parameters": [
           {
@@ -2250,6 +2250,15 @@
               "type": "integer",
               "format": "int32",
               "minimum": 0
+            }
+          },
+          {
+            "name": "convert_jxl",
+            "in": "query",
+            "description": "For a client that can't show JPEG XL: such a page comes as a JPEG, which takes the\nserver time and lowers the quality. Pages in other formats don't change.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -2302,7 +2311,7 @@
             "description": "The client has the page already"
           },
           "400": {
-            "description": "The account has no such profile",
+            "description": "A parameter is wrong or the account has no such profile",
             "content": {
               "application/problem+json": {
                 "schema": {

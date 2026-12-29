@@ -253,7 +253,8 @@ class CatalogueClient {
 
   /// Get a page
   ///
-  /// Sends the original image from the archive. The answer has an `ETag`, and a client that
+  /// Sends the original image from the archive, unless the client asks for JPEG XL to be
+  /// converted. The answer has an `ETag`, and a client that
   /// sends it back in `If-None-Match` gets 304 when the page is still the same.
   Future<List<int>> page({
     Map<String, Object?> extra = const {
@@ -276,6 +277,10 @@ class CatalogueClient {
 
     /// The number of the page in reading order, from 0
     required int number,
+
+    /// For a client that can't show JPEG XL: such a page comes as a JPEG, which takes the
+    /// server time and lowers the quality. Pages in other formats don't change.
+    bool? convertJxl,
 
     /// The profile that reads. Only a device limited to one profile can leave it out
     String? xProfileId,
@@ -301,6 +306,14 @@ class CatalogueClient {
               "/pages/" +
               Uri.encodeComponent(number.toString())),
     );
+    final _query = _httpQuery(<String, Object?>{
+      if (convertJxl != null) "convert_jxl": convertJxl,
+    });
+    if (_query.isNotEmpty) {
+      _url = _url.replace(
+        query: [_url.query, _query].where((s) => s.isNotEmpty).join('&'),
+      );
+    }
     final request = http.AbortableRequest(
       "GET",
       _url,
