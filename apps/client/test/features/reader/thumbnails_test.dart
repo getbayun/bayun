@@ -116,6 +116,14 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await open(tester);
       expect(find.text('20'), findsOne);
+      final place = find.descendant(
+        of: tile(20).last,
+        matching: find.byType(ColoredBox),
+      );
+      final panel = tester.widget<Material>(
+        find.ancestor(of: place, matching: find.byType(Material)).first,
+      );
+      expect(tester.widget<ColoredBox>(place).color, isNot(panel.color));
       await tester.tap(find.byTooltip('Close'));
       await settle(tester);
     }

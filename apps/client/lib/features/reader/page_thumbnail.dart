@@ -54,7 +54,8 @@ class _PageThumbnailState extends State<PageThumbnail> {
   Widget build(BuildContext context) {
     final empty = SizedBox.expand(
       child: ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        // The containers of the theme all have the colour of the panel.
+        color: Theme.of(context).colorScheme.surface,
       ),
     );
     return AspectRatio(
