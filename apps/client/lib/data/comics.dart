@@ -60,10 +60,11 @@ class ComicRepository {
     );
   }
 
-  /// The image of a page, counted from 0.
-  ImageProvider page(String rendition, int number) => ServerImage(
+  /// The image of a page, counted from 0, not larger than [within].
+  ImageProvider page(String rendition, int number, Size within) => ServerImage(
     Uri.parse('$_server/api/v1/renditions/$rendition/pages/$number'),
     _file,
+    within: within,
   );
 
   Future<Uint8List> _file(Uri address) {

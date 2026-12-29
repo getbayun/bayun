@@ -27,7 +27,9 @@ class PageStrip extends StatefulWidget {
   /// The page in the middle of the screen, counted from 0. Another one than the
   /// strip has said makes it jump there.
   final int page;
-  final ImageProvider Function(int page) imageOf;
+
+  /// The image of a page, not larger than a size in real pixels.
+  final ImageProvider Function(int page, Size within) imageOf;
 
   /// The width divided by the height, `null` until the image says it.
   final double? Function(int page) ratioOf;
@@ -198,10 +200,9 @@ class PageStripState extends State<PageStrip> {
   /// Decoded only as wide as someone sees it.
   ImageProvider _image(int page) {
     final pixels = _width * MediaQuery.devicePixelRatioOf(context);
-    return ResizeImage(
-      widget.imageOf(page),
-      width: max(1, (pixels * (_zoom > 1 ? _zoomedDetail : 1)).ceil()),
-      policy: ResizeImagePolicy.fit,
+    return widget.imageOf(
+      page,
+      Size(pixels * (_zoom > 1 ? _zoomedDetail : 1), double.infinity),
     );
   }
 
