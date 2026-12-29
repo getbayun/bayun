@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/web_version.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
@@ -27,6 +28,8 @@ Future<void> main() async {
     unawaited(container.read(accountRepositoryProvider).renewCookie());
   }
   unawaited(container.read(updatesProvider.notifier).checkDaily());
+  // It has to know from the start which version runs.
+  container.read(webVersionProvider);
   runApp(
     UncontrolledProviderScope(container: container, child: const BayunApp()),
   );

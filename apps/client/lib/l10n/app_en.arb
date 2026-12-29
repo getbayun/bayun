@@ -493,6 +493,14 @@
   "@updatesTitle": {
     "description": "Button in the settings and title of the screen with the version of the app."
   },
+  "newWebVersion": "There is a new version",
+  "@newWebVersion": {
+    "description": "In a browser, when the server has a newer app. The button Refresh is next to it."
+  },
+  "refresh": "Refresh",
+  "@refresh": {
+    "description": "A button that loads the page of the web app again to get its new version."
+  },
   "updateAvailable": "New version {version}",
   "@updateAvailable": {
     "description": "Button in the settings and a heading, when there is an update.",

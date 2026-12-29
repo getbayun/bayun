@@ -59,6 +59,45 @@ test("every screen has an address, a title and a way back", async ({ page }) => 
   await expect(heading(page, "Library")).toBeAttached();
 });
 
+test("a new version waits for the person to refresh", async ({ page }) => {
+  const isCheck = (request) =>
+    request.method() === "HEAD" && request.url().endsWith("/main.dart.js");
+  const first = page.waitForResponse((answer) => isCheck(answer.request()));
+  await open(page, "/settings");
+  const tag = (await first).headers().etag;
+  expect(tag).toBeTruthy();
+
+  const comeBackLater = () =>
+    page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 3_600_000;
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+    });
+  const second = page.waitForResponse((answer) => isCheck(answer.request()));
+  await comeBackLater();
+  expect((await second).headers().etag).toBe(tag);
+  const refresh = page.getByRole("button", { name: "Refresh" });
+  await expect(refresh).toHaveCount(0);
+
+  await page.route("**/main.dart.js", (route) =>
+    isCheck(route.request())
+      ? route.fulfill({ headers: { etag: '"another"' } })
+      : route.continue(),
+  );
+  await comeBackLater();
+  await expect(refresh).toBeAttached();
+  expect(await axe(page)).toEqual([]);
+  await page.unroute("**/main.dart.js");
+  const reload = page.waitForEvent("load");
+  await tabTo(page, refresh);
+  await page.keyboard.press("Enter");
+  await reload;
+  await expect(heading(page, "Settings")).toBeAttached();
+  expect(page.url()).toMatch(/8321\/settings$/);
+  await expect(refresh).toHaveCount(0);
+});
+
 test.describe("without a connection", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
