@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/features/reader/edge_colors.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/reader_screen.dart';
@@ -261,6 +262,23 @@ void main() {
           .color,
       Palette.light.text,
     );
+  });
+
+  testWidgets('the edges of a page can fill the space around it', (
+    tester,
+  ) async {
+    Finder edges() => find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is EdgePainter,
+    );
+    for (final isStrip in [false, true]) {
+      server.library.isStrip = isStrip;
+      await start(tester, size: wide);
+      await open(tester);
+      await choose(tester, 'Background around the page', 'Dark');
+      expect(edges(), findsNothing);
+      await choose(tester, 'Background around the page', 'Page edges');
+      expect(edges(), findsWidgets);
+    }
   });
 
   testWidgets('pages turn without an animation', (tester) async {

@@ -158,6 +158,7 @@
   "pageBackground": "Tło wokół strony",
   "dark": "Ciemne",
   "light": "Jasne",
+  "fromEdges": "Z krawędzi",
   "pageAnimation": "Animacja zmiany strony",
   "zoomOut": "Oddalanie poniżej rozmiaru ekranu",
   "sliderSide": "Strona suwaka",

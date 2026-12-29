@@ -245,9 +245,13 @@ class _DeviceSettings extends ConsumerWidget {
           ),
         _Choice(
           label: l10n.pageBackground,
-          values: {false: l10n.dark, true: l10n.light},
-          selected: now.isLight,
-          onChanged: (value) => change(now.copyWith(isLight: value)),
+          values: {
+            PageBackground.dark: l10n.dark,
+            PageBackground.light: l10n.light,
+            PageBackground.automatic: l10n.fromEdges,
+          },
+          selected: now.background,
+          onChanged: (value) => change(now.copyWith(background: value)),
         ),
         _Choice(
           label: l10n.pageAnimation,

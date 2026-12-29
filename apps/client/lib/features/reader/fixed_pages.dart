@@ -18,6 +18,7 @@ class FixedPages extends StatefulWidget {
     required this.imageOf,
     required this.isRightToLeft,
     required this.canZoomOut,
+    required this.hasEdgeColors,
     required this.onScreen,
     required this.onSize,
     required this.onBroken,
@@ -37,6 +38,9 @@ class FixedPages extends StatefulWidget {
 
   /// Whether a page can get smaller than the screen.
   final bool canZoomOut;
+
+  /// Whether the space around a page takes the colours of its edges.
+  final bool hasEdgeColors;
 
   /// Someone swiped to another one of the [screens].
   final ValueChanged<int> onScreen;
@@ -172,6 +176,7 @@ class FixedPagesState extends State<FixedPages> {
           _image(page, isHalf: screen.length > 1),
           context,
           onSize: (size) => widget.onSize(page, size),
+          hasEdgeColors: widget.hasEdgeColors,
         );
       }
     }
@@ -301,6 +306,7 @@ class FixedPagesState extends State<FixedPages> {
                               isZoomed: isCurrent && _zoom > 1,
                             ),
                             alignment: _alignment(screen, page),
+                            hasEdgeColors: widget.hasEdgeColors,
                             onBroken: ({required isBroken}) =>
                                 widget.onBroken(page, isBroken: isBroken),
                           ),
