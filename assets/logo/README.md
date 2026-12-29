@@ -13,6 +13,7 @@ One cat in two versions (ADR-0056):
 | `svg/logo-engraving-*.svg` | engraving with the wordmark |
 | `png/` | the same marks as PNG |
 | `android/res` | adaptive, single-colour and notification icons; copy to `android/app/src/main/res` |
+| `apps/client/android/app/src/dev/res` | the icons of Bayun Dev (ADR-0094): the same cat on `#EDB53A`, with a dark strip and "DEV" in Sofia Sans Condensed |
 | `ios/AppIcon-1024.png` | one size for Xcode, no transparency |
 | `web/` | favicon, PWA and apple-touch-icon |
 

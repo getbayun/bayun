@@ -246,6 +246,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # Bayun Dev counts the changes
       - name: Install Flutter
         run: .github/install-flutter.sh
       - name: Install packages
@@ -265,5 +266,9 @@ jobs:
             -alias test -keyalg RSA -keysize 2048 -dname CN=Test
           certificate=$(keytool -list -keystore "$RUNNER_TEMP/test.p12" -storepass "$KEYSTORE_PASSWORD" |
             sed -n 's/^Certificate fingerprint (SHA-256): //p')
-          bash release/sign.sh "$RUNNER_TEMP/test.p12" "$certificate"
+          .github/release/sign.sh release "$RUNNER_TEMP/test.p12" "$certificate"
           cat signed/app.json
+      - name: Build Bayun Dev
+        run: |
+          .github/release/build.sh "$(.github/release/early.sh)"
+          cat release/app.json

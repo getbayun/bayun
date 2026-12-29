@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +13,7 @@ class NarrowScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Title(
-    title: '$title · Bayun',
+    title: '$title · $appName',
     color: Theme.of(context).colorScheme.primary,
     child: Scaffold(
       body: SafeArea(

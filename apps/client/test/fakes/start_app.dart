@@ -2,6 +2,7 @@
 
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/updates.dart';
@@ -37,6 +38,7 @@ Future<void> startApp(
   Size size = const Size(360, 640),
   String address = '/',
   FakeUpdates? updates,
+  bool isDev = false,
   FakeScreenSettingsStore? screenSettings,
   bool settles = true,
 }) async {
@@ -59,6 +61,7 @@ Future<void> startApp(
           screenSettings ?? FakeScreenSettingsStore(),
         ),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
+        isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),
         appInstallerProvider.overrideWithValue(updates?.installer),
         if (updates != null) ...[

@@ -26,6 +26,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // Bayun Dev installs next to Bayun and has early versions (ADR-0094).
+    flavorDimensions += "app"
+    productFlavors {
+        create("stable") {
+            dimension = "app"
+            manifestPlaceholders["appName"] = "Bayun"
+        }
+        create("dev") {
+            dimension = "app"
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appName"] = "Bayun Dev"
+        }
+    }
+
     buildTypes {
         release {
             // GitHub signs releases in a separate job, so that Gradle never sees the key (ADR-0088).

@@ -54,6 +54,16 @@ class FakeServer {
           'latest': 'https://github.com/latest/app.json',
         }),
         'https://github.com/latest/app.json' => _json(200, release),
+        'https://getbayun.com/app/dev.json' => _json(200, {
+          'latest': 'https://github.com/early/app.json',
+        }),
+        'https://github.com/early/app.json' => _json(200, {
+          ...release,
+          'version': '0.2.1-dev.7',
+          'changes': {
+            'en': ['An early change'],
+          },
+        }),
         _ => throw http.ClientException('no answer'),
       };
     }

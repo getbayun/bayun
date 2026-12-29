@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_layout.dart';
@@ -373,7 +374,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       ),
     ];
     return Title(
-      title: '${[title, ?detail].join(', ')} · Bayun',
+      title: '${[title, ?detail].join(', ')} · $appName',
       color: Theme.of(context).colorScheme.primary,
       child: FocusScope(
         node: _focus,

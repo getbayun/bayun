@@ -36,6 +36,8 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # The other one is dev (ADR-0094).
+  default-flavor: stable
   generate: true
   uses-material-design: true
   licenses:

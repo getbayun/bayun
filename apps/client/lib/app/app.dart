@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/app/router.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,7 @@ class BayunApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'Bayun',
+    title: appName,
     theme: bayunTheme(Palette.light),
     darkTheme: bayunTheme(Palette.dark),
     localizationsDelegates: const [

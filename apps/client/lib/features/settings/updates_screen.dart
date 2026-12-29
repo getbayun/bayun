@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/updates.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
@@ -12,6 +13,9 @@ import 'package:bayun/shared/warning_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+final Uri _devApp = Uri.parse('https://github.com/getbayun/bayun-dev');
 
 /// The version of the app and the way to a newer one (ADR-0088).
 class UpdatesScreen extends ConsumerWidget {
@@ -81,6 +85,19 @@ class UpdatesScreen extends ConsumerWidget {
         onChanged: (isDaily) =>
             unawaited(controller.setDaily(isDaily: isDaily)),
       ),
+      if (!ref.watch(isDevProvider))
+        Semantics(
+          link: true,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.devApp),
+            subtitle: Text(l10n.devAppHint),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => unawaited(
+              launchUrl(_devApp, mode: LaunchMode.externalApplication),
+            ),
+          ),
+        ),
     ];
   }
 }
@@ -100,8 +117,11 @@ class _NewVersion extends ConsumerWidget {
       locale: l10n.localeName,
       decimalDigits: 0,
     ).format(release.size / 1000000);
-    final changes =
-        release.changes[l10n.localeName] ?? release.changes['en'] ?? const [];
+    // Early versions have them only in English. A screen reader has to know it.
+    final language = release.changes.containsKey(l10n.localeName)
+        ? l10n.localeName
+        : 'en';
+    final changes = release.changes[language] ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -121,7 +141,11 @@ class _NewVersion extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const ExcludeSemantics(child: Text('•  ')),
-                Expanded(child: Text(change)),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(text: change, locale: Locale(language)),
+                  ),
+                ),
               ],
             ),
           ),

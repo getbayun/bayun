@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Signs the packages from the folder of this script and adds their size and checksum to app.json.
-# It runs without the repository, away from Gradle and its plugins (ADR-0088).
-# Usage: sign.sh <keystore> <SHA-256 of its certificate>, with the password in KEYSTORE_PASSWORD
+# Signs the packages from a folder and adds their size and checksum to app.json.
+# It runs away from Gradle and its plugins (ADR-0088), and comes from the repository,
+# so that they can't change it (ADR-0094).
+# Usage: sign.sh <folder> <keystore> <SHA-256 of its certificate>, with the password in KEYSTORE_PASSWORD
 # The folder "signed" gets the files of the release.
 set -euo pipefail
 
-keystore=$1
+unsigned=$1
+keystore=$2
 # As keytool prints it, but apksigner writes it without colons and in small letters.
-certificate=$(tr -d : <<< "$2" | tr '[:upper:]' '[:lower:]')
-unsigned=$(dirname "$0")
+certificate=$(tr -d : <<< "$3" | tr '[:upper:]' '[:lower:]')
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort --version-sort | tail -1)
 
 rm -rf signed
