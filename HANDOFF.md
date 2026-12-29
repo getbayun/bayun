@@ -97,7 +97,7 @@ bayun/
 | 0041 | Reading history | Accepted |
 | 0042 | Detecting file changes | Accepted |
 | 0043 | Backups | Accepted |
-| 0044 | Reader settings | Proposed |
+| 0044 | Reader settings | Accepted |
 | 0045 | Online metadata | Proposed |
 | 0046 | Review queue for new files | Proposed |
 | 0047 | Bookmarks, highlights and notes | Proposed |
