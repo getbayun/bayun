@@ -135,7 +135,8 @@ void main() {
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
-    await mouse.addPointer(location: Offset.zero);
+    // Below the row.
+    await mouse.addPointer(location: const Offset(0, 800));
     for (final width in [360.0, 411.0, 800.0, 1280.0]) {
       tester.view
         ..devicePixelRatio = 1
