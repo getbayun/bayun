@@ -39,6 +39,9 @@ class PageThumbnails {
 
   Uint8List? ready(int page) => _files[page];
 
+  /// Whether the server said that it can't make it.
+  bool isMissing(int page) => _missing.contains(page);
+
   /// `null` when there is none or it can't come now. When [gone] completes, the
   /// server doesn't have to make it any more.
   Future<Uint8List?> load(int page, {required Future<void> gone}) async {

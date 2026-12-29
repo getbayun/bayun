@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+
+/// The outline of a bubble shaped like a drop: its tip points at a [place]
+/// along something, such as a strip of letters or a slider.
+///
+/// The bubble stands beside that thing, moved by [startOf], so that it stays
+/// whole at both ends.
+@immutable
+class DropShape extends ShapeBorder {
+  /// Creates a shape.
+  const new({
+    required this.place,
+    required this.length,
+    this.side = AxisDirection.right,
+    this.radius = double.infinity,
+  });
+
+  /// How far from the top or the left the tip points.
+  final double place;
+
+  /// How long the thing is along which the bubble moves.
+  final double length;
+
+  /// Where the tip is.
+  final AxisDirection side;
+
+  /// Of the corners. By default the ends are half circles.
+  final double radius;
+
+  /// How far the tip sticks out.
+  static const double tip = 14;
+
+  /// How much of both sides of the tip is rounded.
+  static const double _tipRounding = 5;
+
+  /// The top or left side of a bubble that takes [size] of the [length].
+  static double startOf(double place, double size, double length) =>
+      (place - size / 2).clamp(0, max(0, length - size));
+
+  @override
+  EdgeInsetsGeometry get dimensions => switch (side) {
+    AxisDirection.right => const EdgeInsets.only(right: tip),
+    AxisDirection.left => const EdgeInsets.only(left: tip),
+    AxisDirection.down => const EdgeInsets.only(bottom: tip),
+    AxisDirection.up => const EdgeInsets.only(top: tip),
+  };
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    // Drawn with the tip on the right, from the top left corner.
+    final isLying = axisDirectionToAxis(side) == Axis.horizontal;
+    final width = isLying ? rect.width : rect.height;
+    final height = isLying ? rect.height : rect.width;
+    final round = min(radius, min(height, width - tip) / 2);
+    final point = Offset(width, place - startOf(place, height, length));
+    // Lines from the tip touch the corners next to it without a bend.
+    final top = Offset(width - tip - round, round);
+    final bottom = Offset(top.dx, height - round);
+    double touching(Offset corner, int sign) {
+      final line = point - corner;
+      return line.direction + sign * acos(round / line.distance);
+    }
+
+    Offset beside(Offset corner, double angle) {
+      final line = corner + Offset.fromDirection(angle, round) - point;
+      return point + line / line.distance * _tipRounding;
+    }
+
+    Rect circle(Offset center) =>
+        Rect.fromCircle(center: center, radius: round);
+    final above = touching(top, -1);
+    final below = touching(bottom, 1);
+    final upper = beside(top, above);
+    final lower = beside(bottom, below);
+    final path = Path()
+      ..arcTo(circle(Offset(round, height - round)), pi / 2, pi / 2, true)
+      ..arcTo(circle(Offset(round, round)), pi, pi / 2, false)
+      ..arcTo(circle(top), -pi / 2, above + pi / 2, false)
+      ..lineTo(upper.dx, upper.dy)
+      ..quadraticBezierTo(point.dx, point.dy, lower.dx, lower.dy)
+      ..arcTo(circle(bottom), below, pi / 2 - below, false)
+      ..close();
+    final Rect(:left, top: up, :right, bottom: down) = rect;
+    // The numbers of a matrix go column by column.
+    return path.transform(
+      Float64List.fromList(switch (side) {
+        AxisDirection.right => [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          left,
+          up,
+          0,
+          1,
+        ],
+        AxisDirection.left => [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          right,
+          up,
+          0,
+          1,
+        ],
+        AxisDirection.down => [
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          left,
+          up,
+          0,
+          1,
+        ],
+        AxisDirection.up => [
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          left,
+          down,
+          0,
+          1,
+        ],
+      }),
+    );
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => DropShape(
+    place: place * t,
+    length: length * t,
+    side: side,
+    radius: radius * t,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is DropShape &&
+      other.place == place &&
+      other.length == length &&
+      other.side == side &&
+      other.radius == radius;
+
+  @override
+  int get hashCode => Object.hash(place, length, side, radius);
+}

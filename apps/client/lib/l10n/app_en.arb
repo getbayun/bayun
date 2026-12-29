@@ -868,6 +868,22 @@
   "@thumbnails": {
     "description": "A button in the reader and the title of the panel it opens, with small images of all pages."
   },
+  "noThumbnail": "No thumbnail",
+  "@noThumbnail": {
+    "description": "In place of a small image of a page when the server can't make it, for example because the page is too large. Under the logo, so it has to be short."
+  },
+  "pageRange": "Pages {first}–{last}",
+  "@pageRange": {
+    "description": "For a screen reader: a button over the small images of pages that leads to these pages. On the screen it has only the numbers.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
   "fullScreen": "Full screen",
   "@fullScreen": {
     "description": "A button in the reader that hides the bars of the browser."

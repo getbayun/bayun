@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:design/src/drop_shape.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -196,9 +197,13 @@ class _IndexStripState extends State<IndexStrip> {
                             name: name,
                             detail: detail,
                             isShown: _isBubbleShown,
-                            shape: _DropShape(
+                            shape: DropShape(
                               place: (widget.current + 0.5) * share,
-                              stripHeight: height,
+                              length: height,
+                              side: switch (Directionality.of(context)) {
+                                TextDirection.ltr => AxisDirection.right,
+                                TextDirection.rtl => AxisDirection.left,
+                              },
                             ),
                           ),
                         ),
@@ -344,7 +349,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(
                 24,
                 12,
-                24 + _DropShape.tipWidth,
+                24 + DropShape.tip,
                 12,
               ),
               child: Wrap(
@@ -369,11 +374,6 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// The top of a bubble of [height] that points at [place]. The whole bubble
-/// stays beside the strip, also at both ends.
-double _bubbleTop(double place, double height, double stripHeight) =>
-    (place - height / 2).clamp(0, max(0, stripHeight - height));
-
 /// Puts the bubble before the strip, at the height of the chosen place.
 class _BesidePlace extends SingleChildLayoutDelegate {
   const new(this.place, this.direction);
@@ -388,89 +388,10 @@ class _BesidePlace extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size childSize) => Offset(
     direction == TextDirection.ltr ? -childSize.width : size.width,
-    _bubbleTop(place, childSize.height, size.height),
+    DropShape.startOf(place, childSize.height, size.height),
   );
 
   @override
   bool shouldRelayout(_BesidePlace oldDelegate) =>
       place != oldDelegate.place || direction != oldDelegate.direction;
-}
-
-/// A drop lying on its side: its tip points at the chosen place on the strip.
-@immutable
-class _DropShape extends ShapeBorder {
-  const new({required this.place, required this.stripHeight});
-
-  /// How far below the top of the strip the tip is.
-  final double place;
-  final double stripHeight;
-
-  /// How far the tip sticks out.
-  static const double tipWidth = 14;
-
-  /// How much of both sides of the tip is rounded.
-  static const double _tipRounding = 5;
-
-  @override
-  EdgeInsetsGeometry get dimensions =>
-      const EdgeInsetsDirectional.only(end: tipWidth);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    // Drawn with the tip on the right, from the top left corner.
-    final height = rect.height;
-    final radius = min(height, rect.width - tipWidth) / 2;
-    final tip = Offset(
-      rect.width,
-      place - _bubbleTop(place, height, stripHeight),
-    );
-    // Lines from the tip touch the round end without a corner.
-    final end = Offset(rect.width - tipWidth - radius, height / 2);
-    final toTip = tip - end;
-    final spread = acos(radius / toTip.distance);
-    final above = toTip.direction - spread;
-    final below = toTip.direction + spread;
-    Offset beside(double angle) {
-      final line = end + Offset.fromDirection(angle, radius) - tip;
-      return tip + line / line.distance * _tipRounding;
-    }
-
-    final start = Rect.fromCircle(
-      center: Offset(radius, height / 2),
-      radius: radius,
-    );
-    final round = Rect.fromCircle(center: end, radius: radius);
-    final upper = beside(above);
-    final lower = beside(below);
-    final path = Path()
-      ..arcTo(start, pi / 2, pi, true)
-      ..arcTo(round, -pi / 2, above + pi / 2, false)
-      ..lineTo(upper.dx, upper.dy)
-      ..quadraticBezierTo(tip.dx, tip.dy, lower.dx, lower.dy)
-      ..arcTo(round, below, pi / 2 - below, false)
-      ..close();
-    if (textDirection != TextDirection.rtl) return path.shift(rect.topLeft);
-    final mirrored = Matrix4.diagonal3Values(-1, 1, 1);
-    return path.transform(mirrored.storage).shift(rect.topRight);
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) =>
-      _DropShape(place: place * t, stripHeight: stripHeight * t);
-
-  @override
-  bool operator ==(Object other) =>
-      other is _DropShape &&
-      other.place == place &&
-      other.stripHeight == stripHeight;
-
-  @override
-  int get hashCode => Object.hash(place, stripHeight);
 }

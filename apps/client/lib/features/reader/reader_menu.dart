@@ -3,6 +3,7 @@
 import 'package:bayun/data/page_thumbnails.dart';
 import 'package:bayun/features/reader/page_thumbnail.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,6 +75,10 @@ class _ReaderMenuState extends State<ReaderMenu> {
 
   /// Between the dots of two pages. With less they become a line.
   static const _dotSpace = 12;
+
+  /// How far from the end of the slider its handle stops: the space for the
+  /// ring around it and half of the height of the track.
+  static const _handleEnd = 32.0;
 
   /// The slider knows only the arrow up as more, but down leads forward.
   late final _verticalFocus = FocusNode(onKeyEvent: _press);
@@ -244,45 +249,67 @@ class _ReaderMenuState extends State<ReaderMenu> {
     );
   }
 
-  /// The page under the finger, next to it. A screen reader hears the slider.
+  /// The page under the finger, pointing at the handle. A screen reader hears
+  /// the slider.
   Widget _bubble(BuildContext context, int page) {
-    final place = page / (widget.pageCount - 1) * 2 - 1;
+    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
+    final share = page / (widget.pageCount - 1);
+    const space = 8.0;
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: Align(
-          alignment: widget.isStrip
-              ? Alignment(widget.isSliderLeft ? -1 : 1, place)
-              : Alignment(widget.isRightToLeft ? -place : place, 1),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
-              elevation: 3,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 4,
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 180),
-                        child: PageThumbnail(
-                          widget.thumbnails,
-                          page,
-                          key: ValueKey(page),
+        child: Padding(
+          padding: const EdgeInsets.all(space),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final length = widget.isStrip
+                  ? constraints.maxHeight
+                  : constraints.maxWidth;
+              // The slider of a strip has the same space around it, but the one
+              // at the bottom goes from side to side.
+              final end = widget.isStrip ? _handleEnd : _handleEnd - space;
+              final isMirrored = !widget.isStrip && widget.isRightToLeft;
+              final shape = DropShape(
+                place:
+                    end + (length - 2 * end) * (isMirrored ? 1 - share : share),
+                length: length,
+                side: !widget.isStrip
+                    ? AxisDirection.down
+                    : widget.isSliderLeft
+                    ? AxisDirection.left
+                    : AxisDirection.right,
+                radius: 24,
+              );
+              return CustomSingleChildLayout(
+                delegate: _AtHandle(shape),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: colorScheme.surfaceContainerHigh,
+                    shape: shape,
+                    shadows: kElevationToShadow[3],
+                  ),
+                  child: Padding(
+                    padding: shape.dimensions.add(const EdgeInsets.all(8)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 180),
+                            child: PageThumbnail(
+                              widget.thumbnails,
+                              page,
+                              key: ValueKey(page),
+                            ),
+                          ),
                         ),
-                      ),
+                        Text('${page + 1}', style: textTheme.titleMedium),
+                      ],
                     ),
-                    Text(
-                      '${page + 1}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -329,6 +356,38 @@ class _ReaderMenuState extends State<ReaderMenu> {
       ),
     ),
   );
+}
+
+/// Puts a bubble next to the handle that its shape points at.
+class _AtHandle extends SingleChildLayoutDelegate {
+  const new(this.shape);
+
+  final DropShape shape;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    double start(double child) =>
+        DropShape.startOf(shape.place, child, shape.length);
+    return switch (shape.side) {
+      AxisDirection.down => Offset(
+        start(childSize.width),
+        size.height - childSize.height,
+      ),
+      AxisDirection.up => Offset(start(childSize.width), 0),
+      AxisDirection.left => Offset(0, start(childSize.height)),
+      AxisDirection.right => Offset(
+        size.width - childSize.width,
+        start(childSize.height),
+      ),
+    };
+  }
+
+  @override
+  bool shouldRelayout(_AtHandle oldDelegate) => shape != oldDelegate.shape;
 }
 
 /// The track of the slider with a line where someone was before a jump.
