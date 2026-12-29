@@ -14,11 +14,15 @@ class StripPlace {
     required this.label,
     required this.name,
     required this.detail,
+    this.icon,
     this.startsGroup = false,
   });
 
   /// What the strip shows, such as "M" or "41".
   final String label;
+
+  /// Shown instead of the [label].
+  final IconData? icon;
 
   /// The whole name, such as "Volumes 41–50".
   final String name;
@@ -243,13 +247,13 @@ class _Labels extends StatelessWidget {
                 maxHeight: line,
                 child: index == current
                     ? _Label(
-                        place.label,
+                        place,
                         style.copyWith(color: colors.onPrimary),
                         background: colors.primary,
                       )
                     : index % step == 0 && (index - current).abs() >= step / 2
                     ? _Label(
-                        place.label,
+                        place,
                         style.copyWith(color: colors.onSurfaceVariant),
                       )
                     : _Dot(colors.onSurfaceVariant),
@@ -262,9 +266,9 @@ class _Labels extends StatelessWidget {
 }
 
 class _Label extends StatelessWidget {
-  const new(this.text, this.style, {this.background});
+  const new(this.place, this.style, {this.background});
 
-  final String text;
+  final StripPlace place;
   final TextStyle style;
   final Color? background;
 
@@ -279,7 +283,9 @@ class _Label extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(text, maxLines: 1, style: style),
+        child: place.icon == null
+            ? Text(place.label, maxLines: 1, style: style)
+            : Icon(place.icon, size: 16, color: style.color),
       ),
     ),
   );

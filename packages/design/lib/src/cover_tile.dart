@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:design/src/palette.dart';
@@ -238,7 +239,10 @@ class BookmarkPainter extends CustomPainter {
 
 /// One row of [CoverTile]s that scrolls sideways, also with a mouse. A short
 /// one, because it builds all of them for screen readers.
-class CoverRow extends StatelessWidget {
+///
+/// When not all tiles fit, the last one on the screen is cut in half, so that
+/// people see that there are more. A mouse also gets arrows.
+class CoverRow extends StatefulWidget {
   /// Creates a row with [padding] at its ends.
   const new({required this.tiles, required this.padding, super.key});
 
@@ -250,23 +254,110 @@ class CoverRow extends StatelessWidget {
 
   static const double _width = 128 + 2 * CoverTile.padding;
 
+  /// The width nearest to [_width] that shows a half of the last tile.
+  static double _widthFor(double width, double padding, int count) {
+    if (2 * padding + count * _width <= width) return _width;
+    final space = width - padding;
+    return space / (max(1, (space / _width - 0.5).round()) + 0.5);
+  }
+
   @override
-  Widget build(BuildContext context) => ScrollConfiguration(
-    // On the web and on computers Flutter lets only a finger drag a list.
-    behavior: ScrollConfiguration.of(context)
-        .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: padding),
-      child: Row(
-        children: [
-          for (final tile in tiles)
-            SizedBox(
-              width: _width,
-              height: CoverTile.heightAt(context, _width),
-              child: tile,
+  State<CoverRow> createState() => _CoverRowState();
+}
+
+class _CoverRowState extends State<CoverRow> {
+  final _scroll = ScrollController();
+  bool _hasMouse = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Moves by the tiles that are wholly on the screen.
+  void _move(int direction, double width) {
+    final ScrollPosition(:pixels, :viewportDimension, :maxScrollExtent) =
+        _scroll.position;
+    final step = max(1, viewportDimension ~/ width) * width;
+    final next = (pixels + direction * step).clamp(0.0, maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(next);
+    unawaited(
+      _scroll.animateTo(
+        next,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOutCubicEmphasized,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final CoverRow(:tiles, :padding) = widget;
+      final width = CoverRow._widthFor(
+        constraints.maxWidth,
+        padding,
+        tiles.length,
+      );
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hasMouse = true),
+        onExit: (_) => setState(() => _hasMouse = false),
+        child: Stack(
+          children: [
+            ScrollConfiguration(
+              // On the web and on computers Flutter lets only a finger drag a
+              // list.
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: padding),
+                child: Row(
+                  children: [
+                    for (final tile in tiles)
+                      SizedBox(
+                        width: width,
+                        height: CoverTile.heightAt(context, width),
+                        child: tile,
+                      ),
+                  ],
+                ),
+              ),
             ),
-        ],
+            if (_hasMouse) ...[_arrow(-1, width), _arrow(1, width)],
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _arrow(int direction, double width) => PositionedDirectional(
+    start: direction < 0 ? 8 : null,
+    end: direction > 0 ? 8 : null,
+    top: 0,
+    height: CoverTile.coverHeightAt(width) + 2 * CoverTile.padding,
+    child: Center(
+      child: ListenableBuilder(
+        listenable: _scroll,
+        builder: (context, child) => Visibility(
+          visible: direction < 0
+              ? _scroll.position.extentBefore > 0
+              : _scroll.position.extentAfter > 0,
+          child: child!,
+        ),
+        // A keyboard and a screen reader go from tile to tile.
+        child: ExcludeSemantics(
+          child: ExcludeFocus(
+            child: IconButton.filledTonal(
+              onPressed: () => _move(direction, width),
+              icon: Icon(
+                direction < 0 ? Icons.chevron_left : Icons.chevron_right,
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );

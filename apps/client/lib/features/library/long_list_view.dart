@@ -26,6 +26,7 @@ class LongListView extends StatefulWidget {
     required this.onWanted,
     required this.onRetry,
     required this.slivers,
+    this.beginning,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class LongListView extends StatefulWidget {
 
   /// The places of the list for the strip.
   final List<StripPlace> places;
+
+  /// What stands before the list, if the strip leads there too.
+  final StripPlace? beginning;
 
   /// What the strip does, for a screen reader.
   final String label;
@@ -55,6 +59,9 @@ class LongListView extends StatefulWidget {
 typedef _Grid = ({int first, int count, CoverGridLayout layout});
 
 class _LongListViewState extends State<LongListView> {
+  /// Before the first place of the list.
+  static const _beginning = -1;
+
   /// The space at both sides of a screen.
   static const _margin = 24.0;
 
@@ -67,6 +74,8 @@ class _LongListViewState extends State<LongListView> {
   final _scroll = ScrollController();
   final _content = FocusNode(canRequestFocus: false, skipTraversal: true);
   final _grids = <int, _Grid>{};
+
+  /// The place of the list on the screen, or [_beginning].
   final _current = ValueNotifier<int>(0);
   Timer? _loading;
 
@@ -146,6 +155,12 @@ class _LongListViewState extends State<LongListView> {
     if (_jumpedTo != null || starts == null || starts.isEmpty) return;
     final ScrollPosition(:pixels, :viewportDimension, :maxScrollExtent) =
         _scroll.position;
+    final start = _grids[0]?.layout.offsetOf(0) ?? 0;
+    if (widget.beginning != null && pixels < start / 2) {
+      _first = 0;
+      _current.value = _beginning;
+      return;
+    }
     // A row that is mostly gone doesn't count.
     final row = _grids.values.firstOrNull?.layout.rowHeight ?? 0;
     final seen = _between(pixels + row * 0.4, pixels + viewportDimension);
@@ -173,17 +188,18 @@ class _LongListViewState extends State<LongListView> {
   }
 
   void _goToPlace(int place) {
-    _first = widget.list!.starts[place];
-    _goToFirst();
+    _first = place == _beginning ? 0 : widget.list!.starts[place];
+    // The first place of the list isn't at the top when something is before it.
+    _goToFirst(isTop: place == _beginning || widget.beginning == null);
     _current.value = place;
   }
 
   /// Puts the row with the first item at the top.
-  void _goToFirst() {
+  void _goToFirst({bool isTop = true}) {
     final grid = _grids.values
         .where((grid) => grid.first <= _first)
         .reduce((one, next) => next.first > one.first ? next : one);
-    final offset = _first == 0
+    final offset = _first == 0 && isTop
         ? 0.0
         : min(
             grid.layout.offsetOf(_first - grid.first),
@@ -293,13 +309,17 @@ class _LongListViewState extends State<LongListView> {
       sortKey: const OrdinalSortKey(1),
       child: ValueListenableBuilder(
         valueListenable: _current,
-        builder: (context, current, _) => IndexStrip(
-          places: widget.places,
-          current: min(current, widget.places.length - 1),
-          onChanged: _goToPlace,
-          onDone: _focusFirst,
-          label: widget.label,
-        ),
+        builder: (context, current, _) {
+          final before = widget.beginning == null ? 0 : 1;
+          final places = [?widget.beginning, ...widget.places];
+          return IndexStrip(
+            places: places,
+            current: (current + before).clamp(0, places.length - 1),
+            onChanged: (place) => _goToPlace(place - before),
+            onDone: _focusFirst,
+            label: widget.label,
+          );
+        },
       ),
     ),
   );
