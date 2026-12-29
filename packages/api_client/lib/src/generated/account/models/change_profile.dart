@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar44 {
+abstract final class _Scalar56 {
   static mapped1.String read(Object? value) {
-    if (!_matches21(value) || value == null) {
+    if (!_matches24(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar44 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches21(wire)) {
+    if (!_matches24(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar45 {
+abstract final class _Scalar57 {
   static mapped1.String read(Object? value) {
-    if (!_matches22(value) || value == null) {
+    if (!_matches25(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar45 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches22(wire)) {
+    if (!_matches25(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -60,10 +60,10 @@ class ChangeProfile {
     return ChangeProfile(
       libraryIds: json.containsKey("library_ids")
           ? (json["library_ids"] as List<Object?>)
-                .map((item) => _Scalar44.read(item))
+                .map((item) => _Scalar56.read(item))
                 .toList()
           : null,
-      name: json.containsKey("name") ? _Scalar45.read(json["name"]) : null,
+      name: json.containsKey("name") ? _Scalar57.read(json["name"]) : null,
       savesHistory: json.containsKey("saves_history")
           ? json["saves_history"] as bool
           : null,
@@ -85,20 +85,20 @@ class ChangeProfile {
   Map<String, Object?> toJson() => {
     if (this.libraryIds != null)
       "library_ids": this.libraryIds
-          ?.map((item) => _Scalar44.write(item))
+          ?.map((item) => _Scalar56.write(item))
           .toList(),
     if (this.name != null)
       "name": switch (this.name) {
         null => null,
-        final item => _Scalar45.write(item),
+        final item => _Scalar57.write(item),
       },
     if (this.savesHistory != null) "saves_history": this.savesHistory,
   };
 }
 
-bool _matches21(Object? value) => (_matches2(value));
+bool _matches24(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches22(Object? value) => (_matches8(value));
+bool _matches25(Object? value) => (_matches8(value));
 bool _matches8(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&

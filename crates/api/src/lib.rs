@@ -13,6 +13,7 @@ mod jobs;
 mod jumps;
 mod libraries;
 mod list;
+mod page_settings;
 mod pages;
 mod problem;
 mod profiles;
@@ -151,6 +152,18 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         ))
         .routes(routes!(reading::readings, reading::start_reading))
         .routes(routes!(reading::save_session))
+        .routes(routes!(
+            page_settings::series_settings,
+            page_settings::save_series_settings
+        ))
+        .routes(routes!(
+            page_settings::work_settings,
+            page_settings::save_work_settings
+        ))
+        .routes(routes!(
+            page_settings::library_settings,
+            page_settings::save_library_settings
+        ))
         .routes(routes!(reading::delete_reading))
         .routes(routes!(reading::delete_history))
         .routes(routes!(catalogue::add_title))

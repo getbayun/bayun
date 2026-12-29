@@ -8,9 +8,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 import 'coverage.dart';
 import 'set_line.dart';
 
-abstract final class _Scalar58 {
+abstract final class _Scalar74 {
   static mapped1.String read(Object? value) {
-    if (!_matches24(value) || value == null) {
+    if (!_matches27(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -18,48 +18,14 @@ abstract final class _Scalar58 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches24(wire)) {
+    if (!_matches27(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar67 {
-  static mapped1.String read(Object? value) {
-    if (!_matches28(value) || value == null) {
-      throw ArgumentError("Invalid String wire value.");
-    }
-    return mapped2.textFromJson(value as String);
-  }
-
-  static String write(mapped1.String value) {
-    final String wire = mapped2.textToJson(value);
-    if (!_matches28(wire)) {
-      throw ArgumentError("Invalid String wire value.");
-    }
-    return wire;
-  }
-}
-
-abstract final class _Scalar69 {
-  static mapped1.String read(Object? value) {
-    if (!_matches30(value) || value == null) {
-      throw ArgumentError("Invalid String wire value.");
-    }
-    return mapped2.textFromJson(value as String);
-  }
-
-  static String write(mapped1.String value) {
-    final String wire = mapped2.textToJson(value);
-    if (!_matches30(wire)) {
-      throw ArgumentError("Invalid String wire value.");
-    }
-    return wire;
-  }
-}
-
-abstract final class _Scalar71 {
+abstract final class _Scalar83 {
   static mapped1.String read(Object? value) {
     if (!_matches31(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -76,9 +42,9 @@ abstract final class _Scalar71 {
   }
 }
 
-abstract final class _Scalar73 {
+abstract final class _Scalar85 {
   static mapped1.String read(Object? value) {
-    if (!_matches32(value) || value == null) {
+    if (!_matches33(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -86,7 +52,41 @@ abstract final class _Scalar73 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches32(wire)) {
+    if (!_matches33(wire)) {
+      throw ArgumentError("Invalid String wire value.");
+    }
+    return wire;
+  }
+}
+
+abstract final class _Scalar87 {
+  static mapped1.String read(Object? value) {
+    if (!_matches34(value) || value == null) {
+      throw ArgumentError("Invalid String wire value.");
+    }
+    return mapped2.textFromJson(value as String);
+  }
+
+  static String write(mapped1.String value) {
+    final String wire = mapped2.textToJson(value);
+    if (!_matches34(wire)) {
+      throw ArgumentError("Invalid String wire value.");
+    }
+    return wire;
+  }
+}
+
+abstract final class _Scalar89 {
+  static mapped1.String read(Object? value) {
+    if (!_matches35(value) || value == null) {
+      throw ArgumentError("Invalid String wire value.");
+    }
+    return mapped2.textFromJson(value as String);
+  }
+
+  static String write(mapped1.String value) {
+    final String wire = mapped2.textToJson(value);
+    if (!_matches35(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -128,7 +128,7 @@ class CorrectEdition {
           ? (
               value: switch (json["language"]) {
                 null => null,
-                final item => _Scalar58.read(item),
+                final item => _Scalar74.read(item),
               },
             )
           : null,
@@ -143,7 +143,7 @@ class CorrectEdition {
           ? (
               value: switch (json["published"]) {
                 null => null,
-                final item => _Scalar67.read(item),
+                final item => _Scalar83.read(item),
               },
             )
           : null,
@@ -151,7 +151,7 @@ class CorrectEdition {
           ? (
               value: switch (json["publisher"]) {
                 null => null,
-                final item => _Scalar69.read(item),
+                final item => _Scalar85.read(item),
               },
             )
           : null,
@@ -159,7 +159,7 @@ class CorrectEdition {
           ? (
               value: switch (json["statement"]) {
                 null => null,
-                final item => _Scalar71.read(item),
+                final item => _Scalar87.read(item),
               },
             )
           : null,
@@ -167,7 +167,7 @@ class CorrectEdition {
           ? (
               value: switch (json["title"]) {
                 null => null,
-                final item => _Scalar73.read(item),
+                final item => _Scalar89.read(item),
               },
             )
           : null,
@@ -211,33 +211,33 @@ class CorrectEdition {
     if (this.language case final record?)
       "language": switch (record.value) {
         null => null,
-        final item => _Scalar58.write(item),
+        final item => _Scalar74.write(item),
       },
     if (this.line case final record?) "line": record.value?.toJson(),
     if (this.published case final record?)
       "published": switch (record.value) {
         null => null,
-        final item => _Scalar67.write(item),
+        final item => _Scalar83.write(item),
       },
     if (this.publisher case final record?)
       "publisher": switch (record.value) {
         null => null,
-        final item => _Scalar69.write(item),
+        final item => _Scalar85.write(item),
       },
     if (this.statement case final record?)
       "statement": switch (record.value) {
         null => null,
-        final item => _Scalar71.write(item),
+        final item => _Scalar87.write(item),
       },
     if (this.title case final record?)
       "title": switch (record.value) {
         null => null,
-        final item => _Scalar73.write(item),
+        final item => _Scalar89.write(item),
       },
   };
 }
 
-bool _matches24(Object? value) => (_matches12(value));
+bool _matches27(Object? value) => (_matches12(value));
 bool _matches12(Object? value) =>
     (value is! String || (value.runes.length <= 35)) &&
     (value is! String ||
@@ -246,18 +246,18 @@ bool _matches12(Object? value) =>
           unicode: true,
         ).hasMatch(value))) &&
     ((value is String));
-bool _matches28(Object? value) => (_matches29(value));
-bool _matches29(Object? value) =>
+bool _matches31(Object? value) => (_matches32(value));
+bool _matches32(Object? value) =>
     (value is! String ||
         (RegExp(
           "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?\$",
           unicode: true,
         ).hasMatch(value))) &&
     ((value is String));
-bool _matches30(Object? value) => (_matches14(value));
+bool _matches33(Object? value) => (_matches14(value));
 bool _matches14(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 500)) &&
     ((value is String));
-bool _matches31(Object? value) => (_matches14(value));
-bool _matches32(Object? value) => (_matches14(value));
+bool _matches34(Object? value) => (_matches14(value));
+bool _matches35(Object? value) => (_matches14(value));

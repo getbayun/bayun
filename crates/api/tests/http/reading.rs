@@ -24,7 +24,7 @@ fn page(index: u32) -> Value {
 }
 
 impl Reader {
-    async fn send_as(
+    pub(crate) async fn send_as(
         &self,
         profile: &str,
         method: &str,
@@ -41,7 +41,7 @@ impl Reader {
         self.server.answer(request).await
     }
 
-    async fn send(&self, method: &str, uri: &str, body: &Value) -> TestResult<Answer> {
+    pub(crate) async fn send(&self, method: &str, uri: &str, body: &Value) -> TestResult<Answer> {
         let profile = self.server.profile.0.to_string();
         self.send_as(&profile, method, uri, body).await
     }

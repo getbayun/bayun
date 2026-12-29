@@ -10,9 +10,9 @@ import '../../administration/models/kind.dart';
 import '../../administration/models/line.dart';
 import 'rendition.dart';
 
-abstract final class _Scalar95 {
+abstract final class _Scalar111 {
   static mapped1.String read(Object? value) {
-    if (!_matches39(value) || value == null) {
+    if (!_matches42(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -20,7 +20,7 @@ abstract final class _Scalar95 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches39(wire)) {
+    if (!_matches42(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -90,7 +90,7 @@ class Edition {
           .map((item) => Coverage.fromJson(item as Map<String, Object?>))
           .toList(),
       editionNumber: json["edition_number"] as int?,
-      id: _Scalar95.read(json["id"]),
+      id: _Scalar111.read(json["id"]),
       kind: Kind.fromJson(json["kind"]),
       language: json["language"] as String?,
       line: json["line"] == null
@@ -163,7 +163,7 @@ class Edition {
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "coverage": this.coverage.map((item) => item.toJson()).toList(),
     "edition_number": this.editionNumber,
-    "id": _Scalar95.write(this.id),
+    "id": _Scalar111.write(this.id),
     "kind": this.kind.toJson(),
     "language": this.language,
     "line": this.line?.toJson(),
@@ -175,5 +175,5 @@ class Edition {
   };
 }
 
-bool _matches39(Object? value) => (_matches2(value));
+bool _matches42(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

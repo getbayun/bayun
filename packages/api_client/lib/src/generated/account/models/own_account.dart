@@ -7,9 +7,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import 'library.dart';
 
-abstract final class _Scalar251 {
+abstract final class _Scalar269 {
   static mapped1.String read(Object? value) {
-    if (!_matches56(value) || value == null) {
+    if (!_matches59(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -17,7 +17,7 @@ abstract final class _Scalar251 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches56(wire)) {
+    if (!_matches59(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -42,7 +42,7 @@ class OwnAccount {
   });
 
   factory OwnAccount.fromJson(Map<String, Object?> json) => OwnAccount(
-    id: _Scalar251.read(json["id"]),
+    id: _Scalar269.read(json["id"]),
     isAdmin: json["is_admin"] as bool,
     libraries: (json["libraries"] as List<Object?>)
         .map((item) => Library.fromJson(item as Map<String, Object?>))
@@ -73,12 +73,12 @@ class OwnAccount {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar251.write(this.id),
+    "id": _Scalar269.write(this.id),
     "is_admin": this.isAdmin,
     "libraries": this.libraries.map((item) => item.toJson()).toList(),
     "login": this.login,
   };
 }
 
-bool _matches56(Object? value) => (_matches2(value));
+bool _matches59(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

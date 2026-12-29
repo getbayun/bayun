@@ -10,9 +10,9 @@ import '../../administration/models/number_unit.dart';
 import 'cover.dart';
 import 'work_progress.dart';
 
-abstract final class _Scalar227 {
+abstract final class _Scalar245 {
   static mapped1.String read(Object? value) {
-    if (!_matches52(value) || value == null) {
+    if (!_matches55(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -20,7 +20,7 @@ abstract final class _Scalar227 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches52(wire)) {
+    if (!_matches55(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -82,7 +82,7 @@ class Work {
       cover: json["cover"] == null
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
-      id: _Scalar227.read(json["id"]),
+      id: _Scalar245.read(json["id"]),
       kind: Kind.fromJson(json["kind"]),
       language: json["language"] as String?,
       number: json["number"] as String?,
@@ -149,7 +149,7 @@ class Work {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "cover": this.cover?.toJson(),
-    "id": _Scalar227.write(this.id),
+    "id": _Scalar245.write(this.id),
     "kind": this.kind.toJson(),
     "language": this.language,
     "number": this.number,
@@ -161,5 +161,5 @@ class Work {
   };
 }
 
-bool _matches52(Object? value) => (_matches2(value));
+bool _matches55(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

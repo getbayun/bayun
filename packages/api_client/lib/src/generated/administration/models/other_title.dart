@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar246 {
+abstract final class _Scalar264 {
   static mapped1.String read(Object? value) {
-    if (!_matches55(value) || value == null) {
+    if (!_matches58(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,7 +15,7 @@ abstract final class _Scalar246 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches55(wire)) {
+    if (!_matches58(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -45,7 +45,7 @@ class OtherTitle {
       throw ArgumentError("Missing required property: language");
     }
     return OtherTitle(
-      id: _Scalar246.read(json["id"]),
+      id: _Scalar264.read(json["id"]),
       language: json["language"] as String?,
       source: json["source"] as String,
       title: json["title"] as String,
@@ -76,12 +76,12 @@ class OtherTitle {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar246.write(this.id),
+    "id": _Scalar264.write(this.id),
     "language": this.language,
     "source": this.source,
     "title": this.title,
   };
 }
 
-bool _matches55(Object? value) => (_matches2(value));
+bool _matches58(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

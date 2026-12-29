@@ -287,14 +287,14 @@ CREATE TABLE reading_list_item (
   position REAL NOT NULL,
   PRIMARY KEY (reading_list_id, work_id)
 );
-CREATE TABLE reader_setting (  -- stage 4; no series and library = profile default
+CREATE TABLE page_setting (  -- ADR-0044; for exactly one series, work or library
   id INTEGER PRIMARY KEY,
   profile_id INTEGER NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
   series_id INTEGER REFERENCES series(id) ON DELETE CASCADE,
+  work_id INTEGER REFERENCES work(id) ON DELETE CASCADE,  -- counts only for a work without a series
   library_id INTEGER REFERENCES library(id) ON DELETE CASCADE,
-  device_name TEXT,
-  settings_json TEXT NOT NULL,
-  CHECK (series_id IS NULL OR library_id IS NULL)
+  mode TEXT CHECK (mode IN ('left_to_right','right_to_left','vertical_strip')),
+  first_page_alone INTEGER CHECK (first_page_alone IN (0, 1))
 );
 CREATE TABLE universe (        -- stage 4; connects series of different kinds
   id INTEGER PRIMARY KEY,

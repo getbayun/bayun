@@ -6,13 +6,14 @@ import 'dart:core' as mapped1;
 import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../administration/models/kind.dart';
+import 'applied_settings.dart';
 import 'cover.dart';
 import 'page_size.dart';
 import 'reading_progress.dart';
 
-abstract final class _Scalar140 {
+abstract final class _Scalar156 {
   static mapped1.String read(Object? value) {
-    if (!_matches42(value) || value == null) {
+    if (!_matches45(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -20,7 +21,7 @@ abstract final class _Scalar140 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches42(wire)) {
+    if (!_matches45(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -42,6 +43,7 @@ class FullRendition {
 
     /// What it is.
     required this.kind,
+    required this.pageSettings,
 
     /// The pages in reading order. The number of the first one is 0.
     required this.pages,
@@ -58,6 +60,9 @@ class FullRendition {
     if (!json.containsKey("cover")) {
       throw ArgumentError("Missing required property: cover");
     }
+    if (!json.containsKey("page_settings")) {
+      throw ArgumentError("Missing required property: page_settings");
+    }
     return FullRendition(
       capabilities: (json["capabilities"] as List<Object?>)
           .map((item) => item as String)
@@ -66,8 +71,13 @@ class FullRendition {
           ? null
           : Cover.fromJson(json["cover"] as Map<String, Object?>),
       format: json["format"] as String,
-      id: _Scalar140.read(json["id"]),
+      id: _Scalar156.read(json["id"]),
       kind: Kind.fromJson(json["kind"]),
+      pageSettings: json["page_settings"] == null
+          ? null
+          : AppliedSettings.fromJson(
+              json["page_settings"] as Map<String, Object?>,
+            ),
       pages: (json["pages"] as List<Object?>)
           .map((item) => PageSize.fromJson(item as Map<String, Object?>))
           .toList(),
@@ -96,6 +106,8 @@ class FullRendition {
   /// What it is.
   final Kind kind;
 
+  final AppliedSettings? pageSettings;
+
   /// The pages in reading order. The number of the first one is 0.
   final List<PageSize> pages;
 
@@ -111,6 +123,7 @@ class FullRendition {
     "format",
     "id",
     "kind",
+    "page_settings",
     "pages",
     "progress",
     "right_to_left",
@@ -124,13 +137,14 @@ class FullRendition {
     "capabilities": this.capabilities.map((item) => item).toList(),
     "cover": this.cover?.toJson(),
     "format": this.format,
-    "id": _Scalar140.write(this.id),
+    "id": _Scalar156.write(this.id),
     "kind": this.kind.toJson(),
+    "page_settings": this.pageSettings?.toJson(),
     "pages": this.pages.map((item) => item.toJson()).toList(),
     "progress": this.progress.toJson(),
     "right_to_left": this.rightToLeft,
   };
 }
 
-bool _matches42(Object? value) => (_matches2(value));
+bool _matches45(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar62 {
+abstract final class _Scalar78 {
   static mapped1.String read(Object? value) {
-    if (!_matches25(value) || value == null) {
+    if (!_matches28(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar62 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches25(wire)) {
+    if (!_matches28(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar64 {
+abstract final class _Scalar80 {
   static mapped1.String read(Object? value) {
-    if (!_matches26(value) || value == null) {
+    if (!_matches29(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,16 +32,16 @@ abstract final class _Scalar64 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches26(wire)) {
+    if (!_matches29(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar65 {
+abstract final class _Scalar81 {
   static mapped1.String read(Object? value) {
-    if (!_matches27(value) || value == null) {
+    if (!_matches30(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -49,7 +49,7 @@ abstract final class _Scalar65 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches27(wire)) {
+    if (!_matches30(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -73,16 +73,16 @@ class SetLine {
       throw ArgumentError('Unexpected JSON property.');
     }
     return SetLine(
-      name: _Scalar62.read(json["name"]),
+      name: _Scalar78.read(json["name"]),
       number: json.containsKey("number")
           ? (
               value: switch (json["number"]) {
                 null => null,
-                final item => _Scalar64.read(item),
+                final item => _Scalar80.read(item),
               },
             )
           : null,
-      seriesId: _Scalar65.read(json["series_id"]),
+      seriesId: _Scalar81.read(json["series_id"]),
     );
   }
 
@@ -97,21 +97,21 @@ class SetLine {
   static const _knownKeys = <String>{"name", "number", "series_id"};
 
   Map<String, Object?> toJson() => {
-    "name": _Scalar62.write(this.name),
+    "name": _Scalar78.write(this.name),
     if (this.number case final record?)
       "number": switch (record.value) {
         null => null,
-        final item => _Scalar64.write(item),
+        final item => _Scalar80.write(item),
       },
-    "series_id": _Scalar65.write(this.seriesId),
+    "series_id": _Scalar81.write(this.seriesId),
   };
 }
 
-bool _matches25(Object? value) => (_matches8(value));
+bool _matches28(Object? value) => (_matches8(value));
 bool _matches8(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&
     ((value is String));
-bool _matches26(Object? value) => (_matches8(value));
-bool _matches27(Object? value) => (_matches2(value));
+bool _matches29(Object? value) => (_matches8(value));
+bool _matches30(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

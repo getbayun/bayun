@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar78 {
+abstract final class _Scalar94 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches33(value) || value == null) {
+    if (!_matches36(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar78 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches33(wire)) {
+    if (!_matches36(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar80 {
+abstract final class _Scalar96 {
   static mapped1.String read(Object? value) {
-    if (!_matches35(value) || value == null) {
+    if (!_matches38(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,16 +32,16 @@ abstract final class _Scalar80 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches35(wire)) {
+    if (!_matches38(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar82 {
+abstract final class _Scalar98 {
   static mapped1.String read(Object? value) {
-    if (!_matches36(value) || value == null) {
+    if (!_matches39(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -49,7 +49,7 @@ abstract final class _Scalar82 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches36(wire)) {
+    if (!_matches39(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -76,12 +76,12 @@ class Device {
       throw ArgumentError("Missing required property: profile_id");
     }
     return Device(
-      createdAt: _Scalar78.read(json["created_at"]),
+      createdAt: _Scalar94.read(json["created_at"]),
       deviceName: json["device_name"] as String,
-      id: _Scalar80.read(json["id"]),
+      id: _Scalar96.read(json["id"]),
       profileId: switch (json["profile_id"]) {
         null => null,
-        final item => _Scalar82.read(item),
+        final item => _Scalar98.read(item),
       },
       additionalProperties: {
         for (final entry in json.entries)
@@ -113,18 +113,18 @@ class Device {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "created_at": _Scalar78.write(this.createdAt),
+    "created_at": _Scalar94.write(this.createdAt),
     "device_name": this.deviceName,
-    "id": _Scalar80.write(this.id),
+    "id": _Scalar96.write(this.id),
     "profile_id": switch (this.profileId) {
       null => null,
-      final item => _Scalar82.write(item),
+      final item => _Scalar98.write(item),
     },
   };
 }
 
-bool _matches33(Object? value) => (_matches34(value));
-bool _matches34(Object? value) => ((value is String));
-bool _matches35(Object? value) => (_matches2(value));
+bool _matches36(Object? value) => (_matches37(value));
+bool _matches37(Object? value) => ((value is String));
+bool _matches38(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));
-bool _matches36(Object? value) => (_matches2(value));
+bool _matches39(Object? value) => (_matches2(value));

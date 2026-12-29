@@ -1455,6 +1455,185 @@
         }
       }
     },
+    "/api/v1/libraries/{id}/page-settings": {
+      "get": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Get the page settings of a library",
+        "description": "Sends what the profile chose for the library. They apply to comics that have no\nsettings of their own.",
+        "operationId": "library_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the library",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such library, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Save the page settings of a library",
+        "description": "Replaces what the profile chose. A field with `null` removes the choice. They apply to\ncomics that have no settings of their own.",
+        "operationId": "save_library_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the library",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new settings",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such library, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pairing-codes": {
       "post": {
         "tags": [
@@ -3121,6 +3300,185 @@
         }
       }
     },
+    "/api/v1/series/{id}/page-settings": {
+      "get": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Get the page settings of a series",
+        "description": "Sends what the profile chose for the series. They come before those of the library.",
+        "operationId": "series_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the series",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such series, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Save the page settings of a series",
+        "description": "Replaces what the profile chose. A field with `null` removes the choice. They come\nbefore those of the library.",
+        "operationId": "save_series_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the series",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new settings",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such series, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/series/{id}/ranges": {
       "get": {
         "tags": [
@@ -3736,6 +4094,185 @@
         }
       }
     },
+    "/api/v1/works/{id}/page-settings": {
+      "get": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Get the page settings of a work",
+        "description": "Sends what the profile chose for the work. They count only when the work has no\nseries.",
+        "operationId": "work_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the work",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such work, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "reading"
+        ],
+        "summary": "Save the page settings of a work",
+        "description": "Replaces what the profile chose. A field with `null` removes the choice. They count\nonly when the work has no series.",
+        "operationId": "save_work_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the work",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new settings",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, unknown or wrong, or the account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such work, or the profile can't read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3898,6 +4435,63 @@
         },
         "additionalProperties": false
       },
+      "AppliedSettings": {
+        "type": "object",
+        "description": "The settings that apply to a comic, and where to change them.",
+        "required": [
+          "mode",
+          "mode_source",
+          "first_page_alone",
+          "first_page_alone_source",
+          "series_id",
+          "work_id",
+          "library_id"
+        ],
+        "properties": {
+          "first_page_alone": {
+            "type": "boolean",
+            "description": "Whether the first page stands alone when two pages are shown."
+          },
+          "first_page_alone_source": {
+            "$ref": "#/components/schemas/SettingSource",
+            "description": "Where `first_page_alone` comes from."
+          },
+          "library_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The library whose settings apply."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ReadingMode",
+            "description": "How the pages follow each other."
+          },
+          "mode_source": {
+            "$ref": "#/components/schemas/SettingSource",
+            "description": "Where `mode` comes from."
+          },
+          "series_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Id",
+                "description": "The series whose settings apply, or `null` when the work has no series."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Id",
+                "description": "The work whose settings apply, or `null` when it has a series."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "ChangeAccount": {
         "type": "object",
         "description": "What to change in an account. A field that is left out stays as it was.",
@@ -3976,6 +4570,34 @@
           }
         },
         "additionalProperties": false
+      },
+      "ChosenSettings": {
+        "type": "object",
+        "description": "The settings that the profile chose in one place.",
+        "required": [
+          "mode",
+          "first_page_alone"
+        ],
+        "properties": {
+          "first_page_alone": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the first page stands alone when two pages are shown. `null` means no\nchoice."
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingMode",
+                "description": "How the pages follow each other. `null` means no choice."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "ClientId": {
         "type": "string",
@@ -4354,7 +4976,8 @@
           "right_to_left",
           "cover",
           "pages",
-          "progress"
+          "progress",
+          "page_settings"
         ],
         "properties": {
           "capabilities": {
@@ -4390,6 +5013,17 @@
           "kind": {
             "$ref": "#/components/schemas/Kind",
             "description": "What it is."
+          },
+          "page_settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppliedSettings",
+                "description": "How the profile reads it, or `null` when it has no fixed pages, such as an EPUB."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pages": {
             "type": "array",
@@ -4919,6 +5553,35 @@
             "description": "The name for signing in."
           }
         }
+      },
+      "PageSettings": {
+        "type": "object",
+        "description": "The settings to save in one place.",
+        "required": [
+          "mode",
+          "first_page_alone"
+        ],
+        "properties": {
+          "first_page_alone": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the first page stands alone when two pages are shown. `null` removes\nthe choice."
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReadingMode",
+                "description": "How the pages follow each other. `null` removes the choice."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "PageSize": {
         "type": "object",
@@ -5524,6 +6187,15 @@
           }
         }
       },
+      "ReadingMode": {
+        "type": "string",
+        "description": "How the pages follow each other.",
+        "enum": [
+          "left_to_right",
+          "right_to_left",
+          "vertical_strip"
+        ]
+      },
       "ReadingProgress": {
         "type": "object",
         "description": "Where a profile is in a rendition.",
@@ -5908,6 +6580,17 @@
           }
         },
         "additionalProperties": false
+      },
+      "SettingSource": {
+        "type": "string",
+        "description": "Where a setting comes from.",
+        "enum": [
+          "series",
+          "work",
+          "library",
+          "file",
+          "default"
+        ]
       },
       "SignIn": {
         "type": "object",

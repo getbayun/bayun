@@ -73,6 +73,13 @@ impl Format {
             Self::Audio => "audio",
         }
     }
+
+    /// Whether it has pages of a fixed size, which can follow each other in different ways
+    /// (ADR-0044).
+    #[must_use]
+    pub const fn has_fixed_pages(self) -> bool {
+        matches!(self, Self::Cbz | Self::Pdf)
+    }
 }
 
 impl FromStr for Format {
@@ -119,6 +126,39 @@ impl FromStr for FileState {
     }
 }
 
+/// How fixed pages follow each other (ADR-0044).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadingMode {
+    /// Pages from left to right.
+    LeftToRight,
+    /// Pages from right to left.
+    RightToLeft,
+    /// Pages below each other without gaps.
+    VerticalStrip,
+}
+
+impl ReadingMode {
+    const ALL: [Self; 3] = [Self::LeftToRight, Self::RightToLeft, Self::VerticalStrip];
+
+    /// The name used in the database and the API.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LeftToRight => "left_to_right",
+            Self::RightToLeft => "right_to_left",
+            Self::VerticalStrip => "vertical_strip",
+        }
+    }
+}
+
+impl FromStr for ReadingMode {
+    type Err = UnknownName;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        find_by_name(&Self::ALL, Self::as_str, name)
+    }
+}
+
 /// A name that doesn't match any known value.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("unknown name: {0:?}")]
@@ -146,6 +186,9 @@ mod tests {
         }
         for format in Format::ALL {
             assert_eq!(format.as_str().parse(), Ok(format));
+        }
+        for mode in ReadingMode::ALL {
+            assert_eq!(mode.as_str().parse(), Ok(mode));
         }
         for state in FileState::ALL {
             assert_eq!(state.as_str().parse(), Ok(state));

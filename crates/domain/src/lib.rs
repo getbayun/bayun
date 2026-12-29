@@ -14,7 +14,7 @@ mod ranges;
 
 pub use coverage::{Coverage, CoverageUnit, InvalidCoverage};
 pub use fraction::{Fraction, FractionOutOfRange};
-pub use kind::{FileState, Format, Kind, UnknownName};
+pub use kind::{FileState, Format, Kind, ReadingMode, UnknownName};
 pub use manifest::{CbzManifest, ManifestPage};
 pub use metadata::FileMetadata;
 pub use names::{

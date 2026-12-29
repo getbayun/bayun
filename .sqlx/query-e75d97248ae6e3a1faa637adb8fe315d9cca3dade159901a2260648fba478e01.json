@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM page_setting\n             WHERE profile_id = ? AND series_id IS ? AND work_id IS ? AND library_id IS ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "e75d97248ae6e3a1faa637adb8fe315d9cca3dade159901a2260648fba478e01"
+}

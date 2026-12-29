@@ -9,6 +9,7 @@ mod duplicates;
 mod editions;
 mod jobs;
 mod jumps;
+mod page_settings;
 mod pages;
 mod reading;
 mod server;

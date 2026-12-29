@@ -7,9 +7,9 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../catalogue/models/position.dart';
 
-abstract final class _Scalar359 {
+abstract final class _Scalar381 {
   static mapped1.DateTime read(Object? value) {
-    if (!_matches63(value) || value == null) {
+    if (!_matches66(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return mapped2.momentFromJson(value as String);
@@ -17,7 +17,7 @@ abstract final class _Scalar359 {
 
   static String write(mapped1.DateTime value) {
     final String wire = mapped2.momentToJson(value);
-    if (!_matches63(wire)) {
+    if (!_matches66(wire)) {
       throw ArgumentError("Invalid DateTime wire value.");
     }
     return wire;
@@ -40,7 +40,7 @@ class Report {
     }
     return Report(
       position: Position.fromJson(json["position"] as Map<String, Object?>),
-      readAt: _Scalar359.read(json["read_at"]),
+      readAt: _Scalar381.read(json["read_at"]),
     );
   }
 
@@ -54,9 +54,9 @@ class Report {
 
   Map<String, Object?> toJson() => {
     "position": this.position.toJson(),
-    "read_at": _Scalar359.write(this.readAt),
+    "read_at": _Scalar381.write(this.readAt),
   };
 }
 
-bool _matches63(Object? value) => (_matches34(value));
-bool _matches34(Object? value) => ((value is String));
+bool _matches66(Object? value) => (_matches37(value));
+bool _matches37(Object? value) => ((value is String));

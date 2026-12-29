@@ -182,8 +182,12 @@ async fn opening_a_comic_measures_its_pages() -> TestResult {
 
     // The images of this file are damaged, so nothing is known about them.
     let mut first = reader.get(&uri).await?.body;
-    let progress = first.as_object_mut().and_then(|all| all.remove("progress"));
-    assert!(progress.is_some());
+    for tested_elsewhere in ["progress", "page_settings"] {
+        let field = first
+            .as_object_mut()
+            .and_then(|all| all.remove(tested_elsewhere));
+        assert!(field.is_some(), "{tested_elsewhere}");
+    }
     let unknown = json!({"width": null, "height": null});
     let expected = json!({
         "id": id, "kind": "comic", "format": "cbz", "capabilities": ["pages"],

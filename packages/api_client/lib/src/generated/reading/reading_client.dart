@@ -8,7 +8,9 @@ import '../catalogue/models/reading_progress.dart'
     as models
     show ReadingProgress;
 import '../http_request_options.dart';
+import 'models/chosen_settings.dart' as models show ChosenSettings;
 import 'models/page_reading.dart' as models show PageReading;
+import 'models/page_settings.dart' as models show PageSettings;
 import 'models/report.dart' as models show Report;
 import 'models/session.dart' as models show Session;
 import 'models/start_reading.dart' as models show StartReading;
@@ -44,6 +46,135 @@ class ReadingClient {
 
     fields.forEach(add);
     return entries.join('&');
+  }
+
+  /// Get the page settings of a library
+  ///
+  /// Sends what the profile chose for the library. They apply to comics that have no
+  /// settings of their own.
+  Future<models.ChosenSettings> librarySettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the library
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base +
+          ("/api/v1/libraries/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
+  }
+
+  /// Save the page settings of a library
+  ///
+  /// Replaces what the profile chose. A field with `null` removes the choice. They apply to
+  /// comics that have no settings of their own.
+  Future<models.ChosenSettings> saveLibrarySettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the library
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+
+    /// The new settings
+    required models.PageSettings body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base +
+          ("/api/v1/libraries/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "PUT",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.bodyBytes = convert.utf8.encode(convert.jsonEncode(body));
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+        'Content-Type': "application/json",
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
   }
 
   /// Delete the history
@@ -541,5 +672,258 @@ class ReadingClient {
       throw http.ClientException('HTTP $_status', _url);
     }
     await response.stream.drain<void>();
+  }
+
+  /// Get the page settings of a series
+  ///
+  /// Sends what the profile chose for the series. They come before those of the library.
+  Future<models.ChosenSettings> seriesSettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the series
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base + ("/api/v1/series/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
+  }
+
+  /// Save the page settings of a series
+  ///
+  /// Replaces what the profile chose. A field with `null` removes the choice. They come
+  /// before those of the library.
+  Future<models.ChosenSettings> saveSeriesSettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the series
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+
+    /// The new settings
+    required models.PageSettings body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base + ("/api/v1/series/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "PUT",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.bodyBytes = convert.utf8.encode(convert.jsonEncode(body));
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+        'Content-Type': "application/json",
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
+  }
+
+  /// Get the page settings of a work
+  ///
+  /// Sends what the profile chose for the work. They count only when the work has no
+  /// series.
+  Future<models.ChosenSettings> workSettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the work
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base + ("/api/v1/works/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "GET",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
+  }
+
+  /// Save the page settings of a work
+  ///
+  /// Replaces what the profile chose. A field with `null` removes the choice. They count
+  /// only when the work has no series.
+  Future<models.ChosenSettings> saveWorkSettings({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"token": []},
+      ],
+      "openapi.securitySchemes": {
+        "token": {
+          "type": "http",
+          "scheme": "bearer",
+          "description": "The token of a device",
+        },
+      },
+    },
+    Future<void>? abortTrigger,
+    HttpRequestOptions? options,
+
+    /// The ID of the work
+    required String id,
+
+    /// The profile that reads. Only a device limited to one profile can leave it out
+    String? xProfileId,
+
+    /// The new settings
+    required models.PageSettings body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(id))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    var _url = Uri.parse(
+      _base + ("/api/v1/works/" + Uri.encodeComponent(id) + "/page-settings"),
+    );
+    final request = http.AbortableRequest(
+      "PUT",
+      _url,
+      abortTrigger: abortTrigger,
+    );
+    request.bodyBytes = convert.utf8.encode(convert.jsonEncode(body));
+    request.headers.addAll(
+      <String, Object?>{
+        ...?options?.headers,
+        'Accept': "application/json",
+        if (xProfileId != null) "X-Profile-Id": xProfileId,
+        'Content-Type': "application/json",
+      }.map((key, value) => MapEntry(key, value.toString())),
+    );
+    if (options?.followRedirects case final value?)
+      request.followRedirects = value;
+    if (options?.maxRedirects case final value?) request.maxRedirects = value;
+    prepareRequest?.call(request, extra);
+    final response = await _transport.send(request);
+    final _status = response.statusCode;
+    if (!(_status == 200)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('HTTP $_status', _url);
+    }
+    return await convert.utf8.decoder.bind(response.stream).join().then((text) {
+      final Object? value = convert.jsonDecode(text);
+      return models.ChosenSettings.fromJson(value as Map<String, Object?>);
+    });
   }
 }
