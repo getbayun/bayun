@@ -7,7 +7,7 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import 'library.dart';
 
-abstract final class _Scalar269 {
+abstract final class _Scalar271 {
   static mapped1.String read(Object? value) {
     if (!_matches59(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -42,7 +42,7 @@ class OwnAccount {
   });
 
   factory OwnAccount.fromJson(Map<String, Object?> json) => OwnAccount(
-    id: _Scalar269.read(json["id"]),
+    id: _Scalar271.read(json["id"]),
     isAdmin: json["is_admin"] as bool,
     libraries: (json["libraries"] as List<Object?>)
         .map((item) => Library.fromJson(item as Map<String, Object?>))
@@ -73,7 +73,7 @@ class OwnAccount {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar269.write(this.id),
+    "id": _Scalar271.write(this.id),
     "is_admin": this.isAdmin,
     "libraries": this.libraries.map((item) => item.toJson()).toList(),
     "login": this.login,

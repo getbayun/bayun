@@ -148,6 +148,130 @@ void main() {
     expect(find.byType(Slider), findsNothing);
   });
 
+  group('after the last page', () {
+    void saved(String work, int page) =>
+        server.library.put(Uri.parse('/api/v1/renditions/$work/progress'), {
+          'position': {'type': 'page', 'index': page},
+        });
+
+    testWidgets('one more turn opens the next volume', (tester) async {
+      saved('12', 38);
+      await start(tester, address: '/series/1/read/12?q=sen');
+      await tapAt(tester, 0.9);
+      expect(page(tester), 40);
+      expect(find.text('The end'), findsNothing);
+      await tapAt(tester, 0.9);
+      expect(find.text('The end'), findsOneWidget);
+      expect(find.text('Next: Volume 3'), findsOneWidget);
+      // And back.
+      await tapAt(tester, 0.05);
+      expect(page(tester), 40);
+      await press(tester, LogicalKeyboardKey.pageDown);
+      await press(tester, LogicalKeyboardKey.pageDown);
+      expect(addressOf(tester), '/series/1/read/13?q=sen');
+      expect(find.text('Volume 3'), findsOneWidget);
+      expect(page(tester), 1);
+      expect(server.library.places.last['position'], {
+        'type': 'page',
+        'index': 39,
+      });
+    });
+
+    testWidgets('swipes lead there, back and on', (tester) async {
+      server.library.isRightToLeft = true;
+      saved('12', 38);
+      await start(tester, address: '/series/1/read/12');
+      Future<void> swipe(double distance) async {
+        await tester.fling(find.byType(FixedPages), Offset(distance, 0), 1000);
+        await settle(tester);
+      }
+
+      await swipe(200);
+      await swipe(200);
+      expect(find.text('Next: Volume 3'), findsOneWidget);
+      await swipe(-200);
+      expect(page(tester), 40);
+      await swipe(200);
+      await swipe(200);
+      expect(addressOf(tester), '/series/1/read/13');
+    });
+
+    testWidgets('the slider leads back', (tester) async {
+      saved('12', 38);
+      await start(tester, address: '/series/1/read/12');
+      await tapAt(tester, 0.9);
+      await tapAt(tester, 0.9);
+      await press(tester, LogicalKeyboardKey.enter);
+      // On the page and instead of its number.
+      expect(find.text('The end'), findsNWidgets(2));
+      await tester.tapAt(tester.getCenter(find.byType(Slider)));
+      await settle(tester);
+      expect(page(tester), closeTo(20, 1));
+    });
+
+    testWidgets('the last volume leads to its series', (tester) async {
+      saved('13', 38);
+      await start(tester, address: '/read/13');
+      await tapAt(tester, 0.9);
+      await tapAt(tester, 0.9);
+      expect(find.text('Read'), findsNothing);
+      await tester.tap(find.text('Back to the series'));
+      await settle(tester);
+      expect(addressOf(tester), '/series/1');
+    });
+
+    testWidgets('a comic without a series leads to the library', (
+      tester,
+    ) async {
+      saved('31', 38);
+      await start(tester, address: '/read/31');
+      await tapAt(tester, 0.9);
+      await tapAt(tester, 0.9);
+      await tester.tap(find.text('Back to the library'));
+      await settle(tester);
+      expect(addressOf(tester), '/');
+    });
+
+    testWidgets('a strip ends with it too', (tester) async {
+      server.library.isStrip = true;
+      saved('12', 38);
+      await start(tester, address: '/series/1/read/12');
+      await tester.drag(find.byType(PageStrip), const Offset(0, -1500));
+      await settle(tester);
+      expect(find.text('Next: Volume 3'), findsOneWidget);
+      await tapAt(tester, 0.05);
+      expect(find.bySemanticsLabel('Page 40 of 40'), findsOneWidget);
+      await tapAt(tester, 0.9);
+      await tester.tap(find.text('Back to the series'));
+      await settle(tester);
+      expect(addressOf(tester), '/series/1');
+      await tester.tap(find.text('Volume 2'));
+      await settle(tester);
+      await press(tester, LogicalKeyboardKey.end);
+      await tapAt(tester, 0.9);
+      await tapAt(tester, 0.9);
+      expect(addressOf(tester), '/series/1/read/13');
+    });
+
+    for (final size in const [Size(360, 640), Size(800, 360)]) {
+      testWidgets('it fits with large text, $size', (tester) async {
+        saved('12', 38);
+        await start(
+          tester,
+          address: '/series/1/read/12',
+          text: 2,
+          language: 'pl',
+          size: size,
+        );
+        await press(tester, LogicalKeyboardKey.end);
+        await press(tester, LogicalKeyboardKey.pageDown);
+        expect(find.text('Dalej: Tom 3'), findsOneWidget);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('from right to left everything is reversed', (tester) async {
     server.library.isRightToLeft = true;
     await start(tester);

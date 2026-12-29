@@ -149,7 +149,9 @@ struct LastOpened {
     place: i64,
     series: Option<i64>,
     work: i64,
-    rendition: i64,
+    rendition: Option<i64>,
+    /// Someone is at its end now, whatever its progress says.
+    is_finished: bool,
 }
 
 /// What works are sorted by. In a series, volumes come first, then chapters with numbers
@@ -192,7 +194,7 @@ pub struct WorkDetails {
 }
 
 /// The place of a work in a series.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WorkInSeries {
     /// The series.
     pub series: SeriesId,
@@ -202,6 +204,9 @@ pub struct WorkInSeries {
     pub number: Option<String>,
     /// What the number counts.
     pub unit: Option<CoverageUnit>,
+    /// The next work of the series that the profile hasn't read, with its number there
+    /// (ADR-0086).
+    pub next: Option<WorkSummary>,
 }
 
 /// Where the image of a page is.
@@ -730,7 +735,7 @@ impl Database {
             r#"SELECT max(progress.updated_at) AS "time!: i64",
                       COALESCE(series_work.series_id, -edition.work_id) AS "place!: i64",
                       series_work.series_id AS "series?", edition.work_id AS "work!",
-                      progress.rendition_id AS "rendition!"
+                      progress.rendition_id AS "rendition?", FALSE AS "is_finished!: bool"
                FROM progress
                JOIN rendition ON rendition.id = progress.rendition_id
                JOIN edition ON edition.id = rendition.edition_id
@@ -766,13 +771,14 @@ impl Database {
                opened AS (
                    SELECT value ->> 'time' AS time, value ->> 'place' AS place,
                           value ->> 'series' AS series_id, value ->> 'work' AS work_id,
-                          value ->> 'rendition' AS rendition_id
+                          value ->> 'rendition' AS rendition_id,
+                          value ->> 'is_finished' AS is_finished
                    FROM json_each(?2)),
                latest AS (
                    SELECT opened.*, number_unit, number_text IS NULL AS unnumbered,
                           number_sort IS NULL AS unsorted,
                           COALESCE(number_sort, 0.0) AS number_sort, sort_name,
-                          NOT EXISTS (
+                          NOT is_finished AND (NOT EXISTS (
                               SELECT 1 FROM edition
                               CROSS JOIN rendition ON rendition.edition_id = edition.id
                               CROSS JOIN progress ON progress.rendition_id = rendition.id
@@ -786,7 +792,7 @@ impl Database {
                               SELECT 1 FROM reading_run
                               WHERE reading_run.profile_id = ?1
                                 AND reading_run.rendition_id = opened.rendition_id
-                                AND finished_at IS NULL AND abandoned_at IS NULL) AS is_started
+                                AND finished_at IS NULL AND abandoned_at IS NULL)) AS is_started
                    FROM opened
                    LEFT JOIN series_work ON series_work.series_id = opened.series_id
                                         AND series_work.work_id = opened.work_id),
@@ -1063,8 +1069,27 @@ impl Database {
         )
         .fetch_all(&self.reader)
         .await?;
+        let ends = series.iter().map(|row| LastOpened {
+            time: 0,
+            place: row.id.0,
+            series: Some(row.id.0),
+            work: id.0,
+            rendition: None,
+            is_finished: true,
+        });
+        let ends: Vec<_> = ends.collect();
+        let (places, mut works): (Vec<_>, Vec<_>) = self
+            .next_works(profile, &ends)
+            .await?
+            .into_iter()
+            .map(|next| (next.order.1, next.work))
+            .unzip();
+        self.add_progress(profile, &mut works).await?;
+        // Two series can have the same next work.
+        let mut next: HashMap<_, _> = places.into_iter().zip(works).collect();
         let series = series.into_iter().map(|row| {
             Ok(WorkInSeries {
+                next: next.remove(&row.id.0),
                 series: row.id,
                 title: row.title,
                 number: row.number_text,

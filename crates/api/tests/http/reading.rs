@@ -366,6 +366,14 @@ async fn to_continue(reader: &Reader) -> TestResult<Value> {
     Ok(shown.collect())
 }
 
+/// The unit and the number of what follows a work in its series.
+async fn next_of(reader: &Reader, work: &Value) -> TestResult<Value> {
+    let id = work.as_str().ok_or("no ID")?;
+    let work = reader.get(&format!("works/{id}")).await?.body;
+    let next = &work["series"][0]["next"];
+    Ok(json!([next["number_unit"], next["number"]]))
+}
+
 #[tokio::test]
 async fn lists_show_progress_and_what_to_read_next() -> TestResult {
     let (reader, _) = with_comics([
@@ -402,6 +410,11 @@ async fn lists_show_progress_and_what_to_read_next() -> TestResult {
     };
     assert_eq!(to_continue(&reader).await?, json!([]));
     assert_eq!(reader.list(&works, "progress").await?, vec![Value::Null; 5]);
+    let ids = reader.list(&works, "id").await?;
+    let nothing = json!([null, null]);
+    assert_eq!(next_of(&reader, &ids[0]).await?, json!(["volume", "2"]));
+    assert_eq!(next_of(&reader, &ids[2]).await?, nothing);
+    assert_eq!(next_of(&reader, &ids[3]).await?, json!(["chapter", "2"]));
 
     // A started volume is shown itself.
     reader.read(&two.0, 0, &on(1)).await?;
@@ -414,12 +427,15 @@ async fn lists_show_progress_and_what_to_read_next() -> TestResult {
     });
     assert_eq!(*progress, expected);
     assert_eq!(reader.list("series", "read_count").await?, [0, 0]);
+    // The end of a comic leads on also before its progress is saved.
+    assert_eq!(next_of(&reader, &ids[1]).await?, json!(["volume", "3"]));
 
     // After the last page comes the next volume, and the series read last is first.
     reader.read(&two.0, two.1, &on(2)).await?;
     let next = json!([["Senvar", "volume", "3", false]]);
     assert_eq!(to_continue(&reader).await?, next);
     assert_eq!(reader.list("series", "read_count").await?, [0, 1]);
+    assert_eq!(next_of(&reader, &ids[0]).await?, json!(["volume", "3"]));
     reader.read(&lantern.0, 0, &on(3)).await?;
     let both = json!([
         ["Moon-Lantern", "volume", "1", true],

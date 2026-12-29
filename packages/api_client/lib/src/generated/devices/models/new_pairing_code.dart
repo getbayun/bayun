@@ -5,9 +5,9 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar229 {
+abstract final class _Scalar252 {
   static mapped1.String read(Object? value) {
-    if (!_matches52(value) || value == null) {
+    if (!_matches55(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -15,16 +15,16 @@ abstract final class _Scalar229 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches52(wire)) {
+    if (!_matches55(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
   }
 }
 
-abstract final class _Scalar231 {
+abstract final class _Scalar254 {
   static mapped1.String read(Object? value) {
-    if (!_matches53(value) || value == null) {
+    if (!_matches56(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -32,7 +32,7 @@ abstract final class _Scalar231 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches53(wire)) {
+    if (!_matches56(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -52,12 +52,12 @@ class NewPairingCode {
       throw ArgumentError('Unexpected JSON property.');
     }
     return NewPairingCode(
-      deviceName: _Scalar229.read(json["device_name"]),
+      deviceName: _Scalar252.read(json["device_name"]),
       profileId: json.containsKey("profile_id")
           ? (
               value: switch (json["profile_id"]) {
                 null => null,
-                final item => _Scalar231.read(item),
+                final item => _Scalar254.read(item),
               },
             )
           : null,
@@ -72,19 +72,19 @@ class NewPairingCode {
   static const _knownKeys = <String>{"device_name", "profile_id"};
 
   Map<String, Object?> toJson() => {
-    "device_name": _Scalar229.write(this.deviceName),
+    "device_name": _Scalar252.write(this.deviceName),
     if (this.profileId case final record?)
       "profile_id": switch (record.value) {
         null => null,
-        final item => _Scalar231.write(item),
+        final item => _Scalar254.write(item),
       },
   };
 }
 
-bool _matches52(Object? value) => (_matches8(value));
+bool _matches55(Object? value) => (_matches8(value));
 bool _matches8(Object? value) =>
     (value is! String || (value.runes.length >= 1)) &&
     (value is! String || (value.runes.length <= 100)) &&
     ((value is String));
-bool _matches53(Object? value) => (_matches2(value));
+bool _matches56(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

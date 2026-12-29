@@ -1,0 +1,174 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH readable AS MATERIALIZED (\n                   SELECT library_id FROM visible_library WHERE profile_id = ?1),\n               opened AS (\n                   SELECT value ->> 'time' AS time, value ->> 'place' AS place,\n                          value ->> 'series' AS series_id, value ->> 'work' AS work_id,\n                          value ->> 'rendition' AS rendition_id,\n                          value ->> 'is_finished' AS is_finished\n                   FROM json_each(?2)),\n               latest AS (\n                   SELECT opened.*, number_unit, number_text IS NULL AS unnumbered,\n                          number_sort IS NULL AS unsorted,\n                          COALESCE(number_sort, 0.0) AS number_sort, sort_name,\n                          NOT is_finished AND (NOT EXISTS (\n                              SELECT 1 FROM edition\n                              CROSS JOIN rendition ON rendition.edition_id = edition.id\n                              CROSS JOIN progress ON progress.rendition_id = rendition.id\n                                                 AND progress.profile_id = ?1\n                              JOIN file ON file.rendition_id = rendition.id\n                              WHERE edition.work_id = opened.work_id AND progress.completed\n                                AND progress.position_json IS NOT NULL\n                                AND file.missing_since IS NULL\n                                AND +file.library_id IN readable)\n                          OR EXISTS (\n                              SELECT 1 FROM reading_run\n                              WHERE reading_run.profile_id = ?1\n                                AND reading_run.rendition_id = opened.rendition_id\n                                AND finished_at IS NULL AND abandoned_at IS NULL)) AS is_started\n                   FROM opened\n                   LEFT JOIN series_work ON series_work.series_id = opened.series_id\n                                        AND series_work.work_id = opened.work_id),\n               chosen AS MATERIALIZED (\n                   SELECT time, place, series_id,\n                          CASE WHEN is_started THEN latest.work_id ELSE (\n                              SELECT next.work_id FROM series_work AS next\n                              WHERE next.series_id = latest.series_id\n                                AND next.number_unit IS latest.number_unit\n                                AND (next.number_text IS NULL) = latest.unnumbered\n                                AND (next.number_sort IS NULL, COALESCE(next.number_sort, 0.0),\n                                     next.sort_name, next.work_id)\n                                  > (latest.unsorted, latest.number_sort,\n                                     latest.sort_name, latest.work_id)\n                                AND EXISTS (\n                                    SELECT 1 FROM edition\n                                    JOIN rendition ON rendition.edition_id = edition.id\n                                    JOIN file ON file.rendition_id = rendition.id\n                                    WHERE edition.work_id = next.work_id\n                                      AND file.missing_since IS NULL\n                                      AND +file.library_id IN readable)\n                                AND NOT EXISTS (\n                                    SELECT 1 FROM edition\n                                    CROSS JOIN rendition ON rendition.edition_id = edition.id\n                                    CROSS JOIN progress ON progress.rendition_id = rendition.id\n                                                       AND progress.profile_id = ?1\n                                    JOIN file ON file.rendition_id = rendition.id\n                                    WHERE edition.work_id = next.work_id AND progress.completed\n                                      AND file.missing_since IS NULL\n                                      AND +file.library_id IN readable)\n                              ORDER BY next.number_sort IS NULL, COALESCE(next.number_sort, 0.0),\n                                       next.sort_name, next.work_id LIMIT 1) END AS work_id\n                   FROM latest)\n               SELECT chosen.time AS \"time!: UnixMillis\", chosen.place AS \"place!: i64\",\n                      chosen.series_id AS \"series?: SeriesId\", series.title AS \"series_title?\",\n                      work.id AS \"id!: WorkId\", work.title AS \"title!\",\n                      work.sort_title AS \"sort_title!\",\n                      series_work.number_text AS \"number?\", series_work.number_unit AS \"unit?\",\n                      edition.kind AS \"kind!\", edition.language, edition.published,\n                      (SELECT count(*) FROM page WHERE file_id = shown.id) AS \"pages!: u32\",\n                      rendition.id AS \"rendition!: RenditionId\", cover.version AS \"cover?\"\n               FROM chosen\n               JOIN work ON work.id = chosen.work_id\n               LEFT JOIN series ON series.id = chosen.series_id\n               LEFT JOIN series_work ON series_work.series_id = chosen.series_id\n                                    AND series_work.work_id = chosen.work_id\n               JOIN file AS shown ON shown.id = (\n                   SELECT file.id FROM edition\n                   JOIN rendition ON rendition.edition_id = edition.id\n                   JOIN file ON file.rendition_id = rendition.id\n                   WHERE edition.work_id = work.id AND file.missing_since IS NULL\n                     AND +file.library_id IN readable\n                   ORDER BY rendition.id, file.replaced_by IS NOT NULL, file.id LIMIT 1)\n               JOIN rendition ON rendition.id = shown.rendition_id\n               JOIN edition ON edition.id = rendition.edition_id\n               LEFT JOIN cover ON cover.file_id = shown.id\n                              AND cover.fingerprint = shown.fingerprint\n               ORDER BY chosen.time DESC, chosen.place",
+  "describe": {
+    "columns": [
+      {
+        "name": "time!: UnixMillis",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "place!: i64",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "series?: SeriesId",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "series_title?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "id!: WorkId",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title!",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "sort_title!",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "work",
+            "name": "sort_title"
+          }
+        }
+      },
+      {
+        "name": "number?",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_text"
+          }
+        }
+      },
+      {
+        "name": "unit?",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series_work",
+            "name": "number_unit"
+          }
+        }
+      },
+      {
+        "name": "kind!",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "language",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "name": "published",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edition",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "name": "pages!: u32",
+        "ordinal": 12,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "rendition!: RenditionId",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rendition",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "cover?",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "cover",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "1f30b303f623e112ad705e28706adc326ce9124f142df02500c526780ae77ebc"
+}

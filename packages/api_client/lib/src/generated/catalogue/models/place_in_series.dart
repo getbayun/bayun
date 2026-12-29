@@ -6,10 +6,11 @@ import 'dart:core' as mapped1;
 import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../administration/models/number_unit.dart';
+import 'work.dart';
 
-abstract final class _Scalar178 {
+abstract final class _Scalar201 {
   static mapped1.String read(Object? value) {
-    if (!_matches47(value) || value == null) {
+    if (!_matches50(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
     }
     return mapped2.textFromJson(value as String);
@@ -17,7 +18,7 @@ abstract final class _Scalar178 {
 
   static String write(mapped1.String value) {
     final String wire = mapped2.textToJson(value);
-    if (!_matches47(wire)) {
+    if (!_matches50(wire)) {
       throw ArgumentError("Invalid String wire value.");
     }
     return wire;
@@ -27,6 +28,8 @@ abstract final class _Scalar178 {
 /// The place of a work in a series.
 class PlaceInSeries {
   const PlaceInSeries({
+    required this.next,
+
     /// The number, if it is known.
     required this.number,
     required this.numberUnit,
@@ -40,6 +43,9 @@ class PlaceInSeries {
   });
 
   factory PlaceInSeries.fromJson(Map<String, Object?> json) {
+    if (!json.containsKey("next")) {
+      throw ArgumentError("Missing required property: next");
+    }
     if (!json.containsKey("number")) {
       throw ArgumentError("Missing required property: number");
     }
@@ -47,11 +53,14 @@ class PlaceInSeries {
       throw ArgumentError("Missing required property: number_unit");
     }
     return PlaceInSeries(
+      next: json["next"] == null
+          ? null
+          : Work.fromJson(json["next"] as Map<String, Object?>),
       number: json["number"] as String?,
       numberUnit: json["number_unit"] == null
           ? null
           : NumberUnit.fromJson(json["number_unit"]),
-      seriesId: _Scalar178.read(json["series_id"]),
+      seriesId: _Scalar201.read(json["series_id"]),
       title: json["title"] as String,
       additionalProperties: {
         for (final entry in json.entries)
@@ -59,6 +68,8 @@ class PlaceInSeries {
       },
     );
   }
+
+  final Work? next;
 
   /// The number, if it is known.
   final String? number;
@@ -72,6 +83,7 @@ class PlaceInSeries {
   final String title;
 
   static const _knownKeys = <String>{
+    "next",
     "number",
     "number_unit",
     "series_id",
@@ -83,12 +95,13 @@ class PlaceInSeries {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
+    "next": this.next?.toJson(),
     "number": this.number,
     "number_unit": this.numberUnit?.toJson(),
-    "series_id": _Scalar178.write(this.seriesId),
+    "series_id": _Scalar201.write(this.seriesId),
     "title": this.title,
   };
 }
 
-bool _matches47(Object? value) => (_matches2(value));
+bool _matches50(Object? value) => (_matches2(value));
 bool _matches2(Object? value) => ((value is String));

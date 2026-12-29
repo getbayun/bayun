@@ -2,13 +2,16 @@
 
 import 'dart:async';
 
+import 'package:api_client/models.dart' hide Reading;
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/covers.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_layout.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
+import 'package:bayun/features/reader/reader_end.dart';
 import 'package:bayun/features/reader/reader_menu.dart';
 import 'package:bayun/features/reader/reader_settings.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
@@ -137,6 +140,9 @@ class _ReaderState extends ConsumerState<_Reader> {
   /// mistake.
   int? _jumpedFrom;
   int _turnsAfterJump = 0;
+
+  /// What stands after the last page is on the screen.
+  bool _isAtEnd = false;
   static const _turnsToStay = 3;
 
   /// The pages that show a problem now.
@@ -193,6 +199,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     if (_wide[page]!) setState(_layOut);
   }
 
+  /// Counts what stands after the last page as one more.
+  int get _screen => _isAtEnd ? _screens.length : _screenOf(_reading.page);
+
   int _screenOf(int page) =>
       _screens.indexWhere((screen) => screen.last >= page);
 
@@ -223,17 +232,47 @@ class _ReaderState extends ConsumerState<_Reader> {
     setState(() => isBroken ? _broken.add(page) : _broken.remove(page));
   }
 
+  PlaceInSeries? get _place {
+    final series = _reading.work.series;
+    return series
+            .where((place) => place.seriesId == widget.series)
+            .firstOrNull ??
+        series.firstOrNull;
+  }
+
+  void _setEnd({required bool isAtEnd}) {
+    if (isAtEnd != _isAtEnd) setState(() => _isAtEnd = isAtEnd);
+  }
+
+  void _openNext() {
+    final next = _place?.next;
+    if (next == null) return _openSeries();
+    final search = GoRouterState.of(context).uri.queryParameters['q'] ?? '';
+    context.go(Routes.read(next.id, series: widget.series, search: search));
+  }
+
+  void _openSeries() {
+    final place = _place;
+    if (place == null || widget.series != null) return _close(context);
+    context.go(Routes.series(place.seriesId));
+  }
+
   /// Someone reads on, so the menu goes away.
   void _turnTo(int screen) {
+    if (screen > _screens.length) return _openNext();
     _showMenu(isShown: false);
+    _setEnd(isAtEnd: screen == _screens.length);
+    if (_isAtEnd) return;
     final pages = _screens[screen.clamp(0, _screens.length - 1)];
     if (pages.contains(_reading.page)) return;
     if (++_turnsAfterJump >= _turnsToStay) _jumpedFrom = null;
     widget.onPage(pages.first, last: pages.last);
   }
 
-  void _goTo(int page) =>
-      widget.onPage(page, last: _screens[_screenOf(page)].last);
+  void _goTo(int page) {
+    _setEnd(isAtEnd: false);
+    widget.onPage(page, last: _screens[_screenOf(page)].last);
+  }
 
   /// Goes to a page that can be far away, and remembers the way back.
   void _jump(int page) {
@@ -246,11 +285,12 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   /// 1 for forward and -1 for back.
   void _turn(int direction) {
+    if (_isAtEnd && direction > 0) return _openNext();
     if (_reading.isStrip) {
       _showMenu(isShown: false);
       return _strip.currentState!.step(direction);
     }
-    _turnTo(_screenOf(_reading.page) + direction);
+    _turnTo(_screen + direction);
   }
 
   void _turnToEnd({required bool isStart}) {
@@ -319,17 +359,15 @@ class _ReaderState extends ConsumerState<_Reader> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final Reading(:work, :rendition, :page, :pageCount) = _reading;
-    final screen = _screenOf(page);
-    final List<int>(:first, :last) = _screens[screen];
-    final placeText = first == last
+    final screen = _screen;
+    final List<int>(:first, :last) = _screens[_screenOf(page)];
+    final placeText = _isAtEnd
+        ? l10n.theEnd
+        : first == last
         ? l10n.pageOf(first + 1, pageCount)
         : l10n.pagesOf(first + 1, last + 1, pageCount);
     final comics = ref.watch(comicRepositoryProvider);
-    final place =
-        work.series
-            .where((place) => place.seriesId == widget.series)
-            .firstOrNull ??
-        work.series.firstOrNull;
+    final place = _place;
     final title = place?.title ?? work.title;
     final detail = place == null
         ? null
@@ -343,7 +381,20 @@ class _ReaderState extends ConsumerState<_Reader> {
     final isStrip = _reading.isStrip;
     final isBroken = isStrip
         ? _broken.isNotEmpty
-        : _screens[screen].any(_broken.contains);
+        : !_isAtEnd && _screens[screen].any(_broken.contains);
+    // A browser would click what a screen reader sees instead of the buttons on
+    // the page.
+    final hasButtons = isBroken || _isAtEnd;
+    final next = place?.next;
+    final end = ReaderEnd(
+      next: next == null
+          ? null
+          : numberName(l10n, next.number, next.numberUnit) ?? next.title,
+      cover: ref.watch(coversProvider).of(next?.cover),
+      onNext: _openNext,
+      onSeries: place == null ? null : _openSeries,
+      onLibrary: () => _close(context),
+    );
     final sides = [
       // A strip moves by a part of a page, so it can always move.
       _side(
@@ -351,26 +402,34 @@ class _ReaderState extends ConsumerState<_Reader> {
         isStrip || screen > 0 ? () => _turn(-1) : null,
       ),
       Expanded(
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          button: !isBroken,
-          label: placeText,
-          hint: isBroken
-              ? null
-              : _hasMenu
-              ? l10n.hideReaderMenu
-              : l10n.showReaderMenu,
-          // A browser would click this instead of the button on the page.
-          onTap: isBroken
-              ? null
-              : () => _tapMiddle(_mouse ?? context.size!.center(Offset.zero)),
-          child: const SizedBox.expand(),
+        // The buttons there can be wider than a third of a phone.
+        flex: _isAtEnd ? 8 : 1,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            button: !hasButtons,
+            label: placeText,
+            hint: hasButtons
+                ? null
+                : _hasMenu
+                ? l10n.hideReaderMenu
+                : l10n.showReaderMenu,
+            onTap: hasButtons
+                ? null
+                : () => _tapMiddle(_mouse ?? context.size!.center(Offset.zero)),
+            // Not over the buttons there, because a browser would click it.
+            child: SizedBox(
+              width: double.infinity,
+              height: _isAtEnd ? 1 : double.infinity,
+            ),
+          ),
         ),
       ),
       _side(
         isStrip ? l10n.scrollForward : l10n.nextPage,
-        isStrip || last + 1 < pageCount ? () => _turn(1) : null,
+        _isAtEnd ? null : () => _turn(1),
       ),
     ];
     return Title(
@@ -405,7 +464,9 @@ class _ReaderState extends ConsumerState<_Reader> {
                                   comics.page(rendition.id, page, within),
                               ratioOf: _reading.ratioOf,
                               hasEdgeColors: hasEdgeColors,
+                              end: end,
                               onPage: _turnTo,
+                              onEnd: _setEnd,
                               onBroken: _setBroken,
                             )
                           : FixedPages(
@@ -417,6 +478,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                               isRightToLeft: _reading.isRightToLeft,
                               canZoomOut: canZoomOut,
                               hasEdgeColors: hasEdgeColors,
+                              end: end,
                               onScreen: _turnTo,
                               onSize: _setSize,
                               onBroken: _setBroken,

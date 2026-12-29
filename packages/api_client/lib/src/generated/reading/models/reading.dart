@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar325 {
+abstract final class _Scalar327 {
   static mapped1.String read(Object? value) {
     if (!_matches62(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -22,7 +22,7 @@ abstract final class _Scalar325 {
   }
 }
 
-abstract final class _Scalar327 {
+abstract final class _Scalar329 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches63(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -65,9 +65,9 @@ class Reading {
       finishedAt: json["finished_at"] == null
           ? null
           : DateTime.parse(json["finished_at"] as String).toUtc(),
-      id: _Scalar325.read(json["id"]),
+      id: _Scalar327.read(json["id"]),
       isOpen: json["is_open"] as bool,
-      startedAt: _Scalar327.read(json["started_at"]),
+      startedAt: _Scalar329.read(json["started_at"]),
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -101,9 +101,9 @@ class Reading {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
     "finished_at": this.finishedAt?.toUtc().toIso8601String(),
-    "id": _Scalar325.write(this.id),
+    "id": _Scalar327.write(this.id),
     "is_open": this.isOpen,
-    "started_at": _Scalar327.write(this.startedAt),
+    "started_at": _Scalar329.write(this.startedAt),
   };
 }
 

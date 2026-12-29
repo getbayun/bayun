@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar403 {
+abstract final class _Scalar405 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches71(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -33,7 +33,7 @@ class StartReading {
     if (json.keys.any((key) => !_knownKeys.contains(key))) {
       throw ArgumentError('Unexpected JSON property.');
     }
-    return StartReading(startedAt: _Scalar403.read(json["started_at"]));
+    return StartReading(startedAt: _Scalar405.read(json["started_at"]));
   }
 
   /// When the person asked for it.
@@ -42,7 +42,7 @@ class StartReading {
   static const _knownKeys = <String>{"started_at"};
 
   Map<String, Object?> toJson() => {
-    "started_at": _Scalar403.write(this.startedAt),
+    "started_at": _Scalar405.write(this.startedAt),
   };
 }
 
