@@ -51,9 +51,16 @@ void main() {
     await settle(tester);
   }
 
+  /// The pages on the screen, counted from 1.
+  List<int> pages(WidgetTester tester) {
+    final FixedPages(:screens, :screen) = tester.widget(
+      find.byType(FixedPages),
+    );
+    return [for (final page in screens[screen]) page + 1];
+  }
+
   /// The page that is open, counted from 1.
-  int page(WidgetTester tester) =>
-      tester.widget<FixedPages>(find.byType(FixedPages)).page + 1;
+  int page(WidgetTester tester) => pages(tester).single;
 
   Future<void> tapAt(WidgetTester tester, double share) async {
     final size = tester.getSize(find.byType(FixedPages));
@@ -381,6 +388,103 @@ void main() {
     await tester.drag(find.byType(FixedPages), const Offset(-200, 0));
     await settle(tester);
     expect(page(tester), 2);
+  });
+
+  group('on a wide screen', () {
+    const wide = Size(900, 600);
+
+    testWidgets('pages stand in pairs', (tester) async {
+      await start(tester, size: wide);
+      expect(pages(tester), [1]);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [2, 3]);
+      final images = tester
+          .widgetList<RawImage>(find.byType(RawImage))
+          .map((image) => image.alignment);
+      expect(images, [Alignment.centerRight, Alignment.centerLeft]);
+      await tester.drag(find.byType(FixedPages), const Offset(-500, 0));
+      await settle(tester);
+      expect(pages(tester), [4, 5]);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Pages 4–5 of 40'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      // The later one is the place.
+      expect(sentPages(), [4]);
+      await press(tester, LogicalKeyboardKey.end);
+      expect(pages(tester), [40]);
+      await press(tester, LogicalKeyboardKey.pageUp);
+      expect(pages(tester), [38, 39]);
+    });
+
+    testWidgets('from right to left the earlier page is on the right', (
+      tester,
+    ) async {
+      server.library.isRightToLeft = true;
+      await start(tester, size: wide);
+      await tapAt(tester, 0.1);
+      expect(pages(tester), [2, 3]);
+      Finder at(int page) =>
+          find.byWidgetPredicate((widget) => widget.key == ValueKey(page - 1));
+      expect(
+        tester.getCenter(at(2)).dx,
+        greaterThan(tester.getCenter(at(3)).dx),
+      );
+    });
+
+    testWidgets('a wide page stands alone', (tester) async {
+      server.library
+        ..widePages.add(2)
+        ..measuredPages = 4;
+      await start(tester, size: wide);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [2]);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [3]);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [4, 5]);
+    });
+
+    testWidgets('an image can say that a page is wide', (tester) async {
+      server.library.widePages.addAll([2, 7]);
+      await start(tester, size: wide);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [2]);
+      await press(tester, LogicalKeyboardKey.end);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(pages(tester), [1]);
+    });
+
+    testWidgets('a turn of the screen keeps the place', (tester) async {
+      await start(tester, size: wide);
+      await tapAt(tester, 0.9);
+      await tapAt(tester, 0.9);
+      expect(pages(tester), [4, 5]);
+      tester.view.physicalSize = const Size(600, 900);
+      await settle(tester);
+      expect(pages(tester), [4]);
+      final controller = tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!;
+      expect(controller.page, 3);
+      tester.view.physicalSize = wide;
+      await settle(tester);
+      expect(pages(tester), [4, 5]);
+      expect(controller.page, 2);
+    });
+
+    testWidgets('the slider goes page by page with keys', (tester) async {
+      await start(tester, size: wide);
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.tab);
+      for (final expected in [
+        [2, 3],
+        [2, 3],
+        [4, 5],
+      ]) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(pages(tester), expected);
+      }
+    });
   });
 
   testWidgets('a broken page has a way to try again and to go on', (

@@ -121,5 +121,6 @@
   "hideReaderMenu": "Ukryj menu",
   "pages": "Strony",
   "problemPage": "Nie da się pokazać tej strony",
-  "problemFormat": "Aplikacja nie otwiera jeszcze tego formatu"
+  "problemFormat": "Aplikacja nie otwiera jeszcze tego formatu",
+  "pagesOf": "Strony {first}–{last} z {count}"
 }

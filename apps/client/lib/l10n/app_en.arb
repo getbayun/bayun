@@ -627,5 +627,20 @@
   "problemFormat": "The app can't open this format yet",
   "@problemFormat": {
     "description": "When the format has no reader in the app."
+  },
+  "pagesOf": "Pages {first}–{last} of {count}",
+  "@pagesOf": {
+    "description": "The place in a comic with two pages on the screen.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

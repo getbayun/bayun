@@ -23,6 +23,12 @@ class Reading {
 
   int get pageCount => rendition.pages.length;
 
+  /// Whether it is wider than high. `null` when the server doesn't know yet.
+  bool? isWide(int page) => switch (rendition.pages[page]) {
+    PageSize(:final width?, :final height?) => width > height,
+    _ => null,
+  };
+
   /// Whether the app has a way to show it.
   bool get isSupported => rendition.pageSettings != null && pageCount > 0;
 
@@ -87,17 +93,16 @@ class ReaderController extends AsyncNotifier<Reading> {
     return page >= pages.length - 1 ? 0 : page;
   }
 
-  /// Turns to [page], or to the nearest one that exists.
-  void goTo(int page) {
+  /// Turns to [page]. With two pages on the screen, [last] is the later one,
+  /// and it counts as the place (ADR-0077).
+  void goTo(int page, {required int last}) {
     final before = state.value;
-    if (before == null || !before.isSupported) return;
-    final next = page.clamp(0, before.pageCount - 1);
-    if (next == before.page) return;
+    if (before == null || !before.isSupported || page == before.page) return;
     final id = before.rendition.id;
-    if (_sitting!.moveTo(next) case final ended?) _save(_progress, id, ended);
-    _progress.savePlace(id, next, isLast: next == before.pageCount - 1);
+    if (_sitting!.moveTo(last) case final ended?) _save(_progress, id, ended);
+    _progress.savePlace(id, last, isLast: last == before.pageCount - 1);
     state = AsyncData(
-      Reading(work: before.work, rendition: before.rendition, page: next),
+      Reading(work: before.work, rendition: before.rendition, page: page),
     );
   }
 
