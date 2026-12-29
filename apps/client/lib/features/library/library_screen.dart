@@ -162,8 +162,8 @@ class _SearchState extends State<_Search> {
   }
 }
 
-/// Nothing while it loads for another profile. A problem shows under the list of
-/// series.
+/// Nothing while it loads for another profile. A problem shows under the list
+/// of series.
 List<NextWork> _shownNext(WidgetRef ref) =>
     switch (ref.watch(nextWorksProvider)) {
       AsyncData(:final value) => value,

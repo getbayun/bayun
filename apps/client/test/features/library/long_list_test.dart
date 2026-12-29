@@ -61,8 +61,10 @@ void main() {
   /// The middle of the place with this index.
   Offset placeAt(WidgetTester tester, int index) {
     final rect = tester.getRect(strip);
-    final places = tester.widget<IndexStrip>(strip).places.length;
-    return rect.topCenter + Offset(0, (index + 0.5) * rect.height / places);
+    final places = tester.widget<IndexStrip>(strip).places;
+    // The clock before the letters leads to what stands before the list.
+    final row = index + (places.first.icon == null ? 0.5 : 1.5);
+    return rect.topCenter + Offset(0, row * rect.height / places.length);
   }
 
   String current(WidgetTester tester) {
@@ -83,7 +85,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    expect(current(tester), 'A');
+    expect(current(tester), 'Continue reading');
     expect(find.text('M 1'), findsNothing);
     await tester.tapAt(placeAt(tester, 2));
     await tester.pump(const Duration(milliseconds: 50));
@@ -126,6 +128,29 @@ void main() {
     expect(find.byType(CoverPlaceholder), findsNothing);
   });
 
+  testWidgets('a clock leads to what to read next', (tester) async {
+    await start(tester);
+    final heading = find.text('Continue reading').hitTestable();
+    await tester.tapAt(placeAt(tester, 0));
+    await settle(tester);
+    expect(current(tester), 'A');
+    expect(heading, findsNothing);
+    expect(find.text('A 1').hitTestable(), findsOneWidget);
+    await tester.tapAt(placeAt(tester, -1));
+    await settle(tester);
+    expect(current(tester), 'Continue reading');
+    expect(heading, findsOneWidget);
+  });
+
+  testWidgets('without anything to read next there is no clock', (
+    tester,
+  ) async {
+    server.library.next = [];
+    await start(tester);
+    expect(current(tester), 'A');
+    expect(tester.widget<IndexStrip>(strip).places, hasLength(4));
+  });
+
   testWidgets('works with the keyboard', (tester) async {
     await start(tester);
     for (var i = 0; i < 10; i++) {
@@ -152,15 +177,15 @@ void main() {
   ) async {
     await start(tester);
     final node = find.semantics.byLabel('Go to a letter').evaluate().single;
-    expect(node.value, 'A, 100 series');
-    expect(node.increasedValue, 'B, 100 series');
+    expect(node.value, 'Continue reading, 2 comics');
+    expect(node.increasedValue, 'A, 100 series');
     expect(node.flagsCollection.isSlider, isTrue);
     // A browser gives a disabled slider no focus.
     expect(node.flagsCollection.isEnabled, Tristate.isTrue);
     expect(node.flagsCollection.isFocused, isNot(Tristate.none));
     node.owner!.performAction(node.id, SemanticsAction.increase);
     await settle(tester);
-    expect(current(tester), 'B');
+    expect(current(tester), 'A');
   });
 
   testWidgets('a series has ranges of numbers', (tester) async {
@@ -213,7 +238,7 @@ void main() {
     await settle(tester);
     await tester.tapAt(placeAt(tester, 1));
     await settle(tester);
-    expect(tester.widget<IndexStrip>(strip).places, hasLength(2));
+    expect(tester.widget<IndexStrip>(strip).places, hasLength(3));
     expect(find.text('Try again'), findsNothing);
     expect(find.text('B 1').hitTestable(), findsOneWidget);
   });

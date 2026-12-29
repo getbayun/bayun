@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import 'dart:async';
 import 'dart:math';
 
 import 'package:design/src/palette.dart';
@@ -282,12 +281,10 @@ class _CoverRowState extends State<CoverRow> {
     final step = max(1, viewportDimension ~/ width) * width;
     final next = (pixels + direction * step).clamp(0.0, maxScrollExtent);
     if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(next);
-    unawaited(
-      _scroll.animateTo(
-        next,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOutCubicEmphasized,
-      ),
+    _scroll.animateTo(
+      next,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubicEmphasized,
     );
   }
 
@@ -305,24 +302,31 @@ class _CoverRowState extends State<CoverRow> {
         onExit: (_) => setState(() => _hasMouse = false),
         child: Stack(
           children: [
-            ScrollConfiguration(
-              // On the web and on computers Flutter lets only a finger drag a
-              // list.
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-              child: SingleChildScrollView(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: padding),
-                child: Row(
-                  children: [
-                    for (final tile in tiles)
-                      SizedBox(
-                        width: width,
-                        height: CoverTile.heightAt(context, width),
-                        child: tile,
-                      ),
-                  ],
+            NotificationListener<ScrollMetricsNotification>(
+              // Another width or other tiles can need other arrows.
+              onNotification: (_) {
+                if (_hasMouse) setState(() {});
+                return false;
+              },
+              child: ScrollConfiguration(
+                // On the web and on computers Flutter lets only a finger drag a
+                // list.
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: padding),
+                  child: Row(
+                    children: [
+                      for (final tile in tiles)
+                        SizedBox(
+                          width: width,
+                          height: CoverTile.heightAt(context, width),
+                          child: tile,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

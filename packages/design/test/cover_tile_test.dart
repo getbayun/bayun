@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:design/design.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +100,65 @@ void main() {
       final tile = tester.getRect(find.byType(CoverTile));
       expect(cover.bottom - tile.top, moreOrLessEquals(236, epsilon: 0.5));
     }
+  });
+
+  testWidgets('a row shows that it goes on', (tester) async {
+    Future<void> showRow(int count) => tester.pumpWidget(
+      MaterialApp(
+        theme: bayunTheme(Palette.light),
+        home: Material(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: CoverRow(
+              padding: 16,
+              tiles: [
+                for (var i = 0; i < count; i++)
+                  CoverTile(
+                    image: null,
+                    title: 'Senvar $i',
+                    detail: '3 volumes',
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    double shownOfLast() {
+      final row = tester.getRect(find.byType(CoverRow));
+      final cut = tester
+          .widgetList<CoverTile>(find.byType(CoverTile))
+          .map((tile) => tester.getRect(find.byWidget(tile)))
+          .firstWhere((tile) => tile.right > row.right);
+      return (row.right - cut.left) / cut.width;
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    for (final width in [360.0, 411.0, 800.0, 1280.0]) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 900);
+      addTearDown(tester.view.reset);
+      await showRow(20);
+      expect(shownOfLast(), moreOrLessEquals(0.5, epsilon: 0.01));
+    }
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+
+    await mouse.moveTo(tester.getCenter(find.byType(CoverRow)));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(find.text('Senvar 0').hitTestable(), findsNothing);
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+
+    // Everything fits, so nothing hints at more.
+    await showRow(2);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
   });
 }
 
