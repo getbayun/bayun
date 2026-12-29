@@ -262,6 +262,11 @@ pub(crate) struct PlaceInSeries {
     /// What the number counts. `null` when it isn't known.
     #[schema(required)]
     number_unit: Option<NumberUnit>,
+    /// What to read after this work: the next one in the series that the profile hasn't
+    /// read. After a volume comes a volume, and after a chapter a chapter. `null` when
+    /// there is none.
+    #[schema(required)]
+    next: Option<Work>,
 }
 
 /// An edition of a work with its formats.
@@ -309,6 +314,7 @@ impl From<WorkInSeries> for PlaceInSeries {
             title: place.title,
             number: place.number,
             number_unit: place.unit.map(Into::into),
+            next: place.next.map(Into::into),
         }
     }
 }

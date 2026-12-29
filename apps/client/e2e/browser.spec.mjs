@@ -399,7 +399,30 @@ test("reads a comic as a vertical strip", async ({ page }) => {
   await expect(place(1)).toHaveCount(0);
   await page.mouse.move(400, 300);
   await page.mouse.wheel(0, 20000);
-  await expect(place(5)).toBeAttached();
+  // After the last page there is a way on.
+  await page.getByRole("button", { name: "Back to the library" }).click();
+  await expect(page).toHaveTitle("Library · Bayun");
+});
+
+test("the end of a volume leads to the next one", async ({ page }) => {
+  // A wide window shows two pages.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await open(page);
+  // It is started, so the first one goes on with it.
+  await page.getByRole("button", { name: /^Moon Lantern/ }).first().click();
+  await expect(page).toHaveTitle("Moon Lantern, Volume 1 · Bayun");
+  const first = page.url();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("button", { name: "Page 5 of 5" }).first()).toBeAttached();
+  await page.keyboard.press("PageDown");
+  await expect(page.getByText("Next: Volume 2")).toBeAttached();
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(page.getByRole("button", { name: "Page 5 of 5" }).first()).toBeAttached();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await expect(page).toHaveTitle("Moon Lantern, Volume 2 · Bayun");
+  expect(page.url()).not.toBe(first);
 });
 
 test("the settings of the reader stay after a reload", async ({ page }) => {

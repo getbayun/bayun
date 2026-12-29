@@ -611,6 +611,31 @@
   "@closeReader": {
     "description": "The button that leads from the reader back to the library."
   },
+  "theEnd": "The end",
+  "@theEnd": {
+    "description": "Stands after the last page of a comic, also in place of the page number."
+  },
+  "nextWork": "Next: {name}",
+  "@nextWork": {
+    "description": "Which comic to read next. The name is such as Volume 5.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readNext": "Read",
+  "@readNext": {
+    "description": "A button that opens the next comic."
+  },
+  "backToSeries": "Back to the series",
+  "@backToSeries": {
+    "description": "A button at the end of a comic."
+  },
+  "backToLibrary": "Back to the library",
+  "@backToLibrary": {
+    "description": "A button at the end of a comic without a series."
+  },
   "nextPage": "Next page",
   "@nextPage": {
     "description": "Read by a screen reader on the side of the screen that leads forward."

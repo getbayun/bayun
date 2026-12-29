@@ -7,7 +7,7 @@ import 'package:api_client/src/codecs.dart' as mapped2;
 
 import '../../catalogue/models/position.dart';
 
-abstract final class _Scalar381 {
+abstract final class _Scalar383 {
   static mapped1.DateTime read(Object? value) {
     if (!_matches66(value) || value == null) {
       throw ArgumentError("Invalid DateTime wire value.");
@@ -40,7 +40,7 @@ class Report {
     }
     return Report(
       position: Position.fromJson(json["position"] as Map<String, Object?>),
-      readAt: _Scalar381.read(json["read_at"]),
+      readAt: _Scalar383.read(json["read_at"]),
     );
   }
 
@@ -54,7 +54,7 @@ class Report {
 
   Map<String, Object?> toJson() => {
     "position": this.position.toJson(),
-    "read_at": _Scalar381.write(this.readAt),
+    "read_at": _Scalar383.write(this.readAt),
   };
 }
 

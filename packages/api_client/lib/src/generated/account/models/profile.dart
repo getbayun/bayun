@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar314 {
+abstract final class _Scalar316 {
   static mapped1.String read(Object? value) {
     if (!_matches60(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -22,7 +22,7 @@ abstract final class _Scalar314 {
   }
 }
 
-abstract final class _Scalar316 {
+abstract final class _Scalar318 {
   static mapped1.String read(Object? value) {
     if (!_matches61(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -57,9 +57,9 @@ class Profile {
   });
 
   factory Profile.fromJson(Map<String, Object?> json) => Profile(
-    id: _Scalar314.read(json["id"]),
+    id: _Scalar316.read(json["id"]),
     libraryIds: (json["library_ids"] as List<Object?>)
-        .map((item) => _Scalar316.read(item))
+        .map((item) => _Scalar318.read(item))
         .toList(),
     name: json["name"] as String,
     savesHistory: json["saves_history"] as bool,
@@ -93,9 +93,9 @@ class Profile {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar314.write(this.id),
+    "id": _Scalar316.write(this.id),
     "library_ids": this.libraryIds
-        .map((item) => _Scalar316.write(item))
+        .map((item) => _Scalar318.write(item))
         .toList(),
     "name": this.name,
     "saves_history": this.savesHistory,

@@ -165,6 +165,15 @@ class FakeLibrary {
               'title': one['title'],
               'number': work['number'],
               'number_unit': work['number_unit'],
+              'next': works[one['id']]!
+                  .skipWhile((other) => other != work)
+                  .skip(1)
+                  .where(
+                    (other) =>
+                        other['number_unit'] == work['number_unit'] &&
+                        (other['progress'] as Json?)?['is_read'] != true,
+                  )
+                  .firstOrNull,
             },
       ],
       'editions': [

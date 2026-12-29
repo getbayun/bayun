@@ -5978,9 +5978,21 @@
           "series_id",
           "title",
           "number",
-          "number_unit"
+          "number_unit",
+          "next"
         ],
         "properties": {
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Work",
+                "description": "What to read after this work: the next one in the series that the profile hasn't\nread. After a volume comes a volume, and after a chapter a chapter. `null` when\nthere is none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "number": {
             "type": [
               "string",

@@ -179,8 +179,11 @@ async fn works_of_a_series_are_in_the_order_of_reading() -> TestResult {
     assert_eq!(first["page_count"], 4);
     let work = first["id"].as_str().ok_or("no ID")?;
     let work = reader.get(&format!("works/{work}")).await?.body;
+    let next = &work["series"][0]["next"];
+    assert_eq!(next["number"], "2");
     let place = json!({
         "series_id": id, "title": "Übel Senvar (2018)", "number": "1", "number_unit": "volume",
+        "next": next,
     });
     assert_eq!(work["series"], json!([place]));
     assert_eq!(work["editions"][0]["published"], "2018");

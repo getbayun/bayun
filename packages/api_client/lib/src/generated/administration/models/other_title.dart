@@ -5,7 +5,7 @@ import 'dart:core' as mapped1;
 
 import 'package:api_client/src/codecs.dart' as mapped2;
 
-abstract final class _Scalar264 {
+abstract final class _Scalar266 {
   static mapped1.String read(Object? value) {
     if (!_matches58(value) || value == null) {
       throw ArgumentError("Invalid String wire value.");
@@ -45,7 +45,7 @@ class OtherTitle {
       throw ArgumentError("Missing required property: language");
     }
     return OtherTitle(
-      id: _Scalar264.read(json["id"]),
+      id: _Scalar266.read(json["id"]),
       language: json["language"] as String?,
       source: json["source"] as String,
       title: json["title"] as String,
@@ -76,7 +76,7 @@ class OtherTitle {
   Map<String, Object?> toJson() => {
     for (final entry in additionalProperties.entries)
       if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
-    "id": _Scalar264.write(this.id),
+    "id": _Scalar266.write(this.id),
     "language": this.language,
     "source": this.source,
     "title": this.title,

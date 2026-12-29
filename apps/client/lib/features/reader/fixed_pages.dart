@@ -19,6 +19,7 @@ class FixedPages extends StatefulWidget {
     required this.isRightToLeft,
     required this.canZoomOut,
     required this.hasEdgeColors,
+    required this.end,
     required this.onScreen,
     required this.onSize,
     required this.onBroken,
@@ -29,7 +30,7 @@ class FixedPages extends StatefulWidget {
   /// means the same layout.
   final List<List<int>> screens;
 
-  /// Which of the [screens] to show.
+  /// Which of the [screens] to show. One more than the last is the [end].
   final int screen;
 
   /// The image of a page, not larger than a size in real pixels.
@@ -42,7 +43,10 @@ class FixedPages extends StatefulWidget {
   /// Whether the space around a page takes the colours of its edges.
   final bool hasEdgeColors;
 
-  /// Someone swiped to another one of the [screens].
+  /// Stands after the last page.
+  final Widget end;
+
+  /// Someone swiped to another one of the [screens], to the [end] or past it.
   final ValueChanged<int> onScreen;
 
   /// An image came, so its proportions are known.
@@ -97,6 +101,8 @@ class FixedPagesState extends State<FixedPages> {
   Offset _focusAtStart = Offset.zero;
   bool _isSwipe = false;
   Size _size = Size.zero;
+
+  bool get _isAtEnd => widget.screen == widget.screens.length;
 
   /// From the direction of a finger to the direction of the pages.
   int get _forward => widget.isRightToLeft ? 1 : -1;
@@ -168,6 +174,7 @@ class FixedPagesState extends State<FixedPages> {
   void _loadAhead() {
     _loading?.cancel();
     _loading = null;
+    if (_isAtEnd) return;
     final last = widget.screens[widget.screen].last + _pagesAhead;
     for (final screen in widget.screens.skip(max(0, widget.screen - 1))) {
       if (screen.first > last) break;
@@ -198,10 +205,13 @@ class FixedPagesState extends State<FixedPages> {
   }
 
   /// Zooms in at [place], or shows the whole page again.
-  void toggleZoom(Offset place) => setState(() {
-    if (_zoom != 1) return _reset();
-    _zoomTo(_doubleTapZoom, from: _middle(place), to: _middle(place));
-  });
+  void toggleZoom(Offset place) {
+    if (_isAtEnd) return;
+    setState(() {
+      if (_zoom != 1) return _reset();
+      _zoomTo(_doubleTapZoom, from: _middle(place), to: _middle(place));
+    });
+  }
 
   Offset _middle(Offset place) => place - _size.center(Offset.zero);
 
@@ -231,6 +241,7 @@ class FixedPagesState extends State<FixedPages> {
       _pages.jumpTo(next.clamp(minScrollExtent, maxScrollExtent));
       return;
     }
+    if (_isAtEnd) return;
     setState(
       () => _zoomTo(
         _zoomAtStart * details.scale,
@@ -248,6 +259,10 @@ class FixedPagesState extends State<FixedPages> {
     }
     final speed = details.velocity.pixelsPerSecond.dx * _forward;
     final moved = _pages.page! - widget.screen;
+    // Nothing moves there, so only a quick swipe counts.
+    if (_isAtEnd && moved == 0 && speed > _quickSwipe) {
+      return widget.onScreen(widget.screen + 1);
+    }
     // A second finger ends the swipe and begins to zoom.
     final isTurn =
         details.pointerCount == 0 &&
@@ -282,8 +297,11 @@ class FixedPagesState extends State<FixedPages> {
           // a finger that moves slowly.
           physics: const NeverScrollableScrollPhysics(),
           pageSnapping: false,
-          itemCount: widget.screens.length,
+          itemCount: widget.screens.length + 1,
           itemBuilder: (context, index) {
+            if (index == widget.screens.length) {
+              return Center(child: SingleChildScrollView(child: widget.end));
+            }
             final screen = widget.screens[index];
             final isCurrent = index == widget.screen;
             return ClipRect(

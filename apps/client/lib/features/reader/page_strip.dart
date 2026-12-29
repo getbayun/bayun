@@ -18,7 +18,9 @@ class PageStrip extends StatefulWidget {
     required this.imageOf,
     required this.ratioOf,
     required this.hasEdgeColors,
+    required this.end,
     required this.onPage,
+    required this.onEnd,
     required this.onBroken,
     super.key,
   });
@@ -38,8 +40,14 @@ class PageStrip extends StatefulWidget {
   /// Whether the space beside a page takes the colours of its edges.
   final bool hasEdgeColors;
 
+  /// Stands after the last page, as high as the screen.
+  final Widget end;
+
   /// Another page came to the middle.
   final ValueChanged<int> onPage;
+
+  /// The [end] came to the middle, or went away from it.
+  final void Function({required bool isAtEnd}) onEnd;
 
   /// A page begins or stops to show a button to try again.
   final void Function(int page, {required bool isBroken}) onBroken;
@@ -70,6 +78,7 @@ class PageStripState extends State<PageStrip> {
   /// directions, so a jump doesn't need the heights of the pages before it.
   late int _anchor = widget.page;
   late int _middle = widget.page;
+  bool _isAtEnd = false;
 
   Size _size = Size.zero;
   double _zoom = 1;
@@ -121,6 +130,7 @@ class PageStripState extends State<PageStrip> {
 
   void _moveTo(int page) {
     _anchor = _middle = page;
+    _isAtEnd = false;
     _zoom = 1;
     _offset = Offset.zero;
     _position
@@ -155,10 +165,15 @@ class PageStripState extends State<PageStrip> {
 
   void _scrolled() {
     final page = _findMiddle();
-    if (page == _middle) return;
-    _middle = page;
-    _loadAhead();
-    widget.onPage(page);
+    if (page != _middle) {
+      _middle = page;
+      _loadAhead();
+      widget.onPage(page);
+    }
+    final isAtEnd = _position.pixels + _size.height / 2 >= _topOf(widget.count);
+    if (isAtEnd == _isAtEnd) return;
+    _isAtEnd = isAtEnd;
+    widget.onEnd(isAtEnd: isAtEnd);
   }
 
   int _findMiddle() {
@@ -307,6 +322,12 @@ class PageStripState extends State<PageStrip> {
                       key: const ValueKey('forward'),
                       widget.count - _anchor,
                       (index) => _anchor + index,
+                    ),
+                    SliverToBoxAdapter(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: _size.height),
+                        child: Center(child: widget.end),
+                      ),
                     ),
                   ],
                 ),
