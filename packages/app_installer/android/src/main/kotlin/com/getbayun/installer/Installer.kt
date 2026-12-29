@@ -32,8 +32,8 @@ class Installer(
     /**
      * Installs [apk] when it has the right [size] and [sha256], and deletes the file.
      *
-     * Android can update an app that it got from this app without a question. HyperOS refuses that, also
-     * without a question, so then the second try asks for one.
+     * From Android 12 an app can update itself without a question. HyperOS refuses that, also without a
+     * question, so then the second try asks for one.
      *
      * Android closes the app when it installs the new version, so [onEnd] usually gets only a problem.
      */
