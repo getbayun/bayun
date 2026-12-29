@@ -14,4 +14,5 @@ pub use cbz::{
 pub use comic_info::{ComicInfo, ComicInfoError};
 pub use thumbnail::{
     THUMBNAIL_RULES, ThumbnailError, Thumbnails, image_size, make_page_thumbnail, make_thumbnails,
+    page_to_jpeg,
 };

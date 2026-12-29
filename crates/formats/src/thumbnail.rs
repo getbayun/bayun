@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Thumbnails of covers (ADR-0074) and of pages (ADR-0093). A small file can unpack to a huge image, so the
-//! memory is worked out from the header before anything is unpacked.
+//! Thumbnails of covers (ADR-0074) and of pages (ADR-0093), and pages as JPEG (ADR-0095).
+//! A small file can unpack to a huge image, so the memory is worked out from the header
+//! before anything is unpacked.
 
 use std::{error::Error, io::Cursor};
 
@@ -22,6 +23,9 @@ pub const THUMBNAIL_RULES: u32 = 1;
 const SMALL: (u32, u32) = (240, 360);
 const LARGE: (u32, u32) = (480, 720);
 const QUALITY: u8 = 80;
+
+/// For a page that people read.
+const PAGE_QUALITY: u8 = 90;
 const FILTER: imageops::FilterType = imageops::FilterType::Lanczos3;
 
 const LIMITS: MemoryLimits = MemoryLimits {
@@ -136,6 +140,19 @@ pub fn make_page_thumbnail(file: &[u8]) -> Result<Vec<u8>, ThumbnailError> {
     let image = on_white(unpack(file, LIMITS)?);
     let part = top(&image);
     jpeg(shrink(image, part, SMALL))
+}
+
+/// Makes a JPEG as large as the page, for a client that can't show its format.
+///
+/// # Errors
+///
+/// When the image can't be unpacked or would take too much memory.
+pub fn page_to_jpeg(file: &[u8]) -> Result<Vec<u8>, ThumbnailError> {
+    // Not copied to another kind of pixels, because a whole page takes a lot of memory.
+    let page = on_white(unpack(file, LIMITS)?).into_rgba8();
+    let mut file = Vec::new();
+    JpegEncoder::new_with_quality(&mut file, PAGE_QUALITY).encode_image(&page)?;
+    Ok(file)
 }
 
 /// The dimensions of an image without what is too far down. A long strip would leave a
@@ -418,6 +435,15 @@ mod tests {
             let made = image::load_from_memory(&made).unwrap();
             assert_eq!(made.dimensions(), expected, "{page:?}");
         }
+    }
+
+    #[test]
+    fn a_page_in_jpeg_xl_becomes_a_jpeg_of_the_same_size() {
+        let page = page_to_jpeg(JXL).unwrap();
+        assert_eq!(image::guess_format(&page).unwrap(), ImageFormat::Jpeg);
+        let page = image::load_from_memory(&page).unwrap();
+        assert_eq!(Some(page.dimensions()), image_size(JXL));
+        assert!(page_to_jpeg(&JXL[..JXL.len() / 2]).is_err());
     }
 
     #[test]

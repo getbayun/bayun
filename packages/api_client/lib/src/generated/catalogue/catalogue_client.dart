@@ -253,8 +253,11 @@ class CatalogueClient {
 
   /// Get a page
   ///
-  /// Sends the original image from the archive. The answer has an `ETag`, and a client that
-  /// sends it back in `If-None-Match` gets 304 when the page is still the same.
+  /// Sends the original image from the archive. A client can list the formats that it shows in
+  /// `X-Bayun-Formats`. A page in another format then comes as a JPEG with a little lower
+  /// quality, if `jpeg` is on the list and the server can convert it. If it can't, the
+  /// original comes. The answer has an `ETag`, and a client that sends it back in
+  /// `If-None-Match` gets 304 when the page is still the same.
   Future<List<int>> page({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -279,6 +282,9 @@ class CatalogueClient {
 
     /// The profile that reads. Only a device limited to one profile can leave it out
     String? xProfileId,
+
+    /// All formats that the client can show, such as `jpeg, png, webp, gif`: the media types without `image/`. Unknown ones don't matter. Without it the original always comes
+    String? xBayunFormats,
 
     /// The `ETag` of the page that the client has
     String? ifNoneMatch,
@@ -311,6 +317,7 @@ class CatalogueClient {
         ...?options?.headers,
         'Accept': "image/*",
         if (xProfileId != null) "X-Profile-Id": xProfileId,
+        if (xBayunFormats != null) "X-Bayun-Formats": xBayunFormats,
         if (ifNoneMatch != null) "If-None-Match": ifNoneMatch,
       }.map((key, value) => MapEntry(key, value.toString())),
     );

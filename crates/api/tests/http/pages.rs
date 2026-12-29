@@ -31,11 +31,26 @@ impl Reader {
         number: &str,
         known: &str,
     ) -> TestResult<(u16, HeaderMap, Bytes)> {
+        self.page_as(rendition, number, known, None).await
+    }
+
+    /// The page for a client that shows only these formats.
+    async fn page_as(
+        &self,
+        rendition: &str,
+        number: &str,
+        known: &str,
+        formats: Option<&str>,
+    ) -> TestResult<(u16, HeaderMap, Bytes)> {
         let request = Request::builder()
             .uri(format!("/api/v1/renditions/{rendition}/pages/{number}"))
             .header(header::AUTHORIZATION, format!("Bearer {}", self.token))
             .header("X-Profile-Id", self.server.profile.0.to_string())
             .header(header::IF_NONE_MATCH, known);
+        let request = match formats {
+            Some(formats) => request.header("X-Bayun-Formats", formats),
+            None => request,
+        };
         self.server.raw(request.body(Body::empty())?).await
     }
 
@@ -112,6 +127,65 @@ async fn a_page_is_the_original_image() -> TestResult {
     assert_eq!((status, &*kind(&body)?), (503, "file-unavailable"));
     assert!(headers.contains_key(header::RETRY_AFTER));
     assert!(!headers.contains_key(header::ETAG));
+    Ok(())
+}
+
+/// 40 × 60 pixels.
+const JXL: &[u8] = &[
+    0xff, 0x0a, 0xd8, 0x01, 0x4e, 0x80, 0x48, 0x08, 0x04, 0x01, 0x00, 0x74, 0x00, 0x4b, 0x18, 0x8b,
+    0x15, 0x00, 0xd4, 0x19, 0x3f, 0xc6, 0xa0, 0xbc, 0x40, 0x08, 0x00, 0x85, 0x04, 0x29, 0x0d, 0x90,
+    0x85, 0x34, 0x8f, 0x6f, 0x5e, 0x64, 0x90, 0x0e, 0x68, 0x00,
+];
+
+#[tokio::test]
+async fn a_page_that_the_client_cannot_show_comes_as_jpeg() -> TestResult {
+    let (reader, _) = with_comics(COMICS).await?;
+    let id = reader.rendition("lantern").await?;
+    let images = [("1.jxl", JXL), ("2.avif", b"second"), ("3.jxl", b"broken")];
+    archive(reader.file(LANTERN), &images)?;
+    let wait = async {
+        while reader.page(&id, "0", "").await?.0 != 200 {
+            sleep(Duration::from_millis(20)).await;
+        }
+        TestResult::Ok(())
+    };
+    timeout(Duration::from_secs(30), wait).await??;
+
+    // The original, when nobody asks for anything else or there is nothing better.
+    for (page, formats, kind, expected) in [
+        ("0", None, "image/jxl", JXL),
+        ("0", Some("jpeg, png, jxl"), "image/jxl", JXL),
+        ("0", Some("png, webp"), "image/jxl", JXL),
+        ("0", Some("*/*"), "image/jxl", JXL),
+        ("1", Some("jpeg, png"), "image/avif", b"second"),
+        ("2", Some("jpeg, png"), "image/jxl", b"broken"),
+    ] {
+        let (status, headers, image) = reader.page_as(&id, page, "", formats).await?;
+        assert_eq!((status, &*image), (200, expected), "{page} {formats:?}");
+        assert_eq!(headers[header::CONTENT_TYPE], kind);
+        assert_eq!(headers[header::VARY], "X-Bayun-Formats");
+        let tag = headers[header::ETAG].to_str()?;
+        let again = reader.page_as(&id, page, tag, formats).await?;
+        assert_eq!(again.0, 304, "{page} {formats:?}");
+    }
+
+    let (_, original, _) = reader.page(&id, "0", "").await?;
+    let tag = original[header::ETAG].to_str()?;
+    let formats = Some("PNG,jpeg, something-new");
+    let (status, headers, image) = reader.page_as(&id, "0", tag, formats).await?;
+    assert_eq!(status, 200);
+    assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    assert_eq!(headers[header::VARY], "X-Bayun-Formats");
+    assert!(image.starts_with(b"\xff\xd8\xff"));
+    let tag = headers[header::ETAG].to_str()?;
+    let again = reader.page_as(&id, "0", tag, formats).await?;
+    assert_eq!(
+        (again.0, &again.1[header::VARY]),
+        (304, &headers[header::VARY])
+    );
+    assert_eq!(reader.page(&id, "0", tag).await?.0, 200);
     Ok(())
 }
 
