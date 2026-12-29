@@ -177,7 +177,8 @@ void main() {
       find.text('Connect a device'),
     ].map(tester.getCenter).toList();
     final order = <int>[];
-    for (var i = 0; i < 8; i++) {
+    // Twice as many as there are, so that a whole round is in it.
+    for (var i = 0; i < 20; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       final focus = FocusManager.instance.primaryFocus!.rect;
