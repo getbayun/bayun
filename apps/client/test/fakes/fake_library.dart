@@ -55,12 +55,24 @@ class FakeLibrary {
   /// Whether the format has fixed pages. The app can't open others yet.
   bool hasFixedPages = true;
 
+  /// The settings that the profile saved, by what they belong to, such as
+  /// `series/1`.
+  final settings = <String, Json>{};
+  static const Json _noSettings = {'mode': null, 'first_page_alone': null};
+
   /// What someone reports in the reader.
   final places = <Json>[];
   final sessions = <Json>[];
 
   /// Saves a report of the reader. Every rendition has the ID of its work.
   Object? put(Uri address, Json body) {
+    if (_settingsOwner(address) case final owner?) {
+      if (body.keys.toSet().difference(_noSettings.keys.toSet()).isNotEmpty ||
+          body.length != _noSettings.length) {
+        return null;
+      }
+      return settings[owner] = body;
+    }
     final id = address.pathSegments[3];
     if (address.path.endsWith('/sessions')) {
       sessions.add(body);
@@ -80,6 +92,46 @@ class FakeLibrary {
       )['progress'];
     }
     return _progress(_find(id));
+  }
+
+  static String? _settingsOwner(Uri address) =>
+      switch (address.pathSegments.skip(2).toList()) {
+        [final place, final id, 'page-settings'] => '$place/$id',
+        _ => null,
+      };
+
+  /// The first choice of the series or the work, the library, the file and the
+  /// server.
+  Json _appliedSettings(String work) {
+    final series = works.entries
+        .where((entry) => entry.value.any((one) => one['id'] == work))
+        .firstOrNull
+        ?.key;
+    final own = series == null ? 'works/$work' : 'series/$series';
+    final file = isStrip
+        ? 'vertical_strip'
+        : isRightToLeft
+        ? 'right_to_left'
+        : null;
+    (Object, String) first(String key, Object? ofFile, Object standard) {
+      final ofOwn = settings[own]?[key];
+      final ofLibrary = settings['libraries/1']?[key];
+      if (ofOwn != null) return (ofOwn, series == null ? 'work' : 'series');
+      if (ofLibrary != null) return (ofLibrary, 'library');
+      return ofFile == null ? (standard, 'default') : (ofFile, 'file');
+    }
+
+    final (mode, modeSource) = first('mode', file, 'left_to_right');
+    final (alone, aloneSource) = first('first_page_alone', null, true);
+    return {
+      'mode': mode,
+      'mode_source': modeSource,
+      'first_page_alone': alone,
+      'first_page_alone_source': aloneSource,
+      'series_id': series,
+      'work_id': series == null ? work : null,
+      'library_id': '1',
+    };
   }
 
   Json _find(String id) => [
@@ -159,19 +211,7 @@ class FakeLibrary {
           {'width': 200, 'height': 300},
     ],
     'page_settings': hasFixedPages
-        ? {
-            'mode': isStrip
-                ? 'vertical_strip'
-                : isRightToLeft
-                ? 'right_to_left'
-                : 'left_to_right',
-            'mode_source': 'file',
-            'first_page_alone': true,
-            'first_page_alone_source': 'default',
-            'series_id': null,
-            'work_id': work['id'],
-            'library_id': '1',
-          }
+        ? _appliedSettings(work['id']! as String)
         : null,
   };
 
@@ -180,10 +220,17 @@ class FakeLibrary {
     final path = address.path.replaceFirst('/api/v1', '');
     final query = address.queryParameters;
     if (broken.contains(path)) return null;
+    if (_settingsOwner(address) case final owner?) {
+      return settings[owner] ?? _noSettings;
+    }
     bool isFound(Json item) => item['title']!.toString().toLowerCase().contains(
       (query['q'] ?? '').toLowerCase(),
     );
     return switch (path.split('/').skip(1).toList()) {
+      ['libraries'] => _part([
+        {'id': '1', 'name': 'Shelf'},
+        {'id': '2', 'name': 'Attic'},
+      ], query),
       ['continue-reading'] => _part(next, query),
       ['series'] => _part(series.where(isFound), query),
       ['series', 'letters'] => _places(

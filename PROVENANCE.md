@@ -153,6 +153,16 @@ This is a port, not clean room, like the navigation rail.
 
 Result: the search field in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.
 
+## Connected buttons, 2026-12-29
+
+This is a port, not clean room, like the navigation rail.
+
+- https://github.com/androidx/androidx, commit 3dba9d2, folder `compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3`: `ButtonGroup.kt`, `ToggleButton.kt`, and in `tokens` the files `ConnectedButtonGroupSmallTokens.kt`, `ButtonSmallTokens.kt` and `FilledButtonTokens.kt`.
+- The code of the radio buttons in Flutter 3.50.4, to use them for the keyboard and the screen reader.
+- The code of the button groups in `material_3_expressive` 1.2.5, to see what they already do.
+
+Result: the connected buttons in `packages/m3e`. The differences from the original are in `packages/m3e/README.md`.
+
 ## Fonts for other scripts, 2026-12-28
 
 - `font_fallback_data.dart` in https://github.com/flutter/flutter, the version from `pubspec.yaml`: which files of the Noto fonts Flutter asks for. `.github/fetch-fonts.sh` fetches them unchanged from https://fonts.gstatic.com while the image is built.

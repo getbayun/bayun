@@ -45,6 +45,11 @@ class SettingsScreen extends ConsumerWidget {
                   child: Text(l10n.changeProfile),
                 ),
               ],
+              if (connection != null)
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.comicsSettings),
+                  child: Text(l10n.comicsSettingsTitle),
+                ),
               if (updates != null)
                 OutlinedButton(
                   onPressed: () => context.go(Routes.updates),

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:convert';
+
+import 'package:bayun/data/connection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// How the reader looks on this device (ADR-0044).
+@immutable
+class ScreenSettings {
+  const new({
+    this.hasPairs = true,
+    this.isAnimated = true,
+    this.isLight = false,
+    this.canZoomOut = true,
+    this.isSliderLeft = false,
+  });
+
+  /// What an older or newer app saved can lack a value.
+  factory fromJson(Map<String, Object?> json) {
+    bool read(String key, {required bool or}) => switch (json[key]) {
+      final bool value => value,
+      _ => or,
+    };
+    const start = ScreenSettings();
+    return ScreenSettings(
+      hasPairs: read('has_pairs', or: start.hasPairs),
+      isAnimated: read('is_animated', or: start.isAnimated),
+      isLight: read('is_light', or: start.isLight),
+      canZoomOut: read('can_zoom_out', or: start.canZoomOut),
+      isSliderLeft: read('is_slider_left', or: start.isSliderLeft),
+    );
+  }
+
+  /// Whether a wide screen shows two pages next to each other.
+  final bool hasPairs;
+
+  /// Whether the pages move when they turn.
+  final bool isAnimated;
+
+  /// Whether the background around a page is light.
+  final bool isLight;
+
+  /// Whether two fingers can make a page smaller than the screen.
+  final bool canZoomOut;
+
+  /// The side of the slider in a strip.
+  final bool isSliderLeft;
+
+  Map<String, Object?> toJson() => {
+    'has_pairs': hasPairs,
+    'is_animated': isAnimated,
+    'is_light': isLight,
+    'can_zoom_out': canZoomOut,
+    'is_slider_left': isSliderLeft,
+  };
+
+  ScreenSettings copyWith({
+    bool? hasPairs,
+    bool? isAnimated,
+    bool? isLight,
+    bool? canZoomOut,
+    bool? isSliderLeft,
+  }) => ScreenSettings(
+    hasPairs: hasPairs ?? this.hasPairs,
+    isAnimated: isAnimated ?? this.isAnimated,
+    isLight: isLight ?? this.isLight,
+    canZoomOut: canZoomOut ?? this.canZoomOut,
+    isSliderLeft: isSliderLeft ?? this.isSliderLeft,
+  );
+}
+
+class ScreenSettingsStore {
+  const new();
+
+  Future<String?> read(String key) => SharedPreferencesAsync().getString(key);
+
+  Future<void> write(String key, String value) =>
+      SharedPreferencesAsync().setString(key, value);
+}
+
+final screenSettingsStoreProvider = Provider<ScreenSettingsStore>(
+  (ref) => const ScreenSettingsStore(),
+);
+
+/// The settings of the current profile on this device.
+final screenSettingsProvider =
+    AsyncNotifierProvider<ScreenSettingsController, ScreenSettings>(
+      ScreenSettingsController.new,
+    );
+
+class ScreenSettingsController extends AsyncNotifier<ScreenSettings> {
+  late String _key;
+
+  @override
+  Future<ScreenSettings> build() async {
+    // Profiles of two servers can have the same ID.
+    final (server, profile) = ref.watch(
+      connectionProvider.select((now) => (now?.server, now?.profileId)),
+    );
+    _key = 'screen_settings $server $profile';
+    try {
+      final saved = await ref.watch(screenSettingsStoreProvider).read(_key);
+      if (saved == null) return const ScreenSettings();
+      return ScreenSettings.fromJson(jsonDecode(saved) as Map<String, Object?>);
+      // Comics open also when the settings can't be read.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (_) {
+      return const ScreenSettings();
+    }
+  }
+
+  Future<void> change(ScreenSettings settings) async {
+    state = AsyncData(settings);
+    await ref
+        .read(screenSettingsStoreProvider)
+        .write(_key, jsonEncode(settings.toJson()));
+  }
+}

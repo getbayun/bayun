@@ -17,6 +17,7 @@ class FixedPages extends StatefulWidget {
     required this.screen,
     required this.imageOf,
     required this.isRightToLeft,
+    required this.canZoomOut,
     required this.onScreen,
     required this.onSize,
     required this.onBroken,
@@ -33,6 +34,9 @@ class FixedPages extends StatefulWidget {
   /// The image of a page, not larger than a size in real pixels.
   final ImageProvider Function(int page, Size within) imageOf;
   final bool isRightToLeft;
+
+  /// Whether a page can get smaller than the screen.
+  final bool canZoomOut;
 
   /// Someone swiped to another one of the [screens].
   final ValueChanged<int> onScreen;
@@ -96,6 +100,7 @@ class FixedPagesState extends State<FixedPages> {
   @override
   void didUpdateWidget(FixedPages oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.canZoomOut && _zoom < 1) _reset();
     final isSameLayout = identical(widget.screens, oldWidget.screens);
     if (isSameLayout && widget.screen == oldWidget.screen) return;
     _reset();
@@ -197,7 +202,7 @@ class FixedPagesState extends State<FixedPages> {
 
   /// Zooms so that what was at [from] when it started is now at [to].
   void _zoomTo(double zoom, {required Offset from, required Offset to}) {
-    _zoom = zoom.clamp(_smallest, _largest);
+    _zoom = zoom.clamp(widget.canZoomOut ? _smallest : 1, _largest);
     final offset = to - (from - _offsetAtStart) * (_zoom / _zoomAtStart);
     final furthest = _size * (max(0, _zoom - 1) / 2);
     _offset = Offset(

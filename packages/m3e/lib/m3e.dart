@@ -5,6 +5,7 @@
 /// (ADR-0082).
 library;
 
+export 'src/connected_buttons.dart';
 export 'src/expressive_navigation_rail.dart';
 export 'src/expressive_search_field.dart';
 export 'src/expressive_text_field.dart';
