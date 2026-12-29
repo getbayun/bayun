@@ -35,6 +35,9 @@ class DropShape extends ShapeBorder {
   /// How far the tip sticks out.
   static const double tip = 14;
 
+  /// The largest radius of the round part that the tip grows out of.
+  static const double _drop = 28;
+
   /// How much of both sides of the tip is rounded.
   static const double _tipRounding = 5;
 
@@ -56,35 +59,42 @@ class DropShape extends ShapeBorder {
     final isLying = axisDirectionToAxis(side) == Axis.horizontal;
     final width = isLying ? rect.width : rect.height;
     final height = isLying ? rect.height : rect.width;
-    final round = min(radius, min(height, width - tip) / 2);
     final point = Offset(width, place - startOf(place, height, length));
-    // Lines from the tip touch the corners next to it without a bend.
-    final top = Offset(width - tip - round, round);
-    final bottom = Offset(top.dx, height - round);
-    double touching(Offset corner, int sign) {
-      final line = point - corner;
-      return line.direction + sign * acos(round / line.distance);
-    }
-
-    Offset beside(Offset corner, double angle) {
-      final line = corner + Offset.fromDirection(angle, round) - point;
+    final round = min(_drop, min(height, width - tip) / 2);
+    final center = Offset(
+      width - tip - round,
+      point.dy.clamp(round, height - round),
+    );
+    // Lines from the tip touch the round part without a bend.
+    final toTip = point - center;
+    final spread = acos(round / toTip.distance);
+    final above = toTip.direction - spread;
+    final below = toTip.direction + spread;
+    Offset beside(double angle) {
+      final line = center + Offset.fromDirection(angle, round) - point;
       return point + line / line.distance * _tipRounding;
     }
 
-    Rect circle(Offset center) =>
-        Rect.fromCircle(center: center, radius: round);
-    final above = touching(top, -1);
-    final below = touching(bottom, 1);
-    final upper = beside(top, above);
-    final lower = beside(bottom, below);
-    final path = Path()
-      ..arcTo(circle(Offset(round, height - round)), pi / 2, pi / 2, true)
-      ..arcTo(circle(Offset(round, round)), pi, pi / 2, false)
-      ..arcTo(circle(top), -pi / 2, above + pi / 2, false)
+    final upper = beside(above);
+    final lower = beside(below);
+    final drop = Path()
+      ..arcTo(
+        Rect.fromCircle(center: center, radius: round),
+        below,
+        2 * (pi - spread),
+        true,
+      )
       ..lineTo(upper.dx, upper.dy)
       ..quadraticBezierTo(point.dx, point.dy, lower.dx, lower.dy)
-      ..arcTo(circle(bottom), below, pi / 2 - below, false)
       ..close();
+    final body = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, 0, width - tip, height),
+          Radius.circular(min(radius, min(height, width - tip) / 2)),
+        ),
+      );
+    final path = Path.combine(PathOperation.union, body, drop);
     final Rect(:left, top: up, :right, bottom: down) = rect;
     // The numbers of a matrix go column by column.
     return path.transform(

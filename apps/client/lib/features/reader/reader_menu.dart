@@ -277,7 +277,8 @@ class _ReaderMenuState extends State<ReaderMenu> {
                     : widget.isSliderLeft
                     ? AxisDirection.left
                     : AxisDirection.right,
-                radius: 24,
+                // Of the thumbnail and the space around it.
+                radius: 8 + 8,
               );
               return CustomSingleChildLayout(
                 delegate: _AtHandle(shape),
