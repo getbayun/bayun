@@ -181,6 +181,12 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(find.textContaining(text), findsOneWidget, reason: problem.name);
+      expect(
+        find.text('Android: 3: ABORTED'),
+        problem == InstallProblem.blocked || problem == InstallProblem.unknown
+            ? findsOneWidget
+            : findsNothing,
+      );
     }
   });
 

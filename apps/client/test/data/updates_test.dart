@@ -48,6 +48,24 @@ void main() {
     expect(compareVersions('0.1.0', '0.1.1'), isNegative);
   });
 
+  test('an early version shows only the changes since the installed one', () {
+    final release = Release.fromJson(
+      {
+        ...newRelease(),
+        'version': '0.1.2-dev.22',
+        'changes': {
+          'en': ['22', '21', '20', '19', '18'],
+        },
+      },
+      ['arm64-v8a'],
+    )!;
+    expect(release.changesSince('0.1.2-dev.19', 'en'), ['22', '21', '20']);
+    expect(release.changesSince('0.1.2-dev.2', 'en'), hasLength(5));
+    // The count starts again after a stable version.
+    expect(release.changesSince('0.1.1-dev.30', 'en'), hasLength(5));
+    expect(release.changesSince('0.1.1', 'en'), hasLength(5));
+  });
+
   test('finds a newer version for the processor', () async {
     final release = (await check())!;
     expect((release.version, release.versionCode), ('0.2.0', 2002));

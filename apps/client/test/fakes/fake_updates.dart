@@ -64,7 +64,9 @@ class FakeInstaller implements AppInstaller {
     required String sha256,
   }) async {
     installs.add((path, size, sha256));
-    if (problem case final problem?) throw InstallException(problem);
+    if (problem case final problem?) {
+      throw InstallException(problem, '3: ABORTED');
+    }
   }
 }
 

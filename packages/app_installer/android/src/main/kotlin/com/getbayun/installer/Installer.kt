@@ -15,6 +15,7 @@ import androidx.core.content.IntentCompat
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlin.concurrent.thread
 
 /** Why the new version isn't installed. [code] is a name from `InstallProblem` in Dart. */
 class Problem(
@@ -31,6 +32,9 @@ class Installer(
     /**
      * Installs [apk] when it has the right [size] and [sha256], and deletes the file.
      *
+     * Android can update an app that it got from this app without a question. HyperOS refuses that, also
+     * without a question, so then the second try asks for one.
+     *
      * Android closes the app when it installs the new version, so [onEnd] usually gets only a problem.
      */
     fun install(
@@ -39,13 +43,38 @@ class Installer(
         sha256: String,
         onEnd: (Problem?) -> Unit,
     ) {
+        val canSkipQuestion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        start(apk, size, sha256, canSkipQuestion) { problem, wasAsked ->
+            if (canSkipQuestion && !wasAsked && problem?.code == "unknown") {
+                // The answer comes on the main thread, and copying would stop the screen.
+                thread {
+                    start(apk, size, sha256, canSkipQuestion = false) { second, _ ->
+                        apk.delete()
+                        onEnd(second)
+                    }
+                }
+            } else {
+                apk.delete()
+                onEnd(problem)
+            }
+        }
+    }
+
+    /** Gives [apk] to Android once. [onEnd] also gets whether Android asked the person. */
+    private fun start(
+        apk: File,
+        size: Long,
+        sha256: String,
+        canSkipQuestion: Boolean,
+        onEnd: (Problem?, Boolean) -> Unit,
+    ) {
         var session: PackageInstaller.Session? = null
         try {
-            val id = installer.createSession(params(size))
+            val id = installer.createSession(params(size, canSkipQuestion))
             session = installer.openSession(id)
             if (copy(apk, session, size) != sha256.lowercase()) {
                 session.abandon()
-                onEnd(Problem("damaged", "The checksum or the size is different"))
+                onEnd(Problem("damaged", "The checksum or the size is different"), false)
                 return
             }
             session.commit(answerTo(id, onEnd).intentSender)
@@ -53,25 +82,32 @@ class Installer(
             session?.abandon()
             // Android says it only in the text of the error.
             val isFull = error.message.orEmpty().contains("space", ignoreCase = true)
-            onEnd(Problem(if (isFull) "noSpace" else "unknown", error.message))
+            onEnd(Problem(if (isFull) "noSpace" else "unknown", error.message), false)
         } catch (error: SecurityException) {
             session?.abandon()
-            onEnd(Problem("blocked", error.message))
+            onEnd(Problem("blocked", error.message), false)
         } finally {
             session?.close()
-            apk.delete()
         }
     }
 
-    private fun params(size: Long) =
-        SessionParams(SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            setSize(size)
-            // Android decides whether it can really skip the question.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
+    private fun params(
+        size: Long,
+        canSkipQuestion: Boolean,
+    ) = SessionParams(SessionParams.MODE_FULL_INSTALL).apply {
+        setAppPackageName(context.packageName)
+        setSize(size)
+        // Android decides whether it can really skip the question.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setRequireUserAction(
+                if (canSkipQuestion) {
+                    SessionParams.USER_ACTION_NOT_REQUIRED
+                } else {
+                    SessionParams.USER_ACTION_REQUIRED
+                },
+            )
         }
+    }
 
     /** Copies [apk] to [session] and returns the SHA-256 of what Android got. Empty when the size is different. */
     private fun copy(
@@ -99,22 +135,25 @@ class Installer(
     /** Waits for what Android says about the session [id]. */
     private fun answerTo(
         id: Int,
-        onEnd: (Problem?) -> Unit,
+        onEnd: (Problem?, Boolean) -> Unit,
     ): PendingIntent {
         val action = "${context.packageName}.INSTALL_$id"
         val receiver =
             object : BroadcastReceiver() {
+                private var wasAsked = false
+
                 override fun onReceive(
                     context: Context,
                     intent: Intent,
                 ) {
                     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        wasAsked = true
                         ask(intent)
                         return
                     }
                     context.unregisterReceiver(this)
-                    onEnd(problem(status, intent))
+                    onEnd(problem(status, intent, wasAsked), wasAsked)
                 }
             }
         ContextCompat.registerReceiver(
@@ -138,6 +177,7 @@ class Installer(
     private fun problem(
         status: Int,
         answer: Intent,
+        wasAsked: Boolean,
     ): Problem? {
         // The name is in Android 16.1, newer than the SDK that Flutter builds with.
         val isUnregistered =
@@ -146,7 +186,8 @@ class Installer(
             when {
                 status == PackageInstaller.STATUS_SUCCESS -> return null
                 isUnregistered -> "blocked"
-                status == PackageInstaller.STATUS_FAILURE_ABORTED -> "cancelled"
+                // Without a question it wasn't the person who said no.
+                status == PackageInstaller.STATUS_FAILURE_ABORTED && wasAsked -> "cancelled"
                 status == PackageInstaller.STATUS_FAILURE_BLOCKED -> "blocked"
                 status == PackageInstaller.STATUS_FAILURE_CONFLICT -> "otherKey"
                 status == PackageInstaller.STATUS_FAILURE_STORAGE -> "noSpace"

@@ -121,7 +121,7 @@ class _NewVersion extends ConsumerWidget {
     final language = release.changes.containsKey(l10n.localeName)
         ? l10n.localeName
         : 'en';
-    final changes = release.changes[language] ?? const [];
+    final changes = release.changesSince(updates.app.version, language);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -203,11 +203,30 @@ class _Problem extends StatelessWidget {
       },
       _ => l10n.problemUpdateNetwork,
     };
+    // Only where the text alone doesn't say what happened.
+    final details = switch (problem) {
+      InstallException(
+        problem: InstallProblem.blocked || InstallProblem.unknown,
+        :final message?,
+      ) =>
+        message,
+      _ => null,
+    };
     return Semantics(
       liveRegion: true,
-      child: Text(
-        text,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            text,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          if (details != null)
+            Text.rich(
+              TextSpan(text: 'Android: $details', locale: const Locale('en')),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
       ),
     );
   }
