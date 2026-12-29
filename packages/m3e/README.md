@@ -100,16 +100,39 @@ We didn't take `SearchBar` from `material_ui` 1.14.0 or `M3ESearchBar` from `mat
 - a field inside the app bar, and one that shrinks to an icon
 - an avatar or other icons
 
+## Connected buttons
+
+`ConnectedButtons` is a port of the connected button group with one choice, read in `ButtonGroup.kt`, `ToggleButton.kt` and their tokens at commit [`3dba9d2`](https://github.com/androidx/androidx/tree/3dba9d2e51fe31cd6e23c5910284f232ad1f40cb/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3). It takes the place of the segmented button. `M3EButtonGroup` from the community package tells a screen reader about separate buttons that are selected or not, not about one choice.
+
+### Differences
+
+| What | Compose or the guidelines | Here | Why |
+|---|---|---|---|
+| Colours | filled: the others are `surfaceContainer`; tonal: the chosen one is `secondary` | the chosen one is `primary`, the others are `secondaryContainer` | The groups lie on cards and sheets, where `surfaceContainer` can't be seen. |
+| Shape of a pressed button | all corners inside the group become 4 dp | the same, also for the chosen button | |
+| Change of the shape | on a spring | in 200 ms | The same as in the buttons of `material_ui`. |
+| Labels that don't fit | Compose: the caller decides | the buttons stand below each other, each 48 dp high | At 200% text or on a phone a label would break in the middle of a word. |
+| Space beside a label | 16 dp | at least 12 dp | Three short labels fit on a phone. |
+| Target | Compose: grows to 48 dp by itself | the same, so rows are 48 dp high with buttons of 40 dp | |
+| Role | Compose: each button is a checkbox or a radio button, the caller decides | radio buttons with the name of the group | It's always one choice. |
+| Keys | left to the system | Tab goes to the group, arrows choose | This is how radio buttons work in a browser. |
+| Reduced motion | left to the system | no animation at all | ADR-0063. |
+
+### Parts that wait
+
+- more choices at once
+- icons, a disabled button and the other four sizes
+
 ## Not ported
 
-The navigation rail, the text field and the search field are ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
+The navigation rail, the text field, the search field and the connected buttons are ported. This is what else M3E has, compared with `material_ui` 1.14.0 and the community package on 2026-12-28. A name in the last column only says that the package has such a widget. We haven't tried it with a keyboard, a screen reader and large text, except for the navigation bar. Before we port a component, we follow the order from ADR-0035.
 
 | Component | In Compose | In `material_ui` | In `material_3_expressive` 1.2.5 |
 |---|---|---|---|
 | App bars | `MediumFlexibleTopAppBar`, `LargeFlexibleTopAppBar`, `FlexibleBottomAppBar` | [open](https://github.com/flutter/flutter/issues/184935) | `M3EAppBar` |
 | Navigation bar | `ShortNavigationBar` | [open](https://github.com/flutter/flutter/issues/184942) | `M3ENavigationBar`, failed our check (ADR-0035) |
 | Toolbars | `HorizontalFloatingToolbar`, `VerticalFloatingToolbar` | [open](https://github.com/flutter/flutter/issues/184949) | `M3EToolbar` |
-| Button groups | `ButtonGroup` | [open](https://github.com/flutter/flutter/issues/184936) | `M3EButtonGroup` |
+| Button groups, except for connected ones with one choice | `ButtonGroup` | [open](https://github.com/flutter/flutter/issues/184936) | `M3EButtonGroup` |
 | Split buttons | `SplitButtonLayout` | [open](https://github.com/flutter/flutter/issues/184948) | `M3ESplitButton` |
 | Larger floating buttons | `MediumFloatingActionButton`, `LargeFloatingActionButton` | [open](https://github.com/flutter/flutter/issues/196411), the basic one is ready | `M3EFab` |
 | Extended floating buttons | `SmallExtendedFloatingActionButton` and larger | [open](https://github.com/flutter/flutter/issues/184938) | `M3EExtendedFab` |

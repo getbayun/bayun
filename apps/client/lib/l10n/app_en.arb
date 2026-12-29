@@ -696,5 +696,159 @@
         "type": "int"
       }
     }
+  },
+  "readerSettings": "Reader settings",
+  "@readerSettings": {
+    "description": "The button in the reader and the title of the panel it opens."
+  },
+  "thisSeries": "This series",
+  "@thisSeries": {
+    "description": "A heading above the settings that stay with a series."
+  },
+  "thisComic": "This comic",
+  "@thisComic": {
+    "description": "A heading above the settings of a comic that has no series."
+  },
+  "inProfileOnAllDevices": "In the profile {name}, on all devices",
+  "@inProfileOnAllDevices": {
+    "description": "Says where settings are saved.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onAllDevices": "On all devices",
+  "@onAllDevices": {
+    "description": "Says where settings are saved, when the name of the profile isn't known."
+  },
+  "readingMode": "How to read",
+  "@readingMode": {
+    "description": "A setting: the direction of the pages or a strip."
+  },
+  "leftToRight": "Left to right",
+  "@leftToRight": {
+    "description": "A way to read a comic, on a small button."
+  },
+  "rightToLeft": "Right to left",
+  "@rightToLeft": {
+    "description": "A way to read a comic, on a small button."
+  },
+  "verticalStrip": "Long strip",
+  "@verticalStrip": {
+    "description": "A way to read a comic: pages below each other without gaps. On a small button."
+  },
+  "firstPageAlone": "First page alone",
+  "@firstPageAlone": {
+    "description": "A setting: whether the first page has no page next to it on a wide screen."
+  },
+  "yes": "Yes",
+  "@yes": {
+    "description": "Turns a setting on."
+  },
+  "no": "No",
+  "@no": {
+    "description": "Turns a setting off."
+  },
+  "fromSeries": "This series has its own setting. You can also change it on its page.",
+  "@fromSeries": {
+    "description": "Says where the settings of the open comic come from."
+  },
+  "fromComic": "This comic has its own setting.",
+  "@fromComic": {
+    "description": "Says where the settings of the open comic come from, when it has no series."
+  },
+  "fromNamedLibrary": "The setting of the library {name} applies now.",
+  "@fromNamedLibrary": {
+    "description": "Says where the settings of the open comic come from.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fromLibrary": "The setting of the library applies now.",
+  "@fromLibrary": {
+    "description": "Says where the settings of the open comic come from, when the name of the library isn't known."
+  },
+  "fromFile": "The file of the comic sets this.",
+  "@fromFile": {
+    "description": "Says where the settings of the open comic come from."
+  },
+  "fromDefault": "Nobody has set this yet, so it's the usual way.",
+  "@fromDefault": {
+    "description": "Says that the settings of the open comic are the default ones."
+  },
+  "setForLibrary": "Set for the whole library",
+  "@setForLibrary": {
+    "description": "A button that gives the settings of a series to its library."
+  },
+  "useLibrarySettings": "Use the settings of the library",
+  "@useLibrarySettings": {
+    "description": "A button that removes the own settings of a series."
+  },
+  "thisDevice": "This device",
+  "@thisDevice": {
+    "description": "A heading above the settings that stay on the device."
+  },
+  "onlyThisDevice": "Only on this device",
+  "@onlyThisDevice": {
+    "description": "Says where settings are saved."
+  },
+  "twoPages": "Two pages side by side on a wide screen",
+  "@twoPages": {
+    "description": "A setting: automatic or never."
+  },
+  "automatic": "Automatic",
+  "@automatic": {
+    "description": "A choice on a small button."
+  },
+  "never": "Never",
+  "@never": {
+    "description": "A choice on a small button."
+  },
+  "pageBackground": "Background around the page",
+  "@pageBackground": {
+    "description": "A setting: dark or light."
+  },
+  "dark": "Dark",
+  "@dark": {
+    "description": "A background, on a small button."
+  },
+  "light": "Light",
+  "@light": {
+    "description": "A background, on a small button."
+  },
+  "pageAnimation": "Animate page turns",
+  "@pageAnimation": {
+    "description": "A setting: yes or no."
+  },
+  "zoomOut": "Zoom out below the screen size",
+  "@zoomOut": {
+    "description": "A setting: whether two fingers can make a page smaller than the screen."
+  },
+  "sliderSide": "Side of the page slider",
+  "@sliderSide": {
+    "description": "A setting of a long strip: left or right."
+  },
+  "leftSide": "Left",
+  "@leftSide": {
+    "description": "A side of the screen, on a small button."
+  },
+  "rightSide": "Right",
+  "@rightSide": {
+    "description": "A side of the screen, on a small button."
+  },
+  "asInLibrary": "As in the library",
+  "@asInLibrary": {
+    "description": "A way to read a series: the one of its library. On a small button."
+  },
+  "comicsSettingsTitle": "Reading comics",
+  "@comicsSettingsTitle": {
+    "description": "The title of the settings of comics in each library, and the button that opens them."
+  },
+  "comicsSettingsHint": "Each library has its own way of reading. A series can have another one: choose it on its page or in the reader. Automatic does what the file says, and without that goes from left to right.",
+  "@comicsSettingsHint": {
+    "description": "Explains the settings of comics in each library."
   }
 }

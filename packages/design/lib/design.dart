@@ -3,7 +3,8 @@
 /// The look of Bayun: colours, type and components (ADR-0030, ADR-0035).
 library;
 
-export 'package:m3e/m3e.dart' show ConnectedTextFields, ExpressiveSearchField;
+export 'package:m3e/m3e.dart'
+    show ConnectedButtons, ConnectedTextFields, ExpressiveSearchField;
 
 export 'src/cover_grid.dart';
 export 'src/cover_tile.dart';

@@ -3,6 +3,7 @@
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/flavor.dart';
+import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/updates.dart';
 import 'package:bayun/shared/screen_heading.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_screen_settings_store.dart';
 import 'fake_server.dart';
 import 'fake_updates.dart';
 
@@ -37,6 +39,7 @@ Future<void> startApp(
   String address = '/',
   FakeUpdates? updates,
   bool isDev = false,
+  FakeScreenSettingsStore? screenSettings,
   bool settles = true,
 }) async {
   tester.view.physicalSize = size;
@@ -54,6 +57,9 @@ Future<void> startApp(
       overrides: [
         savedConnectionProvider.overrideWithValue(connection),
         connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
+        screenSettingsStoreProvider.overrideWithValue(
+          screenSettings ?? FakeScreenSettingsStore(),
+        ),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:api_client/models.dart';
+import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list.dart';
 import 'package:bayun/features/library/long_list_view.dart';
@@ -9,6 +10,7 @@ import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/features/library/work_grid.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
+import 'package:bayun/shared/own_mode_buttons.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
@@ -54,7 +56,10 @@ class SeriesScreen extends ConsumerWidget {
                         items: works,
                         onRetry: () => ref.invalidate(provider),
                         builder: (list) => SliverMainAxisGroup(
-                          slivers: _sections(l10n, list, end, onLayout),
+                          slivers: [
+                            ..._sections(l10n, list, end, onLayout),
+                            SliverToBoxAdapter(child: _Mode(id, end: end)),
+                          ],
                         ),
                       ),
                     ],
@@ -161,6 +166,38 @@ class _About extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// How to read this series, when it differs from its library.
+class _Mode extends StatelessWidget {
+  const new(this.series, {required this.end});
+
+  final String series;
+
+  /// The space after the buttons.
+  final double end;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeading(l10n.readingMode),
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: 24, end: end),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: OwnModeButtons(
+              (place: SettingsPlace.series, id: series),
+              label: l10n.readingMode,
+              noChoice: l10n.asInLibrary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
