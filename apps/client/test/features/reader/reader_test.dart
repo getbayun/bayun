@@ -605,7 +605,7 @@ void main() {
       await settle(tester);
       expect(middle(tester), before);
       // The strip isn't wider than comfortable on a wide screen.
-      expect(tester.getSize(find.byType(PageImage).first).width, 720);
+      expect(tester.getSize(find.byType(PageImage).first).width, 800);
     });
 
     testWidgets('two fingers zoom in at their place', (tester) async {
@@ -668,6 +668,19 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(middle(tester), 2);
     });
+  });
+
+  testWidgets('a page goes on as fast as the finger went', (tester) async {
+    await start(tester);
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    await tester.fling(find.byType(FixedPages), const Offset(-150, 0), 1500);
+    final released = pages.position.pixels;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    // At 1500 a second the finger would have moved it by 24.
+    expect(pages.position.pixels - released, closeTo(24, 8));
+    await settle(tester);
+    expect(pages.page, 1);
   });
 
   testWidgets('a broken page has a way to try again and to go on', (

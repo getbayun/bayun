@@ -293,6 +293,8 @@ test.describe("in Polish", () => {
 });
 
 test("reads a comic with the keyboard and finds the place again", async ({ page }) => {
+  // A wide window shows two pages.
+  await page.setViewportSize({ width: 700, height: 900 });
   await open(page);
   await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
   await expect(page).toHaveTitle("The Quiet Kiln · Bayun");
@@ -356,6 +358,8 @@ test("reads a comic as a vertical strip", async ({ page }) => {
   await expect(slider).toHaveCount(0);
   await page.keyboard.press("Home");
   await expect(place(1)).toBeAttached();
+  await page.getByRole("button", { name: "Scroll forward" }).click();
+  await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Scroll forward" }).click();
   await expect(place(1)).toHaveCount(0);
   await page.mouse.move(400, 300);

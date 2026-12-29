@@ -43,8 +43,9 @@ class PageStrip extends StatefulWidget {
 }
 
 class PageStripState extends State<PageStrip> {
-  /// Wider pages make long lines and large letters on a computer.
-  static const _widest = 720.0;
+  /// Wider pages make long lines and large letters on a computer. A tablet held
+  /// upright still shows a strip as wide as its screen.
+  static const _widest = 800.0;
   static const _largest = 5.0;
   static const _doubleTapZoom = 2.5;
   static const _zoomedDetail = 2;

@@ -4,7 +4,7 @@ import 'package:api_client/models.dart';
 import 'package:bayun/data/library.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/features/library/long_list.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
@@ -165,5 +165,8 @@ final FutureProviderFamily<SeriesDetails, String> oneSeriesProvider =
 final FutureProvider<List<NextWork>> nextWorksProvider =
     FutureProvider.autoDispose((ref) {
       ref.listen(closedWorkProvider, (_, _) => ref.invalidateSelf());
+      // Someone comes back, perhaps after reading on another device.
+      final lifecycle = AppLifecycleListener(onShow: ref.invalidateSelf);
+      ref.onDispose(lifecycle.dispose);
       return ref.watch(libraryRepositoryProvider).next();
     }, retry: _never);

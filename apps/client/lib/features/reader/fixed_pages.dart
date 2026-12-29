@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:bayun/features/reader/page_image.dart';
@@ -56,10 +57,24 @@ class FixedPagesState extends State<FixedPages> {
   /// is short.
   static const _quickSwipe = 300;
 
+  /// It stops without swinging past the page.
+  static final _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 400,
+  );
+
+  /// Longer than a page moves. Decoding the next images in a browser can take
+  /// the time that the animation needs.
+  static const _loadingDelay = Duration(milliseconds: 500);
+
   /// How many pages load in advance.
   static const _pagesAhead = 3;
 
   late final _pages = PageController(initialPage: widget.screen);
+
+  /// Where the pages go after a swipe, before the reader says it.
+  int? _next;
+  Timer? _loading;
 
   /// 1 fits the page to the screen.
   double _zoom = 1;
@@ -82,10 +97,16 @@ class FixedPagesState extends State<FixedPages> {
     final isSameLayout = identical(widget.screens, oldWidget.screens);
     if (isSameLayout && widget.screen == oldWidget.screen) return;
     _reset();
-    _show(
-      isNear: isSameLayout && (widget.screen - oldWidget.screen).abs() == 1,
-    );
-    _loadAhead();
+    final isNear =
+        isSameLayout && (widget.screen - oldWidget.screen).abs() == 1;
+    if (!isNear) {
+      _pages.jumpToPage(widget.screen);
+      _loadAhead();
+      return;
+    }
+    if (widget.screen != _next) _slideTo(widget.screen);
+    _next = null;
+    _loading ??= Timer(_loadingDelay, _loadAhead);
   }
 
   @override
@@ -96,28 +117,46 @@ class FixedPagesState extends State<FixedPages> {
 
   @override
   void dispose() {
+    _loading?.cancel();
     _pages.dispose();
     super.dispose();
   }
+
+  // It has more to offer than its type says.
+  ScrollPositionWithSingleContext get _position =>
+      _pages.position as ScrollPositionWithSingleContext;
 
   void _reset() {
     _zoom = 1;
     _offset = Offset.zero;
   }
 
-  void _show({required bool isNear}) {
-    if (!isNear || MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(widget.screen);
+  /// Goes on as fast as the finger went, so that nobody sees where the finger
+  /// ends and the animation begins.
+  void _slideTo(int screen, {double speed = 0}) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(screen);
       return;
     }
-    _pages.animateToPage(
-      widget.screen,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
+    final position = _position;
+    position.beginActivity(
+      BallisticScrollActivity(
+        position,
+        ScrollSpringSimulation(
+          _spring,
+          position.pixels,
+          screen * position.viewportDimension,
+          speed,
+        ),
+        position.context.vsync,
+        true,
+      ),
     );
   }
 
   void _loadAhead() {
+    _loading?.cancel();
+    _loading = null;
     final last = widget.screens[widget.screen].last + _pagesAhead;
     for (final screen in widget.screens.skip(max(0, widget.screen - 1))) {
       if (screen.first > last) break;
@@ -180,7 +219,7 @@ class FixedPagesState extends State<FixedPages> {
   void _move(ScaleUpdateDetails details) {
     if (_isSwipe) {
       final ScrollPosition(:pixels, :minScrollExtent, :maxScrollExtent) =
-          _pages.position;
+          _position;
       final next = pixels + details.focalPointDelta.dx * _forward;
       _pages.jumpTo(next.clamp(minScrollExtent, maxScrollExtent));
       return;
@@ -207,8 +246,10 @@ class FixedPagesState extends State<FixedPages> {
         details.pointerCount == 0 &&
         (speed.abs() > _quickSwipe ? speed * moved > 0 : moved.abs() > 0.3);
     final next = widget.screen + (isTurn ? moved.sign.toInt() : 0);
-    if (next != widget.screen) return widget.onScreen(next);
-    _show(isNear: true);
+    _slideTo(next, speed: speed);
+    if (next == widget.screen) return;
+    _next = next;
+    widget.onScreen(next);
   }
 
   /// The pages of a pair touch in the middle.
