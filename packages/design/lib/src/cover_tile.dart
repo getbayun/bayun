@@ -47,17 +47,22 @@ class CoverTile extends StatelessWidget {
   /// the same baseline.
   static const double heightToWidth = 3 / 2;
 
-  static double _coverHeight(double width) =>
+  /// How high a tile of this [width] is, also with large text.
+  static double heightAt(BuildContext context, double width) =>
+      coverHeightAt(width) + textHeight(context);
+
+  /// How high the cover of a tile of this [width] is.
+  static double coverHeightAt(double width) =>
       (width - 2 * padding) * heightToWidth;
 
-  /// How high a tile of this [width] is, also with large text.
-  static double heightAt(BuildContext context, double width) {
+  /// What a tile needs below and around its cover.
+  static double textHeight(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     double height(TextStyle style) =>
         (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
     final lines = height(text.titleSmall!) + height(text.bodySmall!);
-    return _coverHeight(width) + 2 * padding + _space + lines * _lines;
+    return 2 * padding + _space + lines * _lines;
   }
 
   /// From the top of a line of the title to the line its letters stand on.
@@ -77,7 +82,7 @@ class CoverTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final coverHeight = _coverHeight(constraints.maxWidth);
+      final coverHeight = coverHeightAt(constraints.maxWidth);
       // The titles of a row stand on one line. The highlight wraps only what is
       // there, so a lower cover leaves no empty space inside it.
       return Baseline(
