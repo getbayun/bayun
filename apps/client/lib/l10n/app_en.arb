@@ -650,5 +650,40 @@
   "scrollForward": "Scroll forward",
   "@scrollForward": {
     "description": "A button for a screen reader that moves a vertical strip by almost a screen."
+  },
+  "goToPage": "Go to a page",
+  "@goToPage": {
+    "description": "The title of a window that asks for the number of a page."
+  },
+  "goToPageButton": "Go",
+  "@goToPageButton": {
+    "description": "The button of that window."
+  },
+  "pageNumber": "Page number, 1 to {count}",
+  "@pageNumber": {
+    "description": "The name of the field.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wrongPageNumber": "Enter a number from 1 to {count}",
+  "@wrongPageNumber": {
+    "description": "What is wrong with the number.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backToPage": "Back to page {page}",
+  "@backToPage": {
+    "description": "A button that takes back a jump in a comic.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
   }
 }

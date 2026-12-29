@@ -124,6 +124,12 @@ class _ReaderState extends ConsumerState<_Reader> {
   /// Whether pages are wide, when only their images say it.
   final _wide = <int, bool>{};
 
+  /// Where someone was before a jump. A few turned pages say that it wasn't by
+  /// mistake.
+  int? _jumpedFrom;
+  int _turnsAfterJump = 0;
+  static const _turnsToStay = 3;
+
   /// The pages that show a problem now.
   final _broken = <int>{};
 
@@ -214,7 +220,20 @@ class _ReaderState extends ConsumerState<_Reader> {
     _showMenu(isShown: false);
     final pages = _screens[screen.clamp(0, _screens.length - 1)];
     if (pages.contains(_reading.page)) return;
+    if (++_turnsAfterJump >= _turnsToStay) _jumpedFrom = null;
     widget.onPage(pages.first, last: pages.last);
+  }
+
+  void _goTo(int page) =>
+      widget.onPage(page, last: _screens[_screenOf(page)].last);
+
+  /// Goes to a page that can be far away, and remembers the way back.
+  void _jump(int page) {
+    final distance = _screenOf(page) - _screenOf(_reading.page);
+    if (distance.abs() > 1) _jumpedFrom ??= _reading.page;
+    if (page == _jumpedFrom) _jumpedFrom = null;
+    _turnsAfterJump = 0;
+    _goTo(page);
   }
 
   /// 1 for forward and -1 for back.
@@ -228,11 +247,10 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   void _turnToEnd({required bool isStart}) {
     final screen = isStart ? 0 : _screens.length - 1;
-    if (_reading.isStrip) {
-      _showMenu(isShown: false);
-      return _strip.currentState!.jumpTo(screen);
-    }
-    _turnTo(screen);
+    _showMenu(isShown: false);
+    _jump(_screens[screen].first);
+    // The page can be there already, but not from its top.
+    _strip.currentState?.jumpTo(screen);
   }
 
   /// The side of the screen, -1 for the left and 1 for the right.
@@ -397,8 +415,9 @@ class _ReaderState extends ConsumerState<_Reader> {
                 isRightToLeft: _reading.isRightToLeft,
                 isStrip: isStrip,
                 onClose: () => _close(context),
-                onPage: (page) =>
-                    widget.onPage(page, last: _screens[_screenOf(page)].last),
+                onPage: _goTo,
+                jumpedFrom: _jumpedFrom,
+                onJump: _jump,
               ),
           ],
         ),
