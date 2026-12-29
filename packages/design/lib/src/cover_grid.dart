@@ -3,6 +3,7 @@
 import 'dart:math';
 
 import 'package:design/src/cover_tile.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where the tiles of a [SliverCoverGrid] are.
@@ -15,11 +16,14 @@ class CoverGridLayout {
   });
 
   /// The layout of a grid of this [width], which begins at [start].
-  factory of(BuildContext context, double width, {double start = 0}) {
+  factory of(BuildContext context, double width, {double start = 0}) =>
+      CoverGridLayout._at(width, CoverTile.textHeight(context), start);
+
+  factory _at(double width, double textHeight, double start) {
     final columns = max(2, (width / _widest).ceil());
     return CoverGridLayout._(
       columns: columns,
-      rowHeight: CoverTile.heightAt(context, width / columns),
+      rowHeight: CoverTile.coverHeightAt(width / columns) + textHeight,
       start: start,
     );
   }
@@ -67,24 +71,38 @@ class SliverCoverGrid extends StatelessWidget {
   final ValueChanged<CoverGridLayout>? onLayout;
 
   @override
-  Widget build(BuildContext context) => SliverLayoutBuilder(
-    builder: (context, constraints) {
-      final layout = CoverGridLayout.of(
-        context,
-        constraints.crossAxisExtent,
-        start: constraints.precedingScrollExtent,
-      );
-      onLayout?.call(layout);
-      return SliverGrid.builder(
-        itemCount: count,
-        itemBuilder: builder,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: layout.columns,
-          mainAxisExtent: layout.rowHeight,
-        ),
-      );
-    },
+  Widget build(BuildContext context) => SliverGrid.builder(
+    itemCount: count,
+    itemBuilder: builder,
+    gridDelegate: _CoverGridDelegate(CoverTile.textHeight(context), onLayout),
   );
+}
+
+/// Finds the layout without building anything. A [SliverLayoutBuilder] would
+/// build all visible tiles again on every frame of scrolling.
+class _CoverGridDelegate extends SliverGridDelegate {
+  const new(this.textHeight, this.onLayout);
+
+  final double textHeight;
+  final ValueChanged<CoverGridLayout>? onLayout;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    final layout = CoverGridLayout._at(
+      constraints.crossAxisExtent,
+      textHeight,
+      constraints.precedingScrollExtent,
+    );
+    onLayout?.call(layout);
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: layout.columns,
+      mainAxisExtent: layout.rowHeight,
+    ).getLayout(constraints);
+  }
+
+  @override
+  bool shouldRelayout(_CoverGridDelegate oldDelegate) =>
+      oldDelegate.textHeight != textHeight || oldDelegate.onLayout != onLayout;
 }
 
 /// Stands where a [CoverTile] will be. A screen reader doesn't see it.
