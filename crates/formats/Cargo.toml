@@ -19,6 +19,7 @@ jxl.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 zip.workspace = true
+zune-jpeg.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

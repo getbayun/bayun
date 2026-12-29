@@ -8,16 +8,20 @@ use std::{error::Error, io::Cursor};
 
 use image::{
     ColorType, DynamicImage, GenericImageView, ImageDecoder, ImageError, ImageFormat, ImageReader,
-    Limits, RgbaImage, codecs::jpeg::JpegEncoder, error::LimitErrorKind, imageops,
+    Limits, RgbImage, RgbaImage, codecs::jpeg::JpegEncoder, error::LimitErrorKind, imageops,
 };
 use jxl::api::{
     Event, JxlColorType, JxlDataFormat, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer,
     JxlPixelFormat,
 };
+use zune_jpeg::{
+    JpegDecoder, JpegScale,
+    zune_core::{bytestream::ZCursor, colorspace::ColorSpace, options::DecoderOptions},
+};
 
 /// The version of the rules here. It has to grow with every change of the sizes, the
 /// quality or the way covers are cut, so that old thumbnails are made again.
-pub const THUMBNAIL_RULES: u32 = 1;
+pub const THUMBNAIL_RULES: u32 = 2;
 
 /// The largest width and height.
 const SMALL: (u32, u32) = (240, 360);
@@ -30,8 +34,20 @@ const FILTER: imageops::FilterType = imageops::FilterType::Lanczos3;
 
 const LIMITS: MemoryLimits = MemoryLimits {
     pixels: 40_000_000,
+    shrunk_pixels: 100_000_000,
     bytes: 256 * 1024 * 1024,
 };
+
+/// How a JPEG can be unpacked at a smaller size, the smallest first.
+const JPEG_SCALES: [JpegScale; 7] = [
+    JpegScale::Eighth,
+    JpegScale::Quarter,
+    JpegScale::ThreeEighths,
+    JpegScale::Half,
+    JpegScale::FiveEighths,
+    JpegScale::ThreeQuarters,
+    JpegScale::SevenEighths,
+];
 
 /// How a JPEG XL file starts: alone and in a container.
 const JXL_SIGNATURES: [&[u8]; 2] = [b"\xff\x0a", b"\0\0\0\x0cJXL \r\n\x87\n"];
@@ -43,6 +59,8 @@ const JXL_EXTRA: u64 = 2;
 #[derive(Clone, Copy)]
 struct MemoryLimits {
     pixels: u64,
+    /// For a JPEG that is unpacked at a smaller size. It only guards the time.
+    shrunk_pixels: u64,
     bytes: u64,
 }
 
@@ -115,13 +133,16 @@ fn make_within(
     front_is_left: bool,
     limits: MemoryLimits,
 ) -> Result<Thumbnails, ThumbnailError> {
-    let image = on_white(unpack(file, limits)?);
-    let (width, height) = top(&image);
-    let front = if width > height && front_is_left {
-        (width.div_ceil(2), height)
-    } else {
-        (width, height)
+    let front = |dimensions| {
+        let (width, height) = top(dimensions);
+        if width > height && front_is_left {
+            (width.div_ceil(2), height)
+        } else {
+            (width, height)
+        }
     };
+    let image = unpack_for(file, limits, front, LARGE)?;
+    let front = front(image.dimensions());
     let large = shrink(image, front, LARGE);
     let (new_width, new_height) = fit(front, SMALL);
     let small = large.resize_exact(new_width, new_height, FILTER);
@@ -137,8 +158,8 @@ fn make_within(
 ///
 /// When the image can't be unpacked or would take too much memory.
 pub fn make_page_thumbnail(file: &[u8]) -> Result<Vec<u8>, ThumbnailError> {
-    let image = on_white(unpack(file, LIMITS)?);
-    let part = top(&image);
+    let image = unpack_for(file, LIMITS, top, SMALL)?;
+    let part = top(image.dimensions());
     jpeg(shrink(image, part, SMALL))
 }
 
@@ -157,8 +178,7 @@ pub fn page_to_jpeg(file: &[u8]) -> Result<Vec<u8>, ThumbnailError> {
 
 /// The dimensions of an image without what is too far down. A long strip would leave a
 /// thumbnail a few pixels wide.
-fn top(image: &DynamicImage) -> (u32, u32) {
-    let (width, height) = image.dimensions();
+fn top((width, height): (u32, u32)) -> (u32, u32) {
     if u64::from(height) > 2 * u64::from(width) {
         (width, (width * 3).div_ceil(2))
     } else {
@@ -230,19 +250,131 @@ impl MemoryLimits {
         extra: u64,
     ) -> Result<(), ThumbnailError> {
         let pixels = u64::from(width) * u64::from(height);
+        if pixels > self.pixels {
+            return Err(ThumbnailError::TooLarge);
+        }
+        // Some decoders keep a copy of the file.
+        let unpacking = pixels
+            .saturating_mul(extra)
+            .saturating_add(file.len() as u64);
+        self.check_bytes(file, (width, height), output, unpacking)
+    }
+
+    /// `unpacking` is how many bytes there are in the meantime, next to the pixels.
+    fn check_bytes(
+        self,
+        file: &[u8],
+        (width, height): (u32, u32),
+        output: u64,
+        unpacking: u64,
+    ) -> Result<(), ThumbnailError> {
         // Making it smaller first gives rows of the old width with 4 numbers of 4 bytes.
         let resizing = u64::from(width) * u64::from(height.min(LARGE.1)) * 16;
-        // Some decoders keep a copy of the file.
-        let file = file.len() as u64;
-        let unpacking = pixels.saturating_mul(extra).saturating_add(file);
-        let bytes = file
+        let bytes = (file.len() as u64)
             .saturating_add(output)
             .saturating_add(unpacking.max(resizing));
-        if pixels > self.pixels || bytes > self.bytes {
+        if bytes > self.bytes {
             return Err(ThumbnailError::TooLarge);
         }
         Ok(())
     }
+}
+
+/// Unpacks an image whose `part` will be made to fit in a box, without transparency. A JPEG
+/// can come out smaller, but still twice as large as needed.
+fn unpack_for(
+    file: &[u8],
+    limits: MemoryLimits,
+    part: impl Fn((u32, u32)) -> (u32, u32),
+    within: (u32, u32),
+) -> Result<DynamicImage, ThumbnailError> {
+    let shrunk = unpack_shrunk_jpeg(file, limits, |dimensions| {
+        let old = part(dimensions);
+        let new = fit(old, within);
+        JPEG_SCALES.into_iter().find(|scale| {
+            let is_enough = |old: u32, new: u32| {
+                old as usize * scale.numerator() >= 2 * new as usize * scale.denominator()
+            };
+            is_enough(old.0, new.0) && is_enough(old.1, new.1)
+        })
+    })?;
+    match shrunk {
+        Some(image) => Ok(image),
+        None => Ok(on_white(unpack(file, limits)?)),
+    }
+}
+
+/// Unpacks a JPEG at a smaller size (ADR-0096). Nothing when it isn't a JPEG, the size is
+/// already right or the decoder can't do it, and then `unpack` has to try.
+fn unpack_shrunk_jpeg(
+    file: &[u8],
+    limits: MemoryLimits,
+    choose: impl Fn((u32, u32)) -> Option<JpegScale>,
+) -> Result<Option<DynamicImage>, ThumbnailError> {
+    if !matches!(image::guess_format(file), Ok(ImageFormat::Jpeg)) {
+        return Ok(None);
+    }
+    let options = DecoderOptions::default()
+        .set_max_width(usize::MAX)
+        .set_max_height(usize::MAX)
+        .jpeg_set_out_colorspace(ColorSpace::RGB);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(file), options);
+    if decoder.decode_headers().is_err() {
+        return Ok(None);
+    }
+    let side = |side: usize| u32::try_from(side).map_err(|_| ThumbnailError::TooLarge);
+    let Some((width, height)) = decoder.dimensions() else {
+        return Ok(None);
+    };
+    let dimensions = (side(width)?, side(height)?);
+    let Some(scale) = choose(dimensions) else {
+        return Ok(None);
+    };
+    let (Some((width, height)), Some(output)) = (
+        decoder.scaled_dimensions(scale),
+        decoder.scaled_output_buffer_size(scale),
+    ) else {
+        return Ok(None);
+    };
+    let new = (side(width)?, side(height)?);
+
+    let pixels = u64::from(dimensions.0) * u64::from(dimensions.1);
+    // The decoder keeps the smaller image apart from what it gives.
+    let unpacking = kept_by_progressive_jpeg(file, pixels).saturating_add(output as u64);
+    if pixels > limits.shrunk_pixels {
+        return Err(ThumbnailError::TooLarge);
+    }
+    limits.check_bytes(file, new, output as u64, unpacking)?;
+    let mut image = vec![0; output];
+    match decoder.decode_scaled_into(scale, &mut image) {
+        Ok(()) => Ok(RgbImage::from_raw(new.0, new.1, image).map(Into::into)),
+        // The other way says what is wrong, or can do more.
+        Err(_) => Ok(None),
+    }
+}
+
+/// How many bytes a decoder keeps of a progressive JPEG, whatever the size of the result: 2
+/// for each number of each colour. Often there are fewer numbers of the colours than of the
+/// brightness.
+fn kept_by_progressive_jpeg(file: &[u8], pixels: u64) -> u64 {
+    let Some(frame) = progressive_frame(file) else {
+        return 0;
+    };
+    // After the length, precision, height, width and count, 3 bytes for each colour. The
+    // second one is how many blocks it has across and down.
+    let colours = usize::from(frame.get(7).copied().unwrap_or(4));
+    let (blocks, _) = frame.get(8..).unwrap_or_default().as_chunks::<3>();
+    let blocks: Vec<_> = blocks
+        .iter()
+        .take(colours)
+        .map(|colour| (u64::from(colour[1] >> 4), u64::from(colour[1] & 15)))
+        .collect();
+    let across = blocks.iter().map(|blocks| blocks.0).max().unwrap_or(1);
+    let down = blocks.iter().map(|blocks| blocks.1).max().unwrap_or(1);
+    let all: u64 = blocks.iter().map(|blocks| blocks.0 * blocks.1).sum();
+    pixels
+        .saturating_mul(2 * all)
+        .div_ceil((across * down).max(1))
 }
 
 // shortcut: the rotation from EXIF and colour profiles are ignored, use them when covers
@@ -280,6 +412,15 @@ fn unpack(file: &[u8], limits: MemoryLimits) -> Result<DynamicImage, ThumbnailEr
 /// comes in many passes over the whole image, so the decoder keeps all of it as numbers
 /// of 2 bytes, and it ignores its own limit of memory.
 fn jpeg_extra(file: &[u8]) -> u64 {
+    progressive_frame(file).map_or(0, |frame| {
+        let colours = frame.get(7).copied().unwrap_or(4);
+        u64::from(colours) * 5 / 2
+    })
+}
+
+/// What the header of a progressive JPEG says about the image, from its length on. Nothing
+/// for other files.
+fn progressive_frame(file: &[u8]) -> Option<&[u8]> {
     let mut rest = file.get(2..).unwrap_or_default();
     while let [0xff, marker, high, low, ..] = *rest {
         match marker {
@@ -288,12 +429,8 @@ fn jpeg_extra(file: &[u8]) -> u64 {
                 rest = &rest[1..];
                 continue;
             }
-            // The kinds of frames that come in passes. The number of colours is after
-            // the length, precision, height and width.
-            0xc2 | 0xc6 | 0xca | 0xce => {
-                let colours = rest.get(9).copied().unwrap_or(4);
-                return u64::from(colours) * 5 / 2;
-            }
+            // The kinds of frames that come in passes.
+            0xc2 | 0xc6 | 0xca | 0xce => return Some(&rest[2..]),
             // The image itself starts.
             0xda => break,
             _ => {}
@@ -301,7 +438,7 @@ fn jpeg_extra(file: &[u8]) -> u64 {
         let length = usize::from(u16::from_be_bytes([high, low]));
         rest = rest.get(2 + length..).unwrap_or_default();
     }
-    0
+    None
 }
 
 fn unpack_jxl(file: &[u8], limits: MemoryLimits) -> Result<DynamicImage, ThumbnailError> {
@@ -494,26 +631,80 @@ mod tests {
         !bytes.iter().fold(u32::MAX, next)
     }
 
-    #[test]
-    fn an_image_that_comes_in_passes_needs_more_memory() {
-        let mut file = jpeg_file(1000, 1900);
-        let limits = MemoryLimits {
-            pixels: 1_900_000,
-            bytes: 18_000_000,
-        };
-        assert!(make_within(&file, false, limits).is_ok());
-        let fewer_pixels = MemoryLimits {
-            pixels: 1_899_999,
-            ..limits
-        };
-        let result = make_within(&file, false, fewer_pixels);
-        assert!(matches!(result, Err(ThumbnailError::TooLarge)));
+    /// 1200 × 1800 pixels in passes, the same colours as in `picture`, with fewer numbers of
+    /// the colours than of the brightness.
+    const PROGRESSIVE: &[u8] = include_bytes!("../testdata/progressive.jpg");
 
+    #[test]
+    fn a_jpeg_comes_out_smaller_but_large_enough() {
+        for ((width, height), within, expected) in [
+            ((1200, 1800), SMALL, (600, 900)),
+            ((1920, 2880), SMALL, (480, 720)),
+            ((1928, 2880), SMALL, (482, 720)),
+            ((1912, 2880), SMALL, (478, 720)),
+            ((1200, 1800), LARGE, (1050, 1575)),
+            ((2400, 1200), SMALL, (600, 300)),
+            // Only the top of a strip counts.
+            ((960, 4000), SMALL, (480, 2000)),
+            // Already about right.
+            ((500, 750), SMALL, (500, 750)),
+            ((100, 100), SMALL, (100, 100)),
+        ] {
+            let file = jpeg_file(width, height);
+            let made = unpack_for(&file, LIMITS, top, within).unwrap();
+            assert_eq!(made.dimensions(), expected, "{width} × {height}");
+        }
+    }
+
+    #[test]
+    fn a_large_jpeg_needs_only_the_memory_of_a_small_one() {
+        for file in [&jpeg_file(1200, 1800)[..], PROGRESSIVE] {
+            let made = make_thumbnails(file, false).unwrap();
+            for (made, expected) in [(made.large, LARGE), (made.small, SMALL)] {
+                let made = image::load_from_memory(&made).unwrap().into_rgb8();
+                assert_eq!(made.dimensions(), expected);
+                assert!(is_near(*made.get_pixel(expected.0 / 2, 10), RED));
+                let below = (expected.0 / 2, expected.1 - 10);
+                assert!(is_near(*made.get_pixel(below.0, below.1), BLUE));
+            }
+        }
+
+        // More pixels than for other images.
+        let limits = MemoryLimits {
+            pixels: 1,
+            shrunk_pixels: 2_160_000,
+            bytes: 18_100_000,
+        };
+        assert!(make_within(PROGRESSIVE, false, limits).is_ok());
+        for limits in [
+            MemoryLimits {
+                shrunk_pixels: 2_159_999,
+                ..limits
+            },
+            MemoryLimits {
+                bytes: 17_000_000,
+                ..limits
+            },
+        ] {
+            let result = make_within(PROGRESSIVE, false, limits);
+            assert!(matches!(result, Err(ThumbnailError::TooLarge)));
+        }
+    }
+
+    #[test]
+    fn a_jpeg_that_comes_in_passes_needs_more_memory() {
+        // 2 bytes for the brightness and half of that for both colours.
+        assert_eq!(kept_by_progressive_jpeg(PROGRESSIVE, 1000), 3000);
+        let mut file = jpeg_file(100, 150);
+        assert_eq!(kept_by_progressive_jpeg(&file, 1000), 0);
+        assert_eq!(jpeg_extra(&file), 0);
         // The same image marked as progressive.
         let frame = file.windows(2).position(|marker| marker == [0xff, 0xc0]);
         file[frame.unwrap() + 1] = 0xc2;
-        let result = make_within(&file, false, limits);
-        assert!(matches!(result, Err(ThumbnailError::TooLarge)));
+        assert_eq!(jpeg_extra(&file), 7);
+        for cut in 0..file.len().min(700) {
+            let _ = kept_by_progressive_jpeg(&file[..cut], u64::MAX);
+        }
     }
 
     #[test]
@@ -525,7 +716,12 @@ mod tests {
         encoder.write_image(&image, 1000, 1500, color).unwrap();
         let within = |bytes| {
             let pixels = 1_500_000;
-            make_within(&file, false, MemoryLimits { pixels, bytes })
+            let limits = MemoryLimits {
+                pixels,
+                shrunk_pixels: 0,
+                bytes,
+            };
+            make_within(&file, false, limits)
         };
         // 11 bytes a pixel.
         assert!(matches!(within(16_000_000), Err(ThumbnailError::TooLarge)));

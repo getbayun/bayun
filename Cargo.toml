@@ -47,6 +47,7 @@ unicode-normalization = "0.1.26"
 utoipa = "6.0"
 utoipa-axum = "0.3"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zune-jpeg = "0.5.17" # has to be the one of `image`, `deny.toml` checks it
 
 [profile.dev]
 debug = "line-tables-only" # full debug info makes the build folder twice as large

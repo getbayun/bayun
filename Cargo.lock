@@ -170,6 +170,7 @@ dependencies = [
  "quick-xml",
  "thiserror",
  "zip",
+ "zune-jpeg",
 ]
 
 [[package]]

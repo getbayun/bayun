@@ -58,6 +58,9 @@ Letters: **K** Komga, **V** Kavita, **A** Audiobookshelf, **B** BookOrbit. The l
 | 29 | Rereading as a separate read | B | follows from reading history, section 5 | recorded from 2 |
 | 30 | Syncing books with Hardcover | B, V | a candidate from ADR-0028 | 9 |
 | 31 | MOBI, AZW3, FB2 | B | conversion or separate parsers, needs an ADR | after 8 |
+| 32 | Faster thumbnails and pages, also of very large images | – | see below | later |
+
+About no. 32: the server makes no thumbnail of an image that is too large for its memory. For a PNG or JPEG XL that is over 40 million pixels, for a WebP over about 35 million, and about 23 million when it is transparent. A JPEG gets further, because the server unpacks it at a smaller size (ADR-0096), but a progressive one in full colour still ends at about 42 million. A PNG could be read row by row. The time it takes to make and load images needs another look too.
 
 ## 3. Left out
 
