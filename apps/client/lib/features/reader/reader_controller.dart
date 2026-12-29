@@ -67,7 +67,11 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (!ref.mounted || !reading.isSupported) return reading;
     opened = reading;
     _sitting = Sitting(reading.page);
-    progress.savePlace(rendition.id, reading.page);
+    progress.savePlace(
+      rendition.id,
+      reading.page,
+      isLast: reading.pageCount == 1,
+    );
     // The server has just answered, so it can take what waited.
     if (waiting != null) unawaited(progress.send());
     return reading;
@@ -91,7 +95,7 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (next == before.page) return;
     final id = before.rendition.id;
     if (_sitting!.moveTo(next) case final ended?) _save(_progress, id, ended);
-    _progress.savePlace(id, next);
+    _progress.savePlace(id, next, isLast: next == before.pageCount - 1);
     state = AsyncData(
       Reading(work: before.work, rendition: before.rendition, page: next),
     );

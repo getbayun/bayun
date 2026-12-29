@@ -309,13 +309,28 @@ test("reads a comic with the keyboard and finds the place again", async ({ page 
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(place(2)).toBeAttached();
 
-  const saved = page.waitForResponse((answer) => /progress$/.test(answer.url()));
-  await saved;
+  await page.waitForResponse((answer) => /progress$/.test(answer.url()));
   await page.reload();
   await expect(place(2)).toBeAttached();
+
+  // The button lies over the parts that turn pages.
+  await page.route(/pages\/3$/, (route) => route.abort());
+  await page.reload();
+  await expect(place(2)).toBeAttached();
+  await page.keyboard.press("PageDown");
+  await expect(place(3)).toBeAttached();
+  await page.keyboard.press("PageDown");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeAttached();
+  await page.unroute(/pages\/3$/);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(place(4)).toBeAttached();
+  await page.keyboard.press("Enter");
 
   await tabTo(page, page.getByRole("button", { name: "Close the reader" }));
   await page.keyboard.press("Enter");
   await expect(heading(page, "Library")).toBeAttached();
-  await expect(page.getByRole("button", { name: /Quiet Kiln.*Page 2 of 5/s }).first()).toBeAttached();
+  await expect(page).toHaveTitle("Library · Bayun");
+  await expect(page.getByRole("button", { name: /Quiet Kiln.*Page 4 of 5/s }).first()).toBeAttached();
 });

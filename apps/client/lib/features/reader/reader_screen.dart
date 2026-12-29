@@ -111,6 +111,9 @@ class _ReaderState extends ConsumerState<_Reader> {
   late final AppLifecycleListener _lifecycle;
   bool _hasMenu = true;
 
+  /// The pages that show a problem now.
+  final _broken = <int>{};
+
   /// Waits for the second tap of a double one.
   Timer? _secondTap;
 
@@ -145,6 +148,11 @@ class _ReaderState extends ConsumerState<_Reader> {
         isShown ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
       ),
     );
+  }
+
+  void _setBroken(int page, {required bool isBroken}) {
+    if (!mounted) return;
+    setState(() => isBroken ? _broken.add(page) : _broken.remove(page));
   }
 
   /// Someone reads on, so the menu goes away.
@@ -222,16 +230,24 @@ class _ReaderState extends ConsumerState<_Reader> {
     final detail = place == null
         ? null
         : numberName(l10n, place.number, place.numberUnit) ?? work.title;
+    final isBroken = _broken.contains(page);
     final sides = [
       _side(l10n.previousPage, page > 0 ? () => _turn(-1) : null),
       Expanded(
         child: Semantics(
           container: true,
           liveRegion: true,
-          button: true,
+          button: !isBroken,
           label: l10n.pageOf(page + 1, pageCount),
-          hint: _hasMenu ? l10n.hideReaderMenu : l10n.showReaderMenu,
-          onTap: () => _tapMiddle(_mouse ?? context.size!.center(Offset.zero)),
+          hint: isBroken
+              ? null
+              : _hasMenu
+              ? l10n.hideReaderMenu
+              : l10n.showReaderMenu,
+          // A browser would click this instead of the button on the page.
+          onTap: isBroken
+              ? null
+              : () => _tapMiddle(_mouse ?? context.size!.center(Offset.zero)),
           child: const SizedBox.expand(),
         ),
       ),
@@ -259,6 +275,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                   imageOf: (page) => comics.page(rendition.id, page),
                   isRightToLeft: _reading.isRightToLeft,
                   onPage: _turnTo,
+                  onBroken: _setBroken,
                 ),
               ),
             ),

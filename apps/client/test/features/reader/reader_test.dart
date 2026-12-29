@@ -72,7 +72,9 @@ void main() {
   ];
 
   Future<void> close(WidgetTester tester) async {
-    if (find.byType(Slider).evaluate().isEmpty) await tapAt(tester, 0.5);
+    if (find.byType(Slider).evaluate().isEmpty) {
+      await press(tester, LogicalKeyboardKey.enter);
+    }
     await tester.tap(find.byTooltip('Close the reader'));
     await settle(tester);
   }
@@ -90,6 +92,31 @@ void main() {
     await close(tester);
     expect(addressOf(tester), '/series/1?q=sen');
   });
+
+  for (final address in ['/', '/series/1', '/read/12']) {
+    testWidgets('gives the title of the window back, $address', (tester) async {
+      final titles = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+            final description = call.arguments as Map<Object?, Object?>;
+            titles.add(description['label']);
+          }
+          return null;
+        },
+      );
+      await start(tester, address: address, size: const Size(800, 900));
+      if (!address.contains('read')) {
+        final volume = address == '/' ? find.text('Senvar') : null;
+        await tester.tap((volume ?? find.text('Volume 2')).first);
+        await settle(tester);
+      }
+      expect(titles.last, 'Senvar, Volume 2 · Bayun');
+      await close(tester);
+      expect(titles.last, 'Library · Bayun');
+    });
+  }
 
   testWidgets('starts a finished comic from its first page', (tester) async {
     await start(tester, address: '/read/11');
@@ -298,6 +325,62 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(sentPages(), isNotEmpty);
     expect(sentPages().toSet(), {1});
+  });
+
+  testWidgets('a finished comic stays read when it opens again', (
+    tester,
+  ) async {
+    await start(tester, address: '/series/1', size: const Size(800, 900));
+    await tester.tap(find.text('Volume 3'));
+    await settle(tester);
+    server.isOnline = false;
+    await press(tester, LogicalKeyboardKey.end);
+    await close(tester);
+    server.isOnline = true;
+    await tester.tap(find.text('Volume 3'));
+    await settle(tester);
+    expect(page(tester), 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(sentPages(), [39, 0]);
+  });
+
+  testWidgets('a quick look back does not hide that it was finished', (
+    tester,
+  ) async {
+    await start(tester);
+    await press(tester, LogicalKeyboardKey.end);
+    await press(tester, LogicalKeyboardKey.pageUp);
+    await tester.pump(const Duration(seconds: 2));
+    expect(sentPages(), [39, 38]);
+  });
+
+  testWidgets('lists change also when nothing waits at the end', (
+    tester,
+  ) async {
+    await start(tester, address: '/series/1', size: const Size(800, 900));
+    await tester.tap(find.text('Volume 3'));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 2));
+    await close(tester);
+    final tile = tester.widget<CoverTile>(
+      find.widgetWithText(CoverTile, 'Volume 3'),
+    );
+    expect(tile.detail, 'Page 1 of 40');
+  });
+
+  testWidgets('a page smaller than the screen still turns', (tester) async {
+    await start(tester);
+    final center = tester.getCenter(find.byType(FixedPages));
+    final one = await tester.startGesture(center - const Offset(100, 0));
+    final two = await tester.startGesture(center + const Offset(100, 0));
+    await one.moveBy(const Offset(30, 0));
+    await two.moveBy(const Offset(-30, 0));
+    await one.up();
+    await two.up();
+    await settle(tester);
+    await tester.drag(find.byType(FixedPages), const Offset(-200, 0));
+    await settle(tester);
+    expect(page(tester), 2);
   });
 
   testWidgets('a broken page has a way to try again and to go on', (

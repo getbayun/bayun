@@ -18,6 +18,7 @@ class FixedPages extends StatefulWidget {
     required this.imageOf,
     required this.isRightToLeft,
     required this.onPage,
+    required this.onBroken,
     super.key,
   });
 
@@ -30,6 +31,9 @@ class FixedPages extends StatefulWidget {
 
   /// Someone swiped to another page.
   final ValueChanged<int> onPage;
+
+  /// A page begins or stops to show a button to try again.
+  final void Function(int page, {required bool isBroken}) onBroken;
 
   @override
   State<FixedPages> createState() => FixedPagesState();
@@ -153,7 +157,7 @@ class FixedPagesState extends State<FixedPages> {
     _zoomAtStart = _zoom;
     _offsetAtStart = _offset;
     _focusAtStart = _middle(details.localFocalPoint);
-    _isSwipe = details.pointerCount == 1 && _zoom == 1;
+    _isSwipe = details.pointerCount == 1 && _zoom <= 1;
   }
 
   void _move(ScaleUpdateDetails details) {
@@ -214,7 +218,11 @@ class FixedPagesState extends State<FixedPages> {
                 offset: isCurrent ? _offset : Offset.zero,
                 child: Transform.scale(
                   scale: isCurrent ? _zoom : 1,
-                  child: _Page(_image(page, isZoomed: isCurrent && _zoom > 1)),
+                  child: _Page(
+                    _image(page, isZoomed: isCurrent && _zoom > 1),
+                    onBroken: ({required isBroken}) =>
+                        widget.onBroken(page, isBroken: isBroken),
+                  ),
                 ),
               ),
             );
@@ -226,9 +234,10 @@ class FixedPagesState extends State<FixedPages> {
 }
 
 class _Page extends StatefulWidget {
-  const new(this.image);
+  const new(this.image, {required this.onBroken});
 
   final ImageProvider image;
+  final void Function({required bool isBroken}) onBroken;
 
   @override
   State<_Page> createState() => _PageState();
@@ -258,18 +267,56 @@ class _PageState extends State<_Page> {
       frameBuilder: (context, child, frame, _) => frame == null
           ? Center(child: LoadingIndicator(semanticsLabel: l10n.loading))
           : child,
-      errorBuilder: (context, _, _) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            Text(l10n.problemPage),
-            FilledButton(
-              onPressed: () => unawaited(_tryAgain()),
-              child: Text(l10n.retry),
-            ),
-          ],
-        ),
+      errorBuilder: (context, _, _) => _Broken(
+        onRetry: () => unawaited(_tryAgain()),
+        onBroken: widget.onBroken,
+      ),
+    );
+  }
+}
+
+class _Broken extends StatefulWidget {
+  const new({required this.onRetry, required this.onBroken});
+
+  final VoidCallback onRetry;
+  final void Function({required bool isBroken}) onBroken;
+
+  @override
+  State<_Broken> createState() => _BrokenState();
+}
+
+class _BrokenState extends State<_Broken> {
+  @override
+  void initState() {
+    super.initState();
+    _say(isBroken: true);
+  }
+
+  @override
+  void dispose() {
+    _say(isBroken: false);
+    super.dispose();
+  }
+
+  /// The reader can't change while its widgets are being built.
+  void _say({required bool isBroken}) {
+    final onBroken = widget.onBroken;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => onBroken(isBroken: isBroken),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          Text(l10n.problemPage),
+          FilledButton(onPressed: widget.onRetry, child: Text(l10n.retry)),
+        ],
       ),
     );
   }

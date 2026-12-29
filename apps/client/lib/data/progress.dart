@@ -57,6 +57,10 @@ class ProgressRepository {
 
   /// The latest place in each rendition that the server doesn't know yet.
   final _places = <String, Report>{};
+
+  /// Reports of the last page, which finish a reading. A later place must not
+  /// replace them.
+  final _finished = <({String rendition, Report report})>[];
   final _sessions = <({String rendition, Session session})>[];
   final _closed = <ClosedWork>[];
 
@@ -68,15 +72,20 @@ class ProgressRepository {
   /// How long someone stays on a page before the place is worth sending.
   static const pause = Duration(milliseconds: 1500);
 
+  /// A request that got lost, for example when the network changed, must not
+  /// hold the others.
+  static const _patience = Duration(seconds: 15);
+
   /// The place in a rendition that waits for the server.
   Report? waiting(String rendition) => _places[rendition];
 
   /// Remembers that someone is on [page], counted from 0.
-  void savePlace(String rendition, int page) {
-    _places[rendition] = Report(
+  void savePlace(String rendition, int page, {required bool isLast}) {
+    final report = _places[rendition] = Report(
       position: _position(page),
       readAt: clock.now().toUtc(),
     );
+    if (isLast) _finished.add((rendition: rendition, report: report));
     // After a failure the next attempt already has its time.
     if (_failures == 0) _sendAfter(pause);
   }
@@ -101,7 +110,8 @@ class ProgressRepository {
   /// Sends what waits, then says that [work] was closed.
   void close(ClosedWork work) {
     _closed.add(work);
-    unawaited(send());
+    // Not at once, because the reader is just being disposed.
+    unawaited(Future.microtask(send));
   }
 
   /// Sends everything that waits.
@@ -110,9 +120,7 @@ class ProgressRepository {
     if (_isSending) return;
     _isSending = true;
     try {
-      while (_places.isNotEmpty || _sessions.isNotEmpty) {
-        await _sendNext();
-      }
+      while (await _sendNext()) {}
       _failures = 0;
       _closed
         ..forEach(onClosed)
@@ -129,27 +137,37 @@ class ProgressRepository {
     }
   }
 
-  Future<void> _sendNext() async {
-    if (_places.entries.firstOrNull case MapEntry(:final key, :final value)?) {
-      await _unlessRefused(
-        () => _api.reading.saveProgress(id: key, body: value),
-      );
-      // Someone can have turned the page meanwhile.
-      if (identical(_places[key], value)) _places.remove(key);
-    } else {
-      final (:rendition, :session) = _sessions.first;
+  /// Says whether there was something to send.
+  Future<bool> _sendNext() async {
+    if (_finished.firstOrNull case (:final rendition, :final report)?) {
+      await _sendPlace(rendition, report);
+      _finished.removeAt(0);
+    } else if (_places.entries.firstOrNull case final place?) {
+      await _sendPlace(place.key, place.value);
+    } else if (_sessions.firstOrNull case (:final rendition, :final session)?) {
       await _unlessRefused(
         () => _api.reading.saveSession(id: rendition, body: session),
       );
       _sessions.removeAt(0);
+    } else {
+      return false;
     }
+    return true;
+  }
+
+  Future<void> _sendPlace(String rendition, Report report) async {
+    await _unlessRefused(
+      () => _api.reading.saveProgress(id: rendition, body: report),
+    );
+    // Someone can have turned the page meanwhile.
+    if (identical(_places[rendition], report)) _places.remove(rendition);
   }
 
   /// The same report would be refused again, for example when the comic isn't
   /// on the server any more.
   static Future<void> _unlessRefused(Future<void> Function() send) async {
     try {
-      await send();
+      await send().timeout(_patience);
     } on ApiException catch (error) {
       if (!const {400, 404, 409, 422}.contains(error.status)) rethrow;
     }

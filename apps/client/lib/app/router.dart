@@ -184,6 +184,9 @@ class _MainPlaces extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A title is only set when it changes, so it has to change under the reader
+    // to come back when the reader closes.
+    final isCovered = !(ModalRoute.isCurrentOf(context) ?? true);
     final l10n = AppLocalizations.of(context);
     final version = ref.watch(
       updatesProvider.select((updates) => updates.value?.release?.version),
@@ -203,7 +206,9 @@ class _MainPlaces extends ConsumerWidget {
       ),
     ];
     return Title(
-      title: '${places[shell.currentIndex].label} · Bayun',
+      title: isCovered
+          ? 'Bayun'
+          : '${places[shell.currentIndex].label} · Bayun',
       color: Theme.of(context).colorScheme.primary,
       child: MainNavigation(
         places: places,
