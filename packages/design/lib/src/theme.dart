@@ -34,6 +34,11 @@ ThemeData bayunTheme(Palette palette) {
     filledButtonTheme: const FilledButtonThemeData(variant: expressive),
     outlinedButtonTheme: const OutlinedButtonThemeData(variant: expressive),
     textButtonTheme: const TextButtonThemeData(variant: expressive),
+    sliderTheme: const SliderThemeData(
+      // The current look. Without this Flutter draws the one from 2023.
+      // ignore: deprecated_member_use
+      year2023: false,
+    ),
     iconButtonTheme: const IconButtonThemeData(variant: expressive),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       variant: expressive,

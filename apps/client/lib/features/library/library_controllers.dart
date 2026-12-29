@@ -2,6 +2,7 @@
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/library.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/features/library/long_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +46,9 @@ class SeriesController extends LongListController<Series, SeriesLetter> {
       library.letters(text: _text);
 
   @override
+  bool isChanged(Series item, ClosedWork work) => work.series.contains(item.id);
+
+  @override
   int countIn(SeriesLetter place) => place.seriesCount;
 
   @override
@@ -75,8 +79,19 @@ class SingleWorksController extends AsyncNotifier<Loaded<Work>> {
   Future<Loaded<Work>> build() async {
     _isLoadingMore = false;
     final library = ref.watch(libraryRepositoryProvider);
-    final part = await library.singleWorks(text: _text);
-    return Loaded(part.items, next: part.next);
+    ref.listen(closedWorkProvider, (_, work) {
+      final isHere = state.value?.items.any((item) => item.id == work!.id);
+      if (isHere ?? false) ref.invalidateSelf();
+    });
+    // As many as before, so that the list doesn't move when it loads again.
+    final wanted = state.value?.items.length ?? 0;
+    var part = await library.singleWorks(text: _text);
+    final items = [...part.items];
+    while (part.next != null && items.length < wanted) {
+      part = await library.singleWorks(text: _text, cursor: part.next);
+      items.addAll(part.items);
+    }
+    return Loaded(items, next: part.next);
   }
 
   /// Adds the following part, unless it is already on its way.
@@ -123,6 +138,9 @@ class WorksController extends LongListController<Work, WorkRange> {
       library.ranges(_series);
 
   @override
+  bool isChanged(Work item, ClosedWork work) => item.id == work.id;
+
+  @override
   int countIn(WorkRange place) => place.workCount;
 
   @override
@@ -137,13 +155,15 @@ class WorksController extends LongListController<Work, WorkRange> {
 }
 
 final FutureProviderFamily<SeriesDetails, String> oneSeriesProvider =
-    FutureProvider.autoDispose.family(
-      (ref, id) => ref.watch(libraryRepositoryProvider).oneSeries(id),
-      retry: _never,
-    );
+    FutureProvider.autoDispose.family((ref, id) {
+      ref.listen(closedWorkProvider, (_, work) {
+        if (work!.series.contains(id)) ref.invalidateSelf();
+      });
+      return ref.watch(libraryRepositoryProvider).oneSeries(id);
+    }, retry: _never);
 
 final FutureProvider<List<NextWork>> nextWorksProvider =
-    FutureProvider.autoDispose(
-      (ref) => ref.watch(libraryRepositoryProvider).next(),
-      retry: _never,
-    );
+    FutureProvider.autoDispose((ref) {
+      ref.listen(closedWorkProvider, (_, _) => ref.invalidateSelf());
+      return ref.watch(libraryRepositoryProvider).next();
+    }, retry: _never);

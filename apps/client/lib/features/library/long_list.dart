@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:bayun/data/library.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,9 +67,14 @@ abstract class LongListController<T, P> extends AsyncNotifier<LongList<T, P>> {
     String? cursor,
   });
 
+  /// Whether [work] changed the progress that an item shows.
+  @protected
+  bool isChanged(T item, ClosedWork work);
+
   @override
   Future<LongList<T, P>> build() async {
     _isLoading = false;
+    ref.listen(closedWorkProvider, (_, work) => unawaited(_refresh(work!)));
     final library = ref.watch(libraryRepositoryProvider);
     // Most people start at the beginning, so it doesn't wait for the places.
     final beginning = loadPart(library, limit: _smallest)..ignore();
@@ -96,6 +103,30 @@ abstract class LongListController<T, P> extends AsyncNotifier<LongList<T, P>> {
     } catch (error) {
       after = before._with(error: error);
     }
+    if (!started.mounted) return;
+    _isLoading = false;
+    state = AsyncData(after);
+  }
+
+  /// Loads the items again whose progress changed. The others stay, so that
+  /// the list doesn't move under someone who comes back to it.
+  Future<void> _refresh(ClosedWork work) async {
+    final before = state.value;
+    if (before == null) return;
+    // What loads now would put the old items back.
+    if (_isLoading) return ref.invalidateSelf();
+    _isLoading = true;
+    final started = ref;
+    var after = before;
+    try {
+      for (final (index, item) in before.items.indexed) {
+        if (item != null && isChanged(item, work)) {
+          after = await _load(after, index, index);
+        }
+      }
+      // An old bookmark is better than no list.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (_) {}
     if (!started.mounted) return;
     _isLoading = false;
     state = AsyncData(after);
