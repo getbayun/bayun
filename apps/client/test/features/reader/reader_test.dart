@@ -215,6 +215,22 @@ void main() {
       expect(page(tester), closeTo(20, 1));
     });
 
+    testWidgets('its buttons work before the page stops', (tester) async {
+      saved('12', 38);
+      await start(tester, address: '/series/1/read/12');
+      await press(tester, LogicalKeyboardKey.pageDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final button = find.text('Read');
+      final place = tester.getCenter(button);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getCenter(button), isNot(place));
+      await tester.tap(button);
+      await settle(tester, first: 400);
+      expect(addressOf(tester), '/series/1/read/13');
+    });
+
     testWidgets('the last volume leads to its series', (tester) async {
       saved('13', 38);
       await start(tester, address: '/read/13');
