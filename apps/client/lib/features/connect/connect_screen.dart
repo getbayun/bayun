@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/pairing.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/connect/connect_controller.dart';
@@ -117,7 +118,7 @@ class _SignInFormState extends ConsumerState<_SignInForm> {
     final l10n = AppLocalizations.of(context);
     _deviceName.text = kIsWeb
         ? l10n.deviceNameBrowser
-        : l10n.deviceNameDefault(_nameOf(defaultTargetPlatform));
+        : l10n.deviceNameDefault(appName, _nameOf(defaultTargetPlatform));
   }
 
   static String _nameOf(TargetPlatform platform) => switch (platform) {

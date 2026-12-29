@@ -89,10 +89,13 @@
   "@deviceName": {
     "description": "Label of the field for the name that the device has on the list of devices."
   },
-  "deviceNameDefault": "Bayun on {system}",
+  "deviceNameDefault": "{app} on {system}",
   "@deviceNameDefault": {
-    "description": "The name of the device before a person changes it. The system is a name such as Android.",
+    "description": "The name of the device before a person changes it. The app is Bayun or Bayun Dev, and the system is a name such as Android.",
     "placeholders": {
+      "app": {
+        "type": "String"
+      },
       "system": {
         "type": "String"
       }
@@ -520,6 +523,14 @@
   "@dailyUpdates": {
     "description": "Switch."
   },
+  "devApp": "Bayun Dev",
+  "@devApp": {
+    "description": "The name of the second app, with early versions. Don't translate it."
+  },
+  "devAppHint": "A separate app with early versions. They come often and can have errors. Opens GitHub.",
+  "@devAppHint": {
+    "description": "Below the name of the second app, on a link to its page."
+  },
   "dailyUpdatesHint": "The app asks GitHub for the latest version. It sends nothing about you or your server.",
   "@dailyUpdatesHint": {
     "description": "Below the switch."
@@ -533,7 +544,7 @@
       }
     }
   },
-  "installUpdateHint": "Bayun closes when Android installs the new version. Then open it again. Your connection and settings stay.",
+  "installUpdateHint": "The app closes when Android installs the new version. Then open it again. Your connection and settings stay.",
   "@installUpdateHint": {
     "description": "Above the button that installs an update."
   },
@@ -576,7 +587,7 @@
   "@problemUpdateCancelled": {
     "description": "When the person refused in the question of Android."
   },
-  "problemUpdateBlocked": "Android didn't allow the installation. Allow Bayun to install apps in the settings of the phone. Newer phones also ask you to allow apps from unregistered developers in the developer options. Choose to allow them without a time limit, or updates stop after 7 days.",
+  "problemUpdateBlocked": "Android didn't allow the installation. In the settings of the phone, allow this app to install other apps. Newer phones also ask you to allow apps from unregistered developers in the developer options. Choose to allow them without a time limit, or updates stop after 7 days.",
   "@problemUpdateBlocked": {
     "description": "When Android or its protection blocks an update."
   },

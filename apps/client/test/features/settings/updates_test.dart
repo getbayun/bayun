@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:bayun/data/updates.dart';
 import 'package:design/design.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +31,7 @@ void main() {
     Palette palette = Palette.light,
     double text = 1,
     Size size = const Size(360, 640),
+    bool isDev = false,
   }) async {
     if (release != null) {
       updates.store.last = (DateTime.now(), jsonEncode(release));
@@ -43,6 +46,7 @@ void main() {
       palette: palette,
       text: text,
       size: size,
+      isDev: isDev,
     );
   }
 
@@ -82,6 +86,48 @@ void main() {
       Uri.parse('https://github.com/v0.2.0/bayun.apk'),
     ]);
     expect(updates.installer.installs, [('/update.apk', 19624581, 'ab12')]);
+  });
+
+  testWidgets('Bayun Dev finds only early versions', (tester) async {
+    server.latestRelease = newRelease();
+    await start(tester, isDev: true, language: 'pl');
+    expect(find.text('Bayun Dev'), findsNothing);
+    await tester.tap(find.text('Sprawdź aktualizacje'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nowa wersja 0.2.1-dev.7'), findsOneWidget);
+    // A screen reader in Polish still reads it in English.
+    final change = tester.getSemantics(find.text('An early change'));
+    expect(change.attributedLabel.attributes, [
+      isA<LocaleStringAttribute>().having(
+        (attribute) => attribute.locale,
+        'locale',
+        const Locale('en'),
+      ),
+    ]);
+    expect(
+      server.requests.map((request) => '${request.url}'),
+      isNot(contains('https://getbayun.com/app/index.json')),
+    );
+  });
+
+  testWidgets('leads to the page of Bayun Dev', (tester) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final opened = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        opened.add((call.arguments as Map<Object?, Object?>)['url']);
+        return true;
+      });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await start(tester);
+    final link = find.widgetWithText(ListTile, 'Bayun Dev');
+    await tester.ensureVisible(link);
+    expect(
+      tester.getSemantics(link),
+      isSemantics(isLink: true, hasTapAction: true),
+    );
+    await tester.tap(link);
+    expect(opened, ['https://github.com/getbayun/bayun-dev']);
   });
 
   testWidgets('starts one download for two presses', (tester) async {

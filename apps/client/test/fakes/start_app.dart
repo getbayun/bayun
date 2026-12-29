@@ -2,6 +2,7 @@
 
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/updates.dart';
 import 'package:bayun/shared/screen_heading.dart';
@@ -35,6 +36,7 @@ Future<void> startApp(
   Size size = const Size(360, 640),
   String address = '/',
   FakeUpdates? updates,
+  bool isDev = false,
   bool settles = true,
 }) async {
   tester.view.physicalSize = size;
@@ -53,6 +55,7 @@ Future<void> startApp(
         savedConnectionProvider.overrideWithValue(connection),
         connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
+        isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),
         appInstallerProvider.overrideWithValue(updates?.installer),
         if (updates != null) ...[

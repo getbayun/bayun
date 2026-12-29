@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/pairing.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/connect/connect_screen.dart';
@@ -207,8 +208,8 @@ class _MainPlaces extends ConsumerWidget {
     ];
     return Title(
       title: isCovered
-          ? 'Bayun'
-          : '${places[shell.currentIndex].label} · Bayun',
+          ? appName
+          : '${places[shell.currentIndex].label} · $appName',
       color: Theme.of(context).colorScheme.primary,
       child: MainNavigation(
         places: places,

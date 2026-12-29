@@ -104,6 +104,8 @@ A5:CB:28:AE:CB:44:55:3B:56:74:C5:5C:37:15:8A:C4:ED:44:3F:79:4E:3E:A6:74:2E:5F:68
 
 The scripts are in `.github/release`. Every pull request that changes the app runs them with a test key.
 
+Bayun Dev is a second Android app from the same code, with early versions (ADR-0094). It comes out by itself after changes in `main`, from [getbayun/bayun-dev](https://github.com/getbayun/bayun-dev). `flutter run --flavor dev` starts it on a device. Without a flavor it is the stable app.
+
 ### The database and the API
 
 SQL queries are checked at compile time against the `.sqlx` folder. After changing a query or adding a migration, refresh it with [sqlx-cli](https://crates.io/crates/sqlx-cli) and commit the result:

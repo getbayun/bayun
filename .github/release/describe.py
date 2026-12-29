@@ -7,11 +7,14 @@ Usage: describe.py versions <tag>
 
 import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
-APP = "com.getbayun.app"
+# The name of the app and the repository with its releases.
+STABLE = ("com.getbayun.app", "getbayun/bayun")
+DEV = ("com.getbayun.app.dev", "getbayun/bayun-dev")
 LANGUAGES = {"en", "pl"}
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 
@@ -37,12 +40,30 @@ def numbers(version):
     return [int(part) for part in version.split(".")]
 
 
+def early_notes(tag, notes):
+    """An early version tells the titles of the changes since the last stable one (ADR-0094)."""
+    stable = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
+    titles = git("log", "--max-count=20", "--format=%s", f"{stable}..HEAD").splitlines()
+    return {
+        "version": tag[1:],
+        "commit": git("rev-parse", "HEAD"),
+        "oldestServer": notes["oldestServer"],
+        # Without the number of the pull request.
+        "changes": {"en": [re.sub(r" \(#\d+\)$", "", title) for title in titles]},
+    }
+
+
+def git(*arguments):
+    return subprocess.check_output(["git", *arguments], text=True).strip()
+
+
 def describe(tag, packages, notes, latest=None):
-    files = f"https://github.com/getbayun/bayun/releases/download/{tag}"
+    expected, repository = DEV if "-dev." in tag else STABLE
+    files = f"https://github.com/{repository}/releases/download/{tag}"
     android = {}
     for line in packages.splitlines():
         abi, app, version, code = line.split()
-        if app != APP or tag != f"v{version}":
+        if app != expected or tag != f"v{version}":
             sys.exit(f"The package for {abi} is {app} {version}")
         old = latest["android"].get(abi) if latest else None
         if old and int(code) <= old["versionCode"]:
@@ -60,6 +81,8 @@ if __name__ == "__main__":
         check_versions(tag, cargo.read_text(), pubspec.read_text(encoding="utf-8"), notes)
     else:
         packages, *latest = [Path(path).read_text(encoding="utf-8") for path in paths]
+        if "-dev." in tag:
+            notes = early_notes(tag, notes)
         result = describe(tag, packages, notes, *map(json.loads, latest))
         json.dump(result, sys.stdout, indent=2, ensure_ascii=False)
         print()

@@ -6,6 +6,7 @@ import 'package:api_client/api_client.dart';
 import 'package:app_installer/app_installer.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/server.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -158,8 +159,10 @@ final updateRepositoryProvider = Provider<UpdateRepository>(
 class UpdateRepository {
   const new(this._ref);
 
-  /// It never changes, because every installed app asks here (ADR-0088).
+  /// They never change, because every installed app asks here (ADR-0088). Bayun
+  /// Dev has its own releases (ADR-0094).
   static final Uri index = Uri.parse('https://getbayun.com/app/index.json');
+  static final Uri devIndex = Uri.parse('https://getbayun.com/app/dev.json');
 
   static const _patience = Duration(seconds: 15);
   static const _day = Duration(days: 1);
@@ -200,7 +203,8 @@ class UpdateRepository {
   /// Asks for the latest release and returns it if it is newer than [app]. The
   /// requests say nothing about the app, the device or the server (ADR-0057).
   Future<Release?> check(InstalledApp app) async {
-    final where = jsonDecode(await _read(index)) as Map<String, Object?>;
+    final address = _ref.read(isDevProvider) ? devIndex : index;
+    final where = jsonDecode(await _read(address)) as Map<String, Object?>;
     final latest = await _read(Uri.parse(where['latest']! as String));
     final release = _newer(latest, app);
     await _store.saveCheck(clock.now(), latest);
