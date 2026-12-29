@@ -248,6 +248,7 @@ for (const [name, viewport] of [
       "/",
       "/settings",
       "/settings/add-device",
+      "/settings/comics",
       "/settings/licenses",
     ]) {
       await open(page, address);
@@ -399,4 +400,44 @@ test("reads a comic as a vertical strip", async ({ page }) => {
   await page.mouse.move(400, 300);
   await page.mouse.wheel(0, 20000);
   await expect(place(5)).toBeAttached();
+});
+
+test("the settings of the reader stay after a reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page);
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
+  const settings = page.getByRole("button", { name: "Reader settings" });
+  const choice = (group, name) =>
+    page.getByRole("radio", { name, exact: true }).and(page.locator(`[aria-label="${group}"] *`));
+  const openSettings = async () => {
+    await tabTo(page, settings);
+    await page.keyboard.press("Enter");
+    await expect(heading(page, "Reader settings")).toBeAttached();
+  };
+  await expect(page.getByRole("button", { name: /of 5$/ }).first()).toBeAttached();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("PageDown");
+  await expect(page.getByRole("button", { name: "Pages 2–3 of 5" }).first()).toBeAttached();
+  await page.keyboard.press("Enter");
+  await openSettings();
+  expect(await axe(page)).toEqual([]);
+
+  // The device keeps this one, and the server the other.
+  await choice("Two pages side by side on a wide screen", "Never").click();
+  const saved = page.waitForResponse((answer) => /page-settings$/.test(answer.url()));
+  await choice("How to read", "Left to right").focus();
+  await page.keyboard.press("ArrowRight");
+  expect((await saved).status()).toBe(200);
+  await expect(choice("How to read", "Right to left")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(heading(page, "Reader settings")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Page \d of 5$/ }).first()).toBeAttached();
+  await openSettings();
+  await expect(choice("How to read", "Right to left")).toBeChecked();
+  await expect(choice("Two pages side by side on a wide screen", "Never")).toBeChecked();
+  // Other tests read the same comic.
+  await page.getByRole("button", { name: "Use the settings of the library" }).click();
+  await expect(choice("How to read", "Left to right")).toBeChecked();
 });

@@ -61,7 +61,10 @@ Future<void> showReaderSettings(BuildContext context, String work) {
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(
+            maxWidth: 400,
+            minHeight: double.infinity,
+          ),
           child: Material(
             color: theme.colorScheme.surfaceContainerLow,
             clipBehavior: Clip.antiAlias,

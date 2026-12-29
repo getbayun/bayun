@@ -144,20 +144,20 @@ class _Button<T extends Object> extends StatelessWidget {
   final bool isLast;
   final FocusNode focusNode;
 
-  static const sidePadding = 16.0;
-  static const _height = 40.0;
+  static const sidePadding = 12.0;
 
-  /// The smallest target of Material.
+  /// The smallest target of Material. Buttons below each other are as high, so
+  /// that they lie close together.
   static const _target = 48.0;
+  double get _height => isRow ? 40 : _target;
   static const _innerCorner = 8.0;
   static const _pressedInnerCorner = 4.0;
-  static const double _fullCorner = _height / 2;
 
   BorderRadiusDirectional _corners({
     required bool isSelected,
     required bool isPressed,
   }) {
-    const outer = Radius.circular(_fullCorner);
+    final outer = Radius.circular(_height / 2);
     final inner = isPressed
         ? const Radius.circular(_pressedInnerCorner)
         : isSelected
@@ -206,7 +206,7 @@ class _Button<T extends Object> extends StatelessWidget {
               duration: duration,
               curve: Curves.easeOutCubic,
               width: double.infinity,
-              constraints: const BoxConstraints(minHeight: _height),
+              constraints: BoxConstraints(minHeight: _height),
               padding: const EdgeInsets.symmetric(
                 horizontal: sidePadding,
                 vertical: 8,

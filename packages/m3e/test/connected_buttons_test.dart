@@ -127,7 +127,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       button(tester, 'To the left').top,
-      greaterThan(button(tester, 'To the right').bottom),
+      button(tester, 'To the right').bottom + 2,
     );
     expect(button(tester, 'Strip').width, 720);
   });

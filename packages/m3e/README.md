@@ -111,7 +111,8 @@ We didn't take `SearchBar` from `material_ui` 1.14.0 or `M3ESearchBar` from `mat
 | Colours | filled: the others are `surfaceContainer`; tonal: the chosen one is `secondary` | the chosen one is `primary`, the others are `secondaryContainer` | The groups lie on cards and sheets, where `surfaceContainer` can't be seen. |
 | Shape of a pressed button | all corners inside the group become 4 dp | the same, also for the chosen button | |
 | Change of the shape | on a spring | in 200 ms | The same as in the buttons of `material_ui`. |
-| Labels that don't fit | Compose: the caller decides | the buttons stand below each other | At 200% text or on a phone a label would break in the middle of a word. |
+| Labels that don't fit | Compose: the caller decides | the buttons stand below each other, each 48 dp high | At 200% text or on a phone a label would break in the middle of a word. |
+| Space beside a label | 16 dp | at least 12 dp | Three short labels fit on a phone. |
 | Target | Compose: grows to 48 dp by itself | the same, so rows are 48 dp high with buttons of 40 dp | |
 | Role | Compose: each button is a checkbox or a radio button, the caller decides | radio buttons with the name of the group | It's always one choice. |
 | Keys | left to the system | Tab goes to the group, arrows choose | This is how radio buttons work in a browser. |
