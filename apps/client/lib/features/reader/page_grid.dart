@@ -50,10 +50,40 @@ class _PageGridState extends State<_PageGrid> {
   static const _gap = 8.0;
   ScrollController? _scroll;
 
+  /// Known after the grid is laid out.
+  late int _columns;
+  late double _rowHeight;
+
+  /// How many pages a button over the grid leads to.
+  late final int _step = widget.pageCount <= 400 ? 20 : 50;
+  late final ValueNotifier<int> _range = ValueNotifier(
+    widget.current.first ~/ _step,
+  );
+
   @override
   void dispose() {
     _scroll?.dispose();
+    _range.dispose();
     super.dispose();
+  }
+
+  /// The range that someone looks at: at the top of the list its first row, at
+  /// the end its last one.
+  void _findRange() {
+    final ScrollPosition(:pixels, :maxScrollExtent, :viewportDimension) =
+        _scroll!.position;
+    if (maxScrollExtent <= 0) return;
+    final share = (pixels / maxScrollExtent).clamp(0, 1);
+    final row = (pixels + viewportDimension * share) ~/ _rowHeight;
+    _range.value = min(row * _columns, widget.pageCount - 1) ~/ _step;
+  }
+
+  void _goTo(int range) {
+    final position = _scroll!.position;
+    final row = range * _step ~/ _columns;
+    _scroll!.jumpTo(min(row * _rowHeight, position.maxScrollExtent));
+    // The last ones can be on the screen together.
+    _range.value = range;
   }
 
   @override
@@ -62,51 +92,164 @@ class _PageGridState extends State<_PageGrid> {
     return ReaderPanel(
       title: l10n.thumbnails,
       child: Expanded(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth - 2 * ReaderPanel.padding;
-            final columns = max(1, ((width + _gap) / (_widest + _gap)).ceil());
-            final tile = (width - (columns - 1) * _gap) / columns;
-            final height = _Tile.heightAt(context, tile) + _gap;
-            final row = widget.current.first ~/ columns;
-            final rows = (widget.pageCount / columns).ceil();
-            _scroll ??= ScrollController(
-              // The current page in the middle, unless the list ends there.
-              initialScrollOffset:
-                  ((row + 0.5) * height - constraints.maxHeight / 2).clamp(
-                    0,
-                    max(0, rows * height - constraints.maxHeight),
+        child: Directionality(
+          textDirection: widget.isRightToLeft
+              ? TextDirection.rtl
+              : TextDirection.ltr,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.pageCount > _step)
+                ValueListenableBuilder(
+                  valueListenable: _range,
+                  builder: (context, range, _) => _Ranges(
+                    pageCount: widget.pageCount,
+                    step: _step,
+                    current: range,
+                    onChosen: _goTo,
                   ),
-            );
-            return Directionality(
-              textDirection: widget.isRightToLeft
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
-              child: GridView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ReaderPanel.padding,
                 ),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: _gap,
-                  mainAxisExtent: height,
-                ),
-                itemCount: widget.pageCount,
-                itemBuilder: (context, page) => _Tile(
-                  thumbnails: widget.thumbnails,
-                  page: page,
-                  label: l10n.pageOf(page + 1, widget.pageCount),
-                  isCurrent: widget.current.contains(page),
-                  hasFocus: page == widget.current.first,
-                ),
-              ),
-            );
-          },
+              Expanded(child: LayoutBuilder(builder: _grid)),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _grid(BuildContext context, BoxConstraints constraints) {
+    final l10n = AppLocalizations.of(context);
+    final width = constraints.maxWidth - 2 * ReaderPanel.padding;
+    _columns = max(1, ((width + _gap) / (_widest + _gap)).ceil());
+    final tile = (width - (_columns - 1) * _gap) / _columns;
+    _rowHeight = _Tile.heightAt(context, tile) + _gap;
+    final row = widget.current.first ~/ _columns;
+    final rows = (widget.pageCount / _columns).ceil();
+    _scroll ??= ScrollController(
+      // The current page in the middle, unless the list ends there.
+      initialScrollOffset:
+          ((row + 0.5) * _rowHeight - constraints.maxHeight / 2).clamp(
+            0,
+            max(0, rows * _rowHeight - constraints.maxHeight),
+          ),
+    )..addListener(_findRange);
+    return GridView.builder(
+      controller: _scroll,
+      padding: const EdgeInsets.symmetric(horizontal: ReaderPanel.padding),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _columns,
+        crossAxisSpacing: _gap,
+        mainAxisExtent: _rowHeight,
+      ),
+      itemCount: widget.pageCount,
+      itemBuilder: (context, page) => _Tile(
+        thumbnails: widget.thumbnails,
+        page: page,
+        label: l10n.pageOf(page + 1, widget.pageCount),
+        isCurrent: widget.current.contains(page),
+        hasFocus: page == widget.current.first,
+      ),
+    );
+  }
+}
+
+/// Buttons that lead to a part of the pages, such as "21–40".
+class _Ranges extends StatefulWidget {
+  const new({
+    required this.pageCount,
+    required this.step,
+    required this.current,
+    required this.onChosen,
+  });
+
+  final int pageCount;
+  final int step;
+  final int current;
+  final ValueChanged<int> onChosen;
+
+  @override
+  State<_Ranges> createState() => _RangesState();
+}
+
+class _RangesState extends State<_Ranges> {
+  final GlobalKey _current = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _show(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(_Ranges oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.current != oldWidget.current) {
+      _show(
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+      );
+    }
+  }
+
+  /// Brings the chosen button to the middle of the row.
+  void _show(Duration duration) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chosen = _current.currentContext;
+      if (chosen == null) return;
+      Scrollable.ensureVisible(chosen, alignment: 0.5, duration: duration);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final _Ranges(:pageCount, :step, :current, :onChosen) = widget;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        ReaderPanel.padding,
+        0,
+        ReaderPanel.padding,
+        8,
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          for (var range = 0; range * step < pageCount; range++)
+            KeyedSubtree(
+              key: range == current ? _current : null,
+              child: _chip(
+                l10n,
+                first: range * step + 1,
+                last: min((range + 1) * step, pageCount),
+                isCurrent: range == current,
+                onChosen: () => onChosen(range),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(
+    AppLocalizations l10n, {
+    required int first,
+    required int last,
+    required bool isCurrent,
+    required VoidCallback onChosen,
+  }) => ChoiceChip(
+    label: Text(
+      first == last ? '$first' : '$first–$last',
+      semanticsLabel: l10n.pageRange(first, last),
+      // Numbers go from left to right also in manga.
+      textDirection: TextDirection.ltr,
+    ),
+    selected: isCurrent,
+    // Without it the buttons don't change their width while the list moves.
+    showCheckmark: false,
+    onSelected: (_) => onChosen(),
+  );
 }
 
 class _Tile extends StatelessWidget {

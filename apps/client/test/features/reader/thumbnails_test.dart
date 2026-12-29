@@ -3,6 +3,7 @@
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/page_thumbnail.dart';
+import 'package:design/design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,6 +72,10 @@ void main() {
 
   Finder tile(int page) => find.bySemanticsLabel('Page $page of 40');
 
+  Finder thumbnail(int page) => find.byWidgetPredicate(
+    (widget) => widget is PageThumbnail && widget.page == page - 1,
+  );
+
   testWidgets('lead to a page and back', (tester) async {
     final semantics = tester.ensureSemantics();
     await start(tester);
@@ -110,24 +115,71 @@ void main() {
     expect(page(tester), 21);
   });
 
-  testWidgets('a page without one is not asked for again', (tester) async {
+  testWidgets('a page without one has the logo and is not asked for again', (
+    tester,
+  ) async {
     server.library.withoutThumbnail = {19};
     await start(tester);
     for (var i = 0; i < 2; i++) {
       await open(tester);
-      expect(find.text('20'), findsOne);
-      final place = find.descendant(
-        of: tile(20).last,
-        matching: find.byType(ColoredBox),
+      expect(
+        find.descendant(of: thumbnail(20), matching: find.byType(CatMark)),
+        findsOne,
       );
-      final panel = tester.widget<Material>(
-        find.ancestor(of: place, matching: find.byType(Material)).first,
-      );
-      expect(tester.widget<ColoredBox>(place).color, isNot(panel.color));
+      expect(find.text('No thumbnail'), findsOne);
       await tester.tap(find.byTooltip('Close'));
       await settle(tester);
     }
     expect(asked().where((page) => page == 20), hasLength(1));
+  });
+
+  testWidgets('one on its way has an empty place without the logo', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('Thumbnails'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(CatMark), findsNothing);
+    final place = find.descendant(
+      of: thumbnail(20),
+      matching: find.byType(ColoredBox),
+    );
+    final panel = tester.widget<Material>(
+      find.ancestor(of: place, matching: find.byType(Material)).first,
+    );
+    expect(tester.widget<ColoredBox>(place).color, isNot(panel.color));
+    await settle(tester);
+  });
+
+  testWidgets('buttons lead to a range of pages', (tester) async {
+    final semantics = tester.ensureSemantics();
+    server.library.pageCount = 185;
+    await start(tester, page: 85);
+    await open(tester);
+    ChoiceChip chosen() => tester
+        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .singleWhere((chip) => chip.selected);
+    String range() => (chosen().label as Text).data!;
+
+    expect(range(), '81–100');
+    expect(find.bySemanticsLabel('Pages 101–120'), findsOne);
+    await tester.tap(find.text('101–120'));
+    await settle(tester);
+    expect(range(), '101–120');
+    expect(find.bySemanticsLabel('Page 101 of 185').hitTestable(), findsOne);
+
+    // The last one stays chosen, although the one before is there too.
+    await tester.ensureVisible(find.text('181–185'));
+    await tester.tap(find.text('181–185'));
+    await settle(tester);
+    expect(range(), '181–185');
+    expect(find.bySemanticsLabel('Page 185 of 185').hitTestable(), findsOne);
+
+    await tester.drag(find.byType(GridView), const Offset(0, 20000));
+    await settle(tester);
+    expect(range(), '1–20');
+    expect(find.text('1–20').hitTestable(), findsOne);
+    semantics.dispose();
   });
 
   testWidgets('someone who scrolls past asks for nothing', (tester) async {
@@ -187,6 +239,44 @@ void main() {
       await settle(tester);
       expect(find.byType(PageThumbnail), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final isRightToLeft in [false, true]) {
+    testWidgets('its tip points at the handle, manga: $isRightToLeft', (
+      tester,
+    ) async {
+      server.library.isRightToLeft = isRightToLeft;
+      await start(tester, page: 1);
+      final slider = tester.getRect(find.byType(Slider));
+      for (final share in [0.0, 0.1, 0.5, 0.8, 1.0]) {
+        // The ends of the slider are 32 pixels from its sides.
+        final x = slider.left + 32 + (slider.width - 64) * share;
+        final held = await tester.startGesture(Offset(x, slider.center.dy));
+        await settle(tester);
+        final box = find.ancestor(
+          of: find.byType(PageThumbnail),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox && widget.decoration is ShapeDecoration,
+          ),
+        );
+        final bubble = tester.getRect(box.first);
+        final decoration =
+            tester.widget<DecoratedBox>(box.first).decoration
+                as ShapeDecoration;
+        final shape = decoration.shape as DropShape;
+        // The handle stands at a whole page.
+        final step = (slider.width - 64) / 39;
+        expect(slider.left + 8 + shape.place, closeTo(x, step / 2 + 0.1));
+        expect(bubble.left, greaterThanOrEqualTo(slider.left + 8));
+        expect(bubble.right, lessThanOrEqualTo(slider.right - 8));
+        if (share == 0.5) {
+          expect(bubble.center.dx, closeTo(x, step / 2 + 0.1));
+        }
+        await held.up();
+        await settle(tester);
+      }
     });
   }
 

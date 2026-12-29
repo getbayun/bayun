@@ -51,6 +51,9 @@ class FakeLibrary {
   /// [measuredPages], and the images say it for the others.
   final widePages = <int>{};
 
+  /// Of the comic that is open.
+  int pageCount = 40;
+
   /// Pages in a format that the server makes no thumbnails of.
   Set<int> withoutThumbnail = {};
   int measuredPages = 0;
@@ -195,7 +198,7 @@ class FakeLibrary {
             {
               'id': id,
               'format': 'cbz',
-              'page_count': 40,
+              'page_count': pageCount,
               'cover': null,
               'progress': _progress(work),
             },
@@ -214,7 +217,7 @@ class FakeLibrary {
     'right_to_left': isRightToLeft,
     'progress': _progress(work),
     'pages': [
-      for (var i = 0; i < 40; i++)
+      for (var i = 0; i < pageCount; i++)
         if (i >= measuredPages)
           {'width': null, 'height': null}
         else if (widePages.contains(i))

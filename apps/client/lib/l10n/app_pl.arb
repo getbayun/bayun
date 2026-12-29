@@ -171,6 +171,8 @@
   "pageAnimation": "Animacja zmiany strony",
   "zoomOut": "Oddalanie poniżej rozmiaru ekranu",
   "thumbnails": "Miniatury",
+  "noThumbnail": "Brak miniatury",
+  "pageRange": "Strony {first}–{last}",
   "fullScreen": "Pełny ekran",
   "leaveFullScreen": "Zamknij pełny ekran",
   "alwaysFullScreen": "Zawsze pełny ekran",
