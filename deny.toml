@@ -26,6 +26,8 @@ unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
+# The server uses it directly, and `image` has to bring the same one (ADR-0096).
+deny = [{ crate = "zune-jpeg", deny-multiple-versions = true }]
 wildcards = "deny"
 allow-wildcard-paths = true
 
