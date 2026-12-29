@@ -66,6 +66,18 @@ class Release {
   final int size;
   final String sha256;
 
+  /// What is new for someone who has [installed]. Every title of an early
+  /// version is one change, the newest first, and the last number of the
+  /// version counts them (ADR-0094).
+  List<String> changesSince(String installed, String language) {
+    final all = changes[language] ?? const [];
+    final [base, ...count] = version.split('-dev.');
+    final [oldBase, ...oldCount] = installed.split('-dev.');
+    if (count.isEmpty || oldCount.isEmpty || base != oldBase) return all;
+    final news = int.parse(count.first) - int.parse(oldCount.first);
+    return all.take(news).toList();
+  }
+
   /// Whether a server with the version [server] is new enough.
   bool fits(String server) => compareVersions(server, oldestServer) >= 0;
 }
