@@ -44,6 +44,26 @@ void main() {
     return tester.widget(isLast ? found.last : found.first);
   }
 
+  testWidgets('shows what someone read on another device in between', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(tile(tester, 'Senvar', isLast: false).progress, 12 / 40);
+    void put(int page) =>
+        server.library.put(Uri.parse('/api/v1/renditions/12/progress'), {
+          'position': {'type': 'page', 'index': page},
+        });
+    put(19);
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pumpAndSettle();
+    expect(tile(tester, 'Senvar', isLast: false).progress, 20 / 40);
+  });
+
   testWidgets('shows what to read next, series and single comics', (
     tester,
   ) async {

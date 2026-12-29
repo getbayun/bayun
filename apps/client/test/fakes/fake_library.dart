@@ -44,6 +44,14 @@ class FakeLibrary {
   /// Whether files say that they are read from right to left.
   bool isRightToLeft = false;
 
+  /// Whether the pages make a vertical strip.
+  bool isStrip = false;
+
+  /// Pages that are wider than high. The server knows it only from
+  /// [measuredPages], and the images say it for the others.
+  final widePages = <int>{};
+  int measuredPages = 0;
+
   /// Whether the format has fixed pages. The app can't open others yet.
   bool hasFixedPages = true;
 
@@ -142,11 +150,21 @@ class FakeLibrary {
     'right_to_left': isRightToLeft,
     'progress': _progress(work),
     'pages': [
-      for (var i = 0; i < 40; i++) {'width': null, 'height': null},
+      for (var i = 0; i < 40; i++)
+        if (i >= measuredPages)
+          {'width': null, 'height': null}
+        else if (widePages.contains(i))
+          {'width': 300, 'height': 200}
+        else
+          {'width': 200, 'height': 300},
     ],
     'page_settings': hasFixedPages
         ? {
-            'mode': isRightToLeft ? 'right_to_left' : 'left_to_right',
+            'mode': isStrip
+                ? 'vertical_strip'
+                : isRightToLeft
+                ? 'right_to_left'
+                : 'left_to_right',
             'mode_source': 'file',
             'first_page_alone': true,
             'first_page_alone_source': 'default',
@@ -205,6 +223,9 @@ class FakeLibrary {
       ),
       ['works', final id] => _fullWork(_find(id)),
       ['renditions', final id] => _rendition(_find(id)),
+      ['renditions', _, 'pages', final page]
+          when widePages.contains(int.parse(page)) =>
+        _widePicture,
       ['renditions', _, 'pages', _] || ['covers', ...] => _picture,
       _ => null,
     };
@@ -302,6 +323,12 @@ class FakeLibrary {
             'updated_at': '2026-12-28T12:00:00.000Z',
           },
   };
+
+  static final List<int> _widePicture = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR4nGNoaGhgaGhoAAAM'
+    'CAMB'
+    'HLUdewAAAABJRU5ErkJggg==',
+  );
 
   /// Grey, as wide and high as a cover.
   static final List<int> _picture = base64Decode(

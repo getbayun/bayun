@@ -174,8 +174,9 @@ class _Next extends ConsumerWidget {
       children: [
         SectionHeading(l10n.continueReading),
         Padding(
-          // A strip stands there. Otherwise the row goes to the edge.
-          padding: EdgeInsetsDirectional.only(end: end - 24),
+          // Ends where the covers below end, when the strip of letters stands
+          // there. Otherwise the row goes to the edge.
+          padding: EdgeInsetsDirectional.only(end: end > 24 ? end : 0),
           child: CoverRow(
             padding: 24 - CoverTile.padding,
             tiles: [

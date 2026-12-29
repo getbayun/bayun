@@ -3,34 +3,40 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/features/reader/page_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shows a document of images, one page at a time. It doesn't know where they
-/// come from (ADR-0090).
+/// Shows a document of images, one or two pages at a time. It doesn't know
+/// where they come from (ADR-0090).
 ///
 /// A swipe turns the page and two fingers zoom in. Taps belong to the reader
 /// around it.
 class FixedPages extends StatefulWidget {
   const new({
-    required this.count,
-    required this.page,
+    required this.screens,
+    required this.screen,
     required this.imageOf,
     required this.isRightToLeft,
-    required this.onPage,
+    required this.onScreen,
+    required this.onSize,
     required this.onBroken,
     super.key,
   });
 
-  final int count;
+  /// The pages that are on the screen together, counted from 0. The same list
+  /// means the same layout.
+  final List<List<int>> screens;
 
-  /// The page to show, counted from 0.
-  final int page;
+  /// Which of the [screens] to show.
+  final int screen;
   final ImageProvider Function(int page) imageOf;
   final bool isRightToLeft;
 
-  /// Someone swiped to another page.
-  final ValueChanged<int> onPage;
+  /// Someone swiped to another one of the [screens].
+  final ValueChanged<int> onScreen;
+
+  /// An image came, so its proportions are known.
+  final void Function(int page, Size size) onSize;
 
   /// A page begins or stops to show a button to try again.
   final void Function(int page, {required bool isBroken}) onBroken;
@@ -51,10 +57,24 @@ class FixedPagesState extends State<FixedPages> {
   /// is short.
   static const _quickSwipe = 300;
 
+  /// It stops without swinging past the page.
+  static final _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 400,
+  );
+
+  /// Longer than a page moves. Decoding the next images in a browser can take
+  /// the time that the animation needs.
+  static const _loadingDelay = Duration(milliseconds: 500);
+
   /// How many pages load in advance.
   static const _pagesAhead = 3;
 
-  late final _pages = PageController(initialPage: widget.page);
+  late final _pages = PageController(initialPage: widget.screen);
+
+  /// Where the pages go after a swipe, before the reader says it.
+  int? _next;
+  Timer? _loading;
 
   /// 1 fits the page to the screen.
   double _zoom = 1;
@@ -74,10 +94,19 @@ class FixedPagesState extends State<FixedPages> {
   @override
   void didUpdateWidget(FixedPages oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.page == oldWidget.page) return;
+    final isSameLayout = identical(widget.screens, oldWidget.screens);
+    if (isSameLayout && widget.screen == oldWidget.screen) return;
     _reset();
-    _show(isNear: (widget.page - oldWidget.page).abs() == 1);
-    _loadAhead();
+    final isNear =
+        isSameLayout && (widget.screen - oldWidget.screen).abs() == 1;
+    if (!isNear) {
+      _pages.jumpToPage(widget.screen);
+      _loadAhead();
+      return;
+    }
+    if (widget.screen != _next) _slideTo(widget.screen);
+    _next = null;
+    _loading ??= Timer(_loadingDelay, _loadAhead);
   }
 
   @override
@@ -88,42 +117,69 @@ class FixedPagesState extends State<FixedPages> {
 
   @override
   void dispose() {
+    _loading?.cancel();
     _pages.dispose();
     super.dispose();
   }
+
+  // It has more to offer than its type says.
+  ScrollPositionWithSingleContext get _position =>
+      _pages.position as ScrollPositionWithSingleContext;
 
   void _reset() {
     _zoom = 1;
     _offset = Offset.zero;
   }
 
-  void _show({required bool isNear}) {
-    if (!isNear || MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(widget.page);
+  /// Goes on as fast as the finger went, so that nobody sees where the finger
+  /// ends and the animation begins.
+  void _slideTo(int screen, {double speed = 0}) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(screen);
       return;
     }
-    _pages.animateToPage(
-      widget.page,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
+    final position = _position;
+    position.beginActivity(
+      BallisticScrollActivity(
+        position,
+        ScrollSpringSimulation(
+          _spring,
+          position.pixels,
+          screen * position.viewportDimension,
+          speed,
+        ),
+        position.context.vsync,
+        true,
+      ),
     );
   }
 
   void _loadAhead() {
-    final first = max(0, widget.page - 1);
-    final last = min(widget.count - 1, widget.page + _pagesAhead);
-    for (var page = first; page <= last; page++) {
-      // The page itself says when it can't be shown, so nobody waits here.
-      // ignore: discarded_futures
-      precacheImage(_image(page), context, onError: (_, _) {});
+    _loading?.cancel();
+    _loading = null;
+    final last = widget.screens[widget.screen].last + _pagesAhead;
+    for (final screen in widget.screens.skip(max(0, widget.screen - 1))) {
+      if (screen.first > last) break;
+      for (final page in screen) {
+        loadPage(
+          _image(page, isHalf: screen.length > 1),
+          context,
+          onSize: (size) => widget.onSize(page, size),
+        );
+      }
     }
   }
 
   /// Decoded only as large as someone sees it, because a whole page can take
   /// tens of megabytes of memory.
-  ImageProvider _image(int page, {bool isZoomed = false}) {
+  ImageProvider _image(
+    int page, {
+    required bool isHalf,
+    bool isZoomed = false,
+  }) {
+    final screen = MediaQuery.sizeOf(context);
     final pixels =
-        MediaQuery.sizeOf(context) *
+        Size(isHalf ? screen.width / 2 : screen.width, screen.height) *
         MediaQuery.devicePixelRatioOf(context) *
         (isZoomed ? _zoomedDetail : 1).toDouble();
     return ResizeImage(
@@ -163,7 +219,7 @@ class FixedPagesState extends State<FixedPages> {
   void _move(ScaleUpdateDetails details) {
     if (_isSwipe) {
       final ScrollPosition(:pixels, :minScrollExtent, :maxScrollExtent) =
-          _pages.position;
+          _position;
       final next = pixels + details.focalPointDelta.dx * _forward;
       _pages.jumpTo(next.clamp(minScrollExtent, maxScrollExtent));
       return;
@@ -184,14 +240,23 @@ class FixedPagesState extends State<FixedPages> {
       return;
     }
     final speed = details.velocity.pixelsPerSecond.dx * _forward;
-    final moved = _pages.page! - widget.page;
+    final moved = _pages.page! - widget.screen;
     // A second finger ends the swipe and begins to zoom.
     final isTurn =
         details.pointerCount == 0 &&
         (speed.abs() > _quickSwipe ? speed * moved > 0 : moved.abs() > 0.3);
-    final next = widget.page + (isTurn ? moved.sign.toInt() : 0);
-    if (next != widget.page) return widget.onPage(next);
-    _show(isNear: true);
+    final next = widget.screen + (isTurn ? moved.sign.toInt() : 0);
+    _slideTo(next, speed: speed);
+    if (next == widget.screen) return;
+    _next = next;
+    widget.onScreen(next);
+  }
+
+  /// The pages of a pair touch in the middle.
+  Alignment _alignment(List<int> screen, int page) {
+    if (screen.length == 1) return Alignment.center;
+    final isLeft = (page == screen.first) != widget.isRightToLeft;
+    return isLeft ? Alignment.centerRight : Alignment.centerLeft;
   }
 
   @override
@@ -210,18 +275,35 @@ class FixedPagesState extends State<FixedPages> {
           // a finger that moves slowly.
           physics: const NeverScrollableScrollPhysics(),
           pageSnapping: false,
-          itemCount: widget.count,
-          itemBuilder: (context, page) {
-            final isCurrent = page == widget.page;
+          itemCount: widget.screens.length,
+          itemBuilder: (context, index) {
+            final screen = widget.screens[index];
+            final isCurrent = index == widget.screen;
             return ClipRect(
               child: Transform.translate(
                 offset: isCurrent ? _offset : Offset.zero,
                 child: Transform.scale(
                   scale: isCurrent ? _zoom : 1,
-                  child: _Page(
-                    _image(page, isZoomed: isCurrent && _zoom > 1),
-                    onBroken: ({required isBroken}) =>
-                        widget.onBroken(page, isBroken: isBroken),
+                  child: Row(
+                    textDirection: widget.isRightToLeft
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    children: [
+                      for (final page in screen)
+                        Expanded(
+                          child: PageImage(
+                            key: ValueKey(page),
+                            _image(
+                              page,
+                              isHalf: screen.length > 1,
+                              isZoomed: isCurrent && _zoom > 1,
+                            ),
+                            alignment: _alignment(screen, page),
+                            onBroken: ({required isBroken}) =>
+                                widget.onBroken(page, isBroken: isBroken),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -231,93 +313,4 @@ class FixedPagesState extends State<FixedPages> {
       );
     },
   );
-}
-
-class _Page extends StatefulWidget {
-  const new(this.image, {required this.onBroken});
-
-  final ImageProvider image;
-  final void Function({required bool isBroken}) onBroken;
-
-  @override
-  State<_Page> createState() => _PageState();
-}
-
-class _PageState extends State<_Page> {
-  int _attempt = 0;
-
-  Future<void> _tryAgain() async {
-    await widget.image.evict();
-    if (mounted) setState(() => _attempt++);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Image(
-      key: ValueKey(_attempt),
-      image: widget.image,
-      fit: BoxFit.contain,
-      width: double.infinity,
-      height: double.infinity,
-      // Shows the page until the sharper one comes.
-      gaplessPlayback: true,
-      // Nobody can describe it, and the reader says which page it is.
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, _) => frame == null
-          ? Center(child: LoadingIndicator(semanticsLabel: l10n.loading))
-          : child,
-      errorBuilder: (context, _, _) => _Broken(
-        onRetry: () => unawaited(_tryAgain()),
-        onBroken: widget.onBroken,
-      ),
-    );
-  }
-}
-
-class _Broken extends StatefulWidget {
-  const new({required this.onRetry, required this.onBroken});
-
-  final VoidCallback onRetry;
-  final void Function({required bool isBroken}) onBroken;
-
-  @override
-  State<_Broken> createState() => _BrokenState();
-}
-
-class _BrokenState extends State<_Broken> {
-  @override
-  void initState() {
-    super.initState();
-    _say(isBroken: true);
-  }
-
-  @override
-  void dispose() {
-    _say(isBroken: false);
-    super.dispose();
-  }
-
-  /// The reader can't change while its widgets are being built.
-  void _say({required bool isBroken}) {
-    final onBroken = widget.onBroken;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => onBroken(isBroken: isBroken),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text(l10n.problemPage),
-          FilledButton(onPressed: widget.onRetry, child: Text(l10n.retry)),
-        ],
-      ),
-    );
-  }
 }

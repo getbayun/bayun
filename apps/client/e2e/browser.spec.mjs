@@ -293,6 +293,8 @@ test.describe("in Polish", () => {
 });
 
 test("reads a comic with the keyboard and finds the place again", async ({ page }) => {
+  // A wide window shows two pages.
+  await page.setViewportSize({ width: 700, height: 900 });
   await open(page);
   await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
   await expect(page).toHaveTitle("The Quiet Kiln · Bayun");
@@ -333,4 +335,34 @@ test("reads a comic with the keyboard and finds the place again", async ({ page 
   await expect(heading(page, "Library")).toBeAttached();
   await expect(page).toHaveTitle("Library · Bayun");
   await expect(page.getByRole("button", { name: /Quiet Kiln.*Page 4 of 5/s }).first()).toBeAttached();
+});
+
+test("reads a comic as a vertical strip", async ({ page }) => {
+  await open(page);
+  await page.route(/\/renditions\/\d+$/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.page_settings.mode = "vertical_strip";
+    await route.fulfill({ response, json });
+  });
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
+  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` });
+  const slider = page.getByRole("slider");
+  await expect(slider).toBeAttached();
+  const { width, height } = await slider.boundingBox();
+  expect(height).toBeGreaterThan(width);
+  expect(await axe(page)).toEqual([]);
+
+  await page.keyboard.press("End");
+  await expect(place(5)).toBeAttached();
+  await expect(slider).toHaveCount(0);
+  await page.keyboard.press("Home");
+  await expect(place(1)).toBeAttached();
+  await page.getByRole("button", { name: "Scroll forward" }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Scroll forward" }).click();
+  await expect(place(1)).toHaveCount(0);
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 20000);
+  await expect(place(5)).toBeAttached();
 });

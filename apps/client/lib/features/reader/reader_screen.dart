@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
+import 'package:bayun/features/reader/page_layout.dart';
+import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
 import 'package:bayun/features/reader/reader_menu.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
@@ -12,6 +14,7 @@ import 'package:bayun/shared/load_problem.dart';
 import 'package:bayun/shared/number_name.dart';
 import 'package:bayun/shared/top_row.dart';
 import 'package:design/design.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,7 +58,10 @@ class ReaderScreen extends ConsumerWidget {
     // Dark in both themes (ADR-0030).
     return Theme(
       data: bayunTheme(Palette.dark),
-      child: Scaffold(body: screen),
+      child: AnnotatedRegion(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(body: screen),
+      ),
     );
   }
 }
@@ -96,7 +102,7 @@ class _Reader extends ConsumerStatefulWidget {
 
   final Reading reading;
   final String? series;
-  final ValueChanged<int> onPage;
+  final void Function(int page, {required int last}) onPage;
 
   /// The app isn't on the screen any more.
   final VoidCallback onLeave;
@@ -107,9 +113,16 @@ class _Reader extends ConsumerStatefulWidget {
 
 class _ReaderState extends ConsumerState<_Reader> {
   final _focus = FocusScopeNode(debugLabel: 'Reader');
-  final _content = GlobalKey<FixedPagesState>();
+  final _pages = GlobalKey<FixedPagesState>();
+  final _strip = GlobalKey<PageStripState>();
   late final AppLifecycleListener _lifecycle;
   bool _hasMenu = true;
+
+  /// The pages that are on the screen together.
+  List<List<int>> _screens = const [];
+
+  /// Whether pages are wide, when only their images say it.
+  final _wide = <int, bool>{};
 
   /// The pages that show a problem now.
   final _broken = <int>{};
@@ -127,6 +140,47 @@ class _ReaderState extends ConsumerState<_Reader> {
     super.initState();
     _lifecycle = AppLifecycleListener(onHide: widget.onLeave);
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _layOut();
+  }
+
+  @override
+  void didUpdateWidget(_Reader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_reading.rendition == oldWidget.reading.rendition) return;
+    _wide.clear();
+    _layOut();
+  }
+
+  /// Keeps the old list when nothing changed, so that the page stays still.
+  void _layOut() {
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    final screens = layOutPages(
+      _reading.pageCount,
+      isPaired: width > height && !_reading.isStrip,
+      isFirstAlone: _reading.rendition.pageSettings!.firstPageAlone,
+      isWide: (page) => switch (_reading.ratioOf(page)) {
+        final ratio? => ratio > 1,
+        null => _wide[page] ?? false,
+      },
+    );
+    List<int> starts(List<List<int>> screens) => [
+      for (final screen in screens) screen.first,
+    ];
+    if (!listEquals(starts(screens), starts(_screens))) _screens = screens;
+  }
+
+  void _setSize(int page, Size size) {
+    if (_reading.ratioOf(page) != null || _wide.containsKey(page)) return;
+    _wide[page] = size.width > size.height;
+    if (_wide[page]!) setState(_layOut);
+  }
+
+  int _screenOf(int page) =>
+      _screens.indexWhere((screen) => screen.last >= page);
 
   @override
   void dispose() {
@@ -156,12 +210,30 @@ class _ReaderState extends ConsumerState<_Reader> {
   }
 
   /// Someone reads on, so the menu goes away.
-  void _turnTo(int page) {
+  void _turnTo(int screen) {
     _showMenu(isShown: false);
-    widget.onPage(page);
+    final pages = _screens[screen.clamp(0, _screens.length - 1)];
+    if (pages.contains(_reading.page)) return;
+    widget.onPage(pages.first, last: pages.last);
   }
 
-  void _turn(int by) => _turnTo(_reading.page + by);
+  /// 1 for forward and -1 for back.
+  void _turn(int direction) {
+    if (_reading.isStrip) {
+      _showMenu(isShown: false);
+      return _strip.currentState!.step(direction);
+    }
+    _turnTo(_screenOf(_reading.page) + direction);
+  }
+
+  void _turnToEnd({required bool isStart}) {
+    final screen = isStart ? 0 : _screens.length - 1;
+    if (_reading.isStrip) {
+      _showMenu(isShown: false);
+      return _strip.currentState!.jumpTo(screen);
+    }
+    _turnTo(screen);
+  }
 
   /// The side of the screen, -1 for the left and 1 for the right.
   void _turnToSide(int side) => _turn(_reading.isRightToLeft ? -side : side);
@@ -179,7 +251,8 @@ class _ReaderState extends ConsumerState<_Reader> {
   void _tapMiddle(Offset place) {
     if (_secondTap?.isActive ?? false) {
       _secondTap!.cancel();
-      _content.currentState?.toggleZoom(place);
+      _pages.currentState?.toggleZoom(place);
+      _strip.currentState?.toggleZoom(place);
       return;
     }
     _secondTap = Timer(kDoubleTapTimeout, () => _showMenu(isShown: !_hasMenu));
@@ -202,8 +275,8 @@ class _ReaderState extends ConsumerState<_Reader> {
       LogicalKeyboardKey.arrowUp ||
       LogicalKeyboardKey.pageUp => () => _turn(-1),
       LogicalKeyboardKey.space when isFree => () => _turn(1),
-      LogicalKeyboardKey.home => () => _turnTo(0),
-      LogicalKeyboardKey.end => () => _turnTo(_reading.pageCount - 1),
+      LogicalKeyboardKey.home => () => _turnToEnd(isStart: true),
+      LogicalKeyboardKey.end => () => _turnToEnd(isStart: false),
       LogicalKeyboardKey.enter when isFree => () => _showMenu(
         isShown: !_hasMenu,
       ),
@@ -220,6 +293,11 @@ class _ReaderState extends ConsumerState<_Reader> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final Reading(:work, :rendition, :page, :pageCount) = _reading;
+    final screen = _screenOf(page);
+    final List<int>(:first, :last) = _screens[screen];
+    final placeText = first == last
+        ? l10n.pageOf(first + 1, pageCount)
+        : l10n.pagesOf(first + 1, last + 1, pageCount);
     final comics = ref.watch(comicRepositoryProvider);
     final place =
         work.series
@@ -230,15 +308,22 @@ class _ReaderState extends ConsumerState<_Reader> {
     final detail = place == null
         ? null
         : numberName(l10n, place.number, place.numberUnit) ?? work.title;
-    final isBroken = _broken.contains(page);
+    final isStrip = _reading.isStrip;
+    final isBroken = isStrip
+        ? _broken.isNotEmpty
+        : _screens[screen].any(_broken.contains);
     final sides = [
-      _side(l10n.previousPage, page > 0 ? () => _turn(-1) : null),
+      // A strip moves by a part of a page, so it can always move.
+      _side(
+        isStrip ? l10n.scrollBack : l10n.previousPage,
+        isStrip || screen > 0 ? () => _turn(-1) : null,
+      ),
       Expanded(
         child: Semantics(
           container: true,
           liveRegion: true,
           button: !isBroken,
-          label: l10n.pageOf(page + 1, pageCount),
+          label: placeText,
           hint: isBroken
               ? null
               : _hasMenu
@@ -251,7 +336,10 @@ class _ReaderState extends ConsumerState<_Reader> {
           child: const SizedBox.expand(),
         ),
       ),
-      _side(l10n.nextPage, page + 1 < pageCount ? () => _turn(1) : null),
+      _side(
+        isStrip ? l10n.scrollForward : l10n.nextPage,
+        isStrip || last + 1 < pageCount ? () => _turn(1) : null,
+      ),
     ];
     return Title(
       title: '${[title, ?detail].join(', ')} · Bayun',
@@ -268,15 +356,26 @@ class _ReaderState extends ConsumerState<_Reader> {
               child: GestureDetector(
                 onTapUp: _tap,
                 excludeFromSemantics: true,
-                child: FixedPages(
-                  key: _content,
-                  count: pageCount,
-                  page: page,
-                  imageOf: (page) => comics.page(rendition.id, page),
-                  isRightToLeft: _reading.isRightToLeft,
-                  onPage: _turnTo,
-                  onBroken: _setBroken,
-                ),
+                child: isStrip
+                    ? PageStrip(
+                        key: _strip,
+                        count: pageCount,
+                        page: page,
+                        imageOf: (page) => comics.page(rendition.id, page),
+                        ratioOf: _reading.ratioOf,
+                        onPage: _turnTo,
+                        onBroken: _setBroken,
+                      )
+                    : FixedPages(
+                        key: _pages,
+                        screens: _screens,
+                        screen: screen,
+                        imageOf: (page) => comics.page(rendition.id, page),
+                        isRightToLeft: _reading.isRightToLeft,
+                        onScreen: _turnTo,
+                        onSize: _setSize,
+                        onBroken: _setBroken,
+                      ),
               ),
             ),
             // Only for a screen reader. Touches go through to the page.
@@ -290,12 +389,14 @@ class _ReaderState extends ConsumerState<_Reader> {
               ReaderMenu(
                 title: title,
                 detail: detail,
-                place: l10n.pageOf(page + 1, pageCount),
+                place: placeText,
                 page: page,
                 pageCount: pageCount,
                 isRightToLeft: _reading.isRightToLeft,
+                isStrip: isStrip,
                 onClose: () => _close(context),
-                onPage: widget.onPage,
+                onPage: (page) =>
+                    widget.onPage(page, last: _screens[_screenOf(page)].last),
               ),
           ],
         ),
