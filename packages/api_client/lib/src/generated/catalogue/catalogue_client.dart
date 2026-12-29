@@ -253,9 +253,11 @@ class CatalogueClient {
 
   /// Get a page
   ///
-  /// Sends the original image from the archive, unless the client asks for JPEG XL to be
-  /// converted. The answer has an `ETag`, and a client that
-  /// sends it back in `If-None-Match` gets 304 when the page is still the same.
+  /// Sends the original image from the archive. A client can list the formats that it shows in
+  /// `X-Bayun-Formats`. A page in another format then comes as a JPEG with a little lower
+  /// quality, if `jpeg` is on the list and the server can convert it. If it can't, the
+  /// original comes. The answer has an `ETag`, and a client that sends it back in
+  /// `If-None-Match` gets 304 when the page is still the same.
   Future<List<int>> page({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -278,12 +280,11 @@ class CatalogueClient {
     /// The number of the page in reading order, from 0
     required int number,
 
-    /// For a client that can't show JPEG XL: such a page comes as a JPEG, which takes the
-    /// server time and lowers the quality. Pages in other formats don't change.
-    bool? convertJxl,
-
     /// The profile that reads. Only a device limited to one profile can leave it out
     String? xProfileId,
+
+    /// All formats that the client can show, such as `jpeg, png, webp, gif`: the media types without `image/`. Unknown ones don't matter. Without it the original always comes
+    String? xBayunFormats,
 
     /// The `ETag` of the page that the client has
     String? ifNoneMatch,
@@ -306,14 +307,6 @@ class CatalogueClient {
               "/pages/" +
               Uri.encodeComponent(number.toString())),
     );
-    final _query = _httpQuery(<String, Object?>{
-      if (convertJxl != null) "convert_jxl": convertJxl,
-    });
-    if (_query.isNotEmpty) {
-      _url = _url.replace(
-        query: [_url.query, _query].where((s) => s.isNotEmpty).join('&'),
-      );
-    }
     final request = http.AbortableRequest(
       "GET",
       _url,
@@ -324,6 +317,7 @@ class CatalogueClient {
         ...?options?.headers,
         'Accept': "image/*",
         if (xProfileId != null) "X-Profile-Id": xProfileId,
+        if (xBayunFormats != null) "X-Bayun-Formats": xBayunFormats,
         if (ifNoneMatch != null) "If-None-Match": ifNoneMatch,
       }.map((key, value) => MapEntry(key, value.toString())),
     );

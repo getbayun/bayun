@@ -101,8 +101,8 @@ void main() {
     final pages = server.requests.where(
       (request) => request.url.path.contains('/pages/'),
     );
-    expect(pages.map((request) => request.url.query).toSet(), {
-      'convert_jxl=true',
+    expect(pages.map((request) => request.headers['X-Bayun-Formats']).toSet(), {
+      'jpeg, png, webp, gif',
     });
 
     await close(tester);

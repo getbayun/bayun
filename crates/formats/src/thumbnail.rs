@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Thumbnails of covers (ADR-0074) and of pages (ADR-0093), and pages as JPEG (ADR-0075).
+//! Thumbnails of covers (ADR-0074) and of pages (ADR-0093), and pages as JPEG (ADR-0095).
 //! A small file can unpack to a huge image, so the memory is worked out from the header
 //! before anything is unpacked.
 

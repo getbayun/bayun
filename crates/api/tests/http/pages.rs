@@ -11,7 +11,7 @@ use std::{
 
 use axum::{
     body::{Body, Bytes},
-    http::{HeaderMap, HeaderValue, Request, header},
+    http::{HeaderMap, Request, header},
 };
 use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
@@ -31,11 +31,26 @@ impl Reader {
         number: &str,
         known: &str,
     ) -> TestResult<(u16, HeaderMap, Bytes)> {
+        self.page_as(rendition, number, known, None).await
+    }
+
+    /// The page for a client that shows only these formats.
+    async fn page_as(
+        &self,
+        rendition: &str,
+        number: &str,
+        known: &str,
+        formats: Option<&str>,
+    ) -> TestResult<(u16, HeaderMap, Bytes)> {
         let request = Request::builder()
             .uri(format!("/api/v1/renditions/{rendition}/pages/{number}"))
             .header(header::AUTHORIZATION, format!("Bearer {}", self.token))
             .header("X-Profile-Id", self.server.profile.0.to_string())
             .header(header::IF_NONE_MATCH, known);
+        let request = match formats {
+            Some(formats) => request.header("X-Bayun-Formats", formats),
+            None => request,
+        };
         self.server.raw(request.body(Body::empty())?).await
     }
 
@@ -123,10 +138,10 @@ const JXL: &[u8] = &[
 ];
 
 #[tokio::test]
-async fn only_jpeg_xl_is_converted_and_only_on_request() -> TestResult {
+async fn a_page_that_the_client_cannot_show_comes_as_jpeg() -> TestResult {
     let (reader, _) = with_comics(COMICS).await?;
     let id = reader.rendition("lantern").await?;
-    let images = [("1.jxl", JXL), ("2.png", b"second"), ("3.jxl", b"broken")];
+    let images = [("1.jxl", JXL), ("2.avif", b"second"), ("3.jxl", b"broken")];
     archive(reader.file(LANTERN), &images)?;
     let wait = async {
         while reader.page(&id, "0", "").await?.0 != 200 {
@@ -136,32 +151,41 @@ async fn only_jpeg_xl_is_converted_and_only_on_request() -> TestResult {
     };
     timeout(Duration::from_secs(30), wait).await??;
 
-    let (_, original, image) = reader.page(&id, "0", "").await?;
-    assert_eq!(
-        (&original[header::CONTENT_TYPE], &*image),
-        (&HeaderValue::from_static("image/jxl"), JXL)
-    );
+    // The original, when nobody asks for anything else or there is nothing better.
+    for (page, formats, kind, expected) in [
+        ("0", None, "image/jxl", JXL),
+        ("0", Some("jpeg, png, jxl"), "image/jxl", JXL),
+        ("0", Some("png, webp"), "image/jxl", JXL),
+        ("0", Some("*/*"), "image/jxl", JXL),
+        ("1", Some("jpeg, png"), "image/avif", b"second"),
+        ("2", Some("jpeg, png"), "image/jxl", b"broken"),
+    ] {
+        let (status, headers, image) = reader.page_as(&id, page, "", formats).await?;
+        assert_eq!((status, &*image), (200, expected), "{page} {formats:?}");
+        assert_eq!(headers[header::CONTENT_TYPE], kind);
+        assert_eq!(headers[header::VARY], "X-Bayun-Formats");
+        let tag = headers[header::ETAG].to_str()?;
+        let again = reader.page_as(&id, page, tag, formats).await?;
+        assert_eq!(again.0, 304, "{page} {formats:?}");
+    }
+
+    let (_, original, _) = reader.page(&id, "0", "").await?;
     let tag = original[header::ETAG].to_str()?;
-    let (status, headers, image) = reader.page(&id, "0?convert_jxl=true", tag).await?;
+    let formats = Some("PNG,jpeg, something-new");
+    let (status, headers, image) = reader.page_as(&id, "0", tag, formats).await?;
     assert_eq!(status, 200);
     assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    assert_eq!(headers[header::VARY], "X-Bayun-Formats");
     assert!(image.starts_with(b"\xff\xd8\xff"));
     let tag = headers[header::ETAG].to_str()?;
-    assert_eq!(reader.page(&id, "0?convert_jxl=true", tag).await?.0, 304);
-
+    let again = reader.page_as(&id, "0", tag, formats).await?;
     assert_eq!(
-        reader.page(&id, "1?convert_jxl=true", "").await?.2,
-        "second"
+        (again.0, &again.1[header::VARY]),
+        (304, &headers[header::VARY])
     );
-    for (page, expected) in [
-        ("2?convert_jxl=true", (500, "page-unreadable")),
-        ("0?convert_jxl=maybe", (400, "invalid-request")),
-    ] {
-        let (status, _, body) = reader.page(&id, page, "").await?;
-        assert_eq!((status, &*kind(&body)?), expected, "{page}");
-    }
+    assert_eq!(reader.page(&id, "0", tag).await?.0, 200);
     Ok(())
 }
 

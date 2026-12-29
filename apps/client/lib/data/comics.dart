@@ -35,6 +35,10 @@ class ComicRepository {
   final _files = <Uri, Future<Uint8List>>{};
   static const _filesKept = 12;
 
+  /// What Flutter shows on every system. The server converts other pages when
+  /// it can (ADR-0095).
+  static const _formats = {'X-Bayun-Formats': 'jpeg, png, webp, gif'};
+
   /// Opens the rendition that was read last, or else the oldest one, whose
   /// cover the lists show.
   Future<OpenedWork> open(String id) async {
@@ -62,10 +66,7 @@ class ComicRepository {
 
   /// The image of a page, counted from 0, not larger than [within].
   ImageProvider page(String rendition, int number, Size within) => ServerImage(
-    // Flutter can't show JPEG XL (ADR-0075).
-    Uri.parse(
-      '$_server/api/v1/renditions/$rendition/pages/$number?convert_jxl=true',
-    ),
+    Uri.parse('$_server/api/v1/renditions/$rendition/pages/$number'),
     _file,
     within: within,
   );
@@ -81,7 +82,8 @@ class ComicRepository {
 
   Future<Uint8List> _download(Uri address) async {
     try {
-      return (await _client.get(address)).bodyBytes;
+      final page = await _client.get(address, headers: _formats);
+      return page.bodyBytes;
     } catch (_) {
       unawaited(_files.remove(address));
       rethrow;

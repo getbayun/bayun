@@ -16,15 +16,15 @@ use bayun_formats::{
     read_page,
 };
 use bayun_storage::{PagePlace, ProfileId, RenditionId};
-use serde::{Deserialize, Serialize};
-use utoipa::{IntoParams, ToSchema};
+use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::{
     App, in_turn,
     page_settings::AppliedSettings,
     problem::Problem,
     reading::{ReadingProgress, current},
-    request::{PathId, Profile, Query},
+    request::{PathId, Profile},
     thumbnails::Cover,
     values::{Id, Kind},
 };
@@ -140,29 +140,32 @@ pub(crate) async fn rendition(
 #[expect(dead_code, reason = "only describes the answer")]
 struct Image(Vec<u8>);
 
-/// The kind of file that not every client can show.
-const JPEG_XL: &str = "image/jxl";
-
 /// The version of how pages are converted. It has to grow when they come out different.
 const CONVERSION: u32 = 1;
 
-/// How to send a page.
-#[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PageQuery {
-    /// For a client that can't show JPEG XL: such a page comes as a JPEG, which takes the
-    /// server time and lowers the quality. Pages in other formats don't change.
-    #[serde(default)]
-    #[param(required = false)]
-    convert_jxl: bool,
+/// The formats that the client can show (ADR-0095).
+const FORMATS: HeaderName = HeaderName::from_static("x-bayun-formats");
+
+/// Whether the client gets a better page as a JPEG: it can't show the original, and the
+/// server can convert it.
+fn wants_jpeg(headers: &HeaderMap, media_type: &str) -> bool {
+    let lists = headers.get_all(FORMATS).into_iter();
+    let shown: Vec<_> = lists
+        .filter_map(|list| list.to_str().ok())
+        .flat_map(|list| list.split(','))
+        .map(|name| format!("image/{}", name.trim().to_ascii_lowercase()))
+        .collect();
+    let has = |media_type| shown.iter().any(|shown| shown == media_type);
+    media_type == "image/jxl" && !has(media_type) && has("image/jpeg")
 }
 
 /// Get a page
 ///
-/// Sends the original image from the archive, unless the client asks for JPEG XL to be
-/// converted. The answer has an `ETag`, and a client that
-/// sends it back in `If-None-Match` gets 304 when the page is still the same.
+/// Sends the original image from the archive. A client can list the formats that it shows in
+/// `X-Bayun-Formats`. A page in another format then comes as a JPEG with a little lower
+/// quality, if `jpeg` is on the list and the server can convert it. If it can't, the
+/// original comes. The answer has an `ETag`, and a client that sends it back in
+/// `If-None-Match` gets 304 when the page is still the same.
 #[utoipa::path(
     get,
     path = "/api/v1/renditions/{id}/pages/{number}",
@@ -170,15 +173,15 @@ pub(crate) struct PageQuery {
     params(
         ("id" = String, Path, description = "The ID of the rendition"),
         ("number" = u32, Path, description = "The number of the page in reading order, from 0"),
-        PageQuery,
         ("X-Profile-Id" = Option<String>, Header, description = "The profile that reads. Only a device limited to one profile can leave it out"),
+        ("X-Bayun-Formats" = Option<String>, Header, description = "All formats that the client can show, such as `jpeg, png, webp, gif`: the media types without `image/`. Unknown ones don't matter. Without it the original always comes"),
         ("If-None-Match" = Option<String>, Header, description = "The `ETag` of the page that the client has"),
     ),
     responses(
         (status = 200, description = "The image. Its format is in `Content-Type`", body = inline(Image), content_type = "image/*",
             headers(("ETag" = String, description = "Changes when the page changes"))),
         (status = 304, description = "The client has the page already"),
-        (status = 400, description = "A parameter is wrong or the account has no such profile", body = Problem,
+        (status = 400, description = "The account has no such profile", body = Problem,
             content_type = "application/problem+json"),
         (status = 401, description = "No valid token", body = Problem,
             content_type = "application/problem+json"),
@@ -196,39 +199,45 @@ pub(crate) async fn page(
     State(app): State<Arc<App>>,
     Profile(profile): Profile,
     path: Result<extract::Path<(Id, u32)>, PathRejection>,
-    Query(query): Query<PageQuery>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let (place, fingerprint) = find(&app, profile, path).await?;
     let media_type = image_type(&place.name).unwrap_or("application/octet-stream");
-    let is_converted = query.convert_jxl && media_type == JPEG_XL;
-    let tag = if is_converted {
-        format!("\"{fingerprint}-{}-j{CONVERSION}\"", place.entry)
-    } else {
-        format!("\"{fingerprint}-{}\"", place.entry)
-    };
+    let tag = format!("\"{fingerprint}-{}\"", place.entry);
+    let varies = [(header::VARY, "X-Bayun-Formats")];
+    if wants_jpeg(&headers, media_type) {
+        let tag = format!("\"{fingerprint}-{}-j{CONVERSION}\"", place.entry);
+        let caching = caching(&tag);
+        if has_tag(&headers, &tag) {
+            return Ok((StatusCode::NOT_MODIFIED, varies, caching).into_response());
+        }
+        let (place, fingerprint) = (place.clone(), fingerprint.clone());
+        let image = in_turn(&app.converting, move || {
+            Ok::<_, Problem>(page_to_jpeg(&read(&place, &fingerprint)?).ok())
+        });
+        if let Some(image) = image.await?? {
+            return Ok((varies, caching, kind("image/jpeg"), image).into_response());
+        }
+    }
     let caching = caching(&tag);
     if has_tag(&headers, &tag) {
-        return Ok((StatusCode::NOT_MODIFIED, caching).into_response());
+        return Ok((StatusCode::NOT_MODIFIED, varies, caching).into_response());
     }
 
     // shortcut: a slow client keeps its page in memory after the turn, stream large pages
     // if that fills the memory of a small server.
-    let (media_type, image) = if is_converted {
-        let image = in_turn(&app.converting, move || {
-            page_to_jpeg(&read(&place, &fingerprint)?).map_err(|_| Problem::page_unreadable())
-        });
-        ("image/jpeg", image.await??)
-    } else {
-        let image = in_turn(&app.reading, move || read(&place, &fingerprint));
-        (media_type, image.await??)
-    };
-    let kind = [
+    let image = in_turn(&app.reading, move || read(&place, &fingerprint));
+    let image = image.await??;
+    Ok((varies, caching, kind(media_type), image).into_response())
+}
+
+/// The headers that say what an image is.
+fn kind(media_type: &'static str) -> [(HeaderName, &'static str); 2] {
+    [
         (header::CONTENT_TYPE, media_type),
         // The archive is from an untrusted source, so its image has to stay an image.
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-    ];
-    Ok((caching, kind, image).into_response())
+    ]
 }
 
 /// Get a thumbnail of a page
@@ -286,11 +295,7 @@ pub(crate) async fn page_thumbnail(
         })
     });
     let image = image.await??;
-    let kind = [
-        (header::CONTENT_TYPE, "image/jpeg"),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-    ];
-    Ok((caching, kind, image).into_response())
+    Ok((caching, kind("image/jpeg"), image).into_response())
 }
 
 /// Where the page is, and the fingerprint of its archive.
