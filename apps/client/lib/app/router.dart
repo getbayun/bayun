@@ -10,6 +10,7 @@ import 'package:bayun/features/devices/add_device_screen.dart';
 import 'package:bayun/features/library/library_screen.dart';
 import 'package:bayun/features/library/series_screen.dart';
 import 'package:bayun/features/reader/reader_screen.dart';
+import 'package:bayun/features/settings/comics_settings_screen.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
@@ -157,6 +158,10 @@ GoRouter _createRouter(
                   GoRoute(
                     path: 'add-device',
                     builder: (context, state) => const AddDeviceScreen(),
+                  ),
+                  GoRoute(
+                    path: 'comics',
+                    builder: (context, state) => const ComicsSettingsScreen(),
                   ),
                   GoRoute(
                     path: 'updates',

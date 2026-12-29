@@ -14,7 +14,9 @@ class ReaderMenu extends StatefulWidget {
     required this.pageCount,
     required this.isRightToLeft,
     required this.isStrip,
+    required this.isSliderLeft,
     required this.onClose,
+    required this.onSettings,
     required this.onPage,
     required this.jumpedFrom,
     required this.onJump,
@@ -36,7 +38,11 @@ class ReaderMenu extends StatefulWidget {
 
   /// The slider of a strip stands at the side, because the pages go down.
   final bool isStrip;
+
+  /// At which side.
+  final bool isSliderLeft;
   final VoidCallback onClose;
+  final VoidCallback onSettings;
   final ValueChanged<int> onPage;
 
   /// Where someone was before a jump, if there is a way back.
@@ -96,7 +102,7 @@ class _ReaderMenuState extends State<ReaderMenu> {
         _Bar(
           isTop: true,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 16, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 8),
             child: Row(
               spacing: 4,
               children: [
@@ -130,16 +136,21 @@ class _ReaderMenuState extends State<ReaderMenu> {
                     ],
                   ),
                 ),
+                IconButton(
+                  onPressed: widget.onSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                  tooltip: l10n.readerSettings,
+                ),
               ],
             ),
           ),
         ),
         if (widget.isStrip && pageCount > 1)
           Expanded(
-            // shortcut: always at the right edge, until the settings of the
-            // reader let someone choose the left one.
             child: Align(
-              alignment: Alignment.centerRight,
+              alignment: widget.isSliderLeft
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
               child: SafeArea(
                 top: false,
                 bottom: false,

@@ -29,6 +29,7 @@ void main() {
         for (final (text, background) in [
           for (final background in backgrounds) (colors.error, background),
           (colors.onErrorContainer, colors.errorContainer),
+          (colors.onSecondaryContainer, colors.secondaryContainer),
         ]) {
           expect(contrast(text, background), greaterThan(4.5));
         }

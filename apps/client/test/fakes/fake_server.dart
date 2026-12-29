@@ -93,12 +93,19 @@ class FakeServer {
         final Map<String, Object?> body => _json(200, body),
         _ => _problem(404, 'not-found'),
       },
-      ('PUT', _) ||
-      ('POST', _) when path.startsWith('/api/v1/renditions/') => switch (library
-          .put(request.url, jsonDecode(request.body) as Map<String, Object?>)) {
-        final Map<String, Object?> body => _json(200, body),
-        _ => http.Response('', 204),
-      },
+      ('PUT', _)
+          when library.broken.contains(path.replaceFirst('/api/v1', '')) =>
+        _problem(500, 'internal'),
+      ('PUT', _) || ('POST', _)
+          when path.startsWith('/api/v1/renditions/') ||
+              path.endsWith('/page-settings') =>
+        switch (library.put(
+          request.url,
+          jsonDecode(request.body) as Map<String, Object?>,
+        )) {
+          final Map<String, Object?> body => _json(200, body),
+          _ => http.Response('', 204),
+        },
       _ => _problem(404, 'not-found'),
     };
   });

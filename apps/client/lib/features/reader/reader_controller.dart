@@ -4,7 +4,9 @@ import 'dart:async';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/progress.dart';
+import 'package:bayun/data/server.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +15,23 @@ import 'package:flutter_riverpod/misc.dart';
 /// An open comic and the place in it.
 @immutable
 class Reading {
-  const new({required this.work, required this.rendition, required this.page});
+  const new({
+    required this.work,
+    required this.rendition,
+    required this.settings,
+    required this.page,
+    this.settingsProblem,
+  });
 
   final FullWork work;
   final FullRendition rendition;
+
+  /// What applies now. The ones in [rendition] are from the time of opening.
+  /// `null` for a format without fixed pages.
+  final AppliedSettings? settings;
+
+  /// Why the last change of the settings isn't saved.
+  final ServerProblem? settingsProblem;
 
   /// Counted from 0.
   final int page;
@@ -30,12 +45,51 @@ class Reading {
   };
 
   /// Whether the app has a way to show it.
-  bool get isSupported => rendition.pageSettings != null && pageCount > 0;
+  bool get isSupported => settings != null && pageCount > 0;
 
-  bool get isStrip => rendition.pageSettings?.mode == ReadingMode.verticalStrip;
+  bool get isStrip => settings?.mode == ReadingMode.verticalStrip;
 
-  bool get isRightToLeft =>
-      rendition.pageSettings?.mode == ReadingMode.rightToLeft;
+  bool get isRightToLeft => settings?.mode == ReadingMode.rightToLeft;
+
+  /// The series with its own settings, or the work when it has no series.
+  SettingsOwner get settingsOwner => switch (settings!.seriesId) {
+    final id? => (place: SettingsPlace.series, id: id),
+    null => (place: SettingsPlace.work, id: settings!.workId ?? work.id),
+  };
+
+  /// What the series or the work sets itself, without what it inherits.
+  PageSettings get ownSettings {
+    final AppliedSettings(
+      :mode,
+      :modeSource,
+      :firstPageAlone,
+      :firstPageAloneSource,
+    ) = settings!;
+    return PageSettings(
+      mode: _isOwn(modeSource) ? mode : null,
+      firstPageAlone: _isOwn(firstPageAloneSource) ? firstPageAlone : null,
+    );
+  }
+
+  static bool _isOwn(SettingSource source) =>
+      source == SettingSource.series || source == SettingSource.work;
+
+  Reading _withPage(int page) => Reading(
+    work: work,
+    rendition: rendition,
+    settings: settings,
+    settingsProblem: settingsProblem,
+    page: page,
+  );
+
+  Reading _withSettings(AppliedSettings? settings, {ServerProblem? problem}) =>
+      Reading(
+        work: work,
+        rendition: rendition,
+        settings: settings,
+        settingsProblem: problem,
+        page: page,
+      );
 }
 
 /// The person decides when to try again.
@@ -56,6 +110,10 @@ class ReaderController extends AsyncNotifier<Reading> {
   late ProgressRepository _progress;
   Sitting? _sitting;
 
+  /// What the server said last.
+  AppliedSettings? _savedSettings;
+  final _settingsQueue = SaveQueue();
+
   @override
   Future<Reading> build() async {
     final comics = ref.watch(comicRepositoryProvider);
@@ -69,6 +127,7 @@ class ReaderController extends AsyncNotifier<Reading> {
     final reading = Reading(
       work: work,
       rendition: rendition,
+      settings: _savedSettings = rendition.pageSettings,
       page: _firstPage(rendition, waiting),
     );
     if (!ref.mounted || !reading.isSupported) return reading;
@@ -102,9 +161,98 @@ class ReaderController extends AsyncNotifier<Reading> {
     final id = before.rendition.id;
     if (_sitting!.moveTo(last) case final ended?) _save(_progress, id, ended);
     _progress.savePlace(id, last, isLast: last == before.pageCount - 1);
+    state = AsyncData(before._withPage(page));
+  }
+
+  /// Changes the settings of the series, or of the work when it has no series.
+  Future<void> chooseSettings({ReadingMode? mode, bool? firstPageAlone}) {
+    final reading = state.requireValue;
+    final now = reading.settings!;
+    final owner = reading.settingsOwner;
+    final own = reading.ownSettings;
+    final source = owner.place == SettingsPlace.series
+        ? SettingSource.series
+        : SettingSource.work;
+    // The pages follow at once, before the server answers.
     state = AsyncData(
-      Reading(work: before.work, rendition: before.rendition, page: page),
+      reading._withSettings(
+        AppliedSettings(
+          mode: mode ?? now.mode,
+          modeSource: mode == null ? now.modeSource : source,
+          firstPageAlone: firstPageAlone ?? now.firstPageAlone,
+          firstPageAloneSource: firstPageAlone == null
+              ? now.firstPageAloneSource
+              : source,
+          seriesId: now.seriesId,
+          workId: now.workId,
+          libraryId: now.libraryId,
+        ),
+      ),
     );
+    final next = PageSettings(
+      mode: mode ?? own.mode,
+      firstPageAlone: firstPageAlone ?? own.firstPageAlone,
+    );
+    return _changeSettings((repository) => repository.save(owner, next));
+  }
+
+  /// Gives the own settings of the series to its whole library.
+  Future<void> setForLibrary() {
+    final reading = state.requireValue;
+    final own = reading.ownSettings;
+    final owner = reading.settingsOwner;
+    final library = (
+      place: SettingsPlace.library,
+      id: reading.settings!.libraryId,
+    );
+    return _changeSettings((repository) async {
+      final before = await repository.read(library);
+      await repository.save(
+        library,
+        PageSettings(
+          mode: own.mode ?? before.mode,
+          firstPageAlone: own.firstPageAlone ?? before.firstPageAlone,
+        ),
+      );
+      // The library comes first, so that nothing gets lost when this fails.
+      await repository.save(owner, noPageSettings);
+    });
+  }
+
+  /// Removes the own settings of the series.
+  Future<void> useLibrarySettings() {
+    final owner = state.requireValue.settingsOwner;
+    return _changeSettings(
+      (repository) => repository.save(owner, noPageSettings),
+    );
+  }
+
+  Future<void> _changeSettings(
+    Future<void> Function(PageSettingsRepository repository) save,
+  ) async {
+    // Closing the reader doesn't stop it.
+    final link = ref.keepAlive();
+    final repository = ref.read(pageSettingsRepositoryProvider);
+    final Reading(:rendition, :settings, :settingsOwner) = state.requireValue;
+    final (:isLast, :problem) = await _settingsQueue.add(() async {
+      await save(repository);
+      _savedSettings = await repository.applied(rendition.id);
+    });
+    if (ref.mounted) {
+      // The page can be another one by now.
+      if (state.value case final now? when isLast) {
+        state = AsyncData(now._withSettings(_savedSettings, problem: problem));
+      }
+      ref
+        ..invalidate(ownSettingsProvider(settingsOwner))
+        ..invalidate(
+          ownSettingsProvider((
+            place: SettingsPlace.library,
+            id: settings!.libraryId,
+          )),
+        );
+    }
+    link.close();
   }
 
   /// Sends everything, because the system can end an app that nobody sees.

@@ -3,11 +3,13 @@
 import 'dart:async';
 
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_layout.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
 import 'package:bayun/features/reader/reader_menu.dart';
+import 'package:bayun/features/reader/reader_settings.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
 import 'package:bayun/shared/load_problem.dart';
@@ -35,14 +37,18 @@ class ReaderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final provider = readerProvider(work);
+    // The pages wait for both, so that they don't change right after opening.
+    final settings = ref.watch(screenSettingsProvider).value;
     final screen = switch (ref.watch(provider)) {
-      AsyncData(:final value) when value.isSupported => _Reader(
-        value,
-        series: series,
-        onPage: ref.read(provider.notifier).goTo,
-        onLeave: ref.read(provider.notifier).leave,
-      ),
-      AsyncData() => _Notice(
+      AsyncData(:final value) when value.isSupported && settings != null =>
+        _Reader(
+          value,
+          settings: settings,
+          series: series,
+          onPage: ref.read(provider.notifier).goTo,
+          onLeave: ref.read(provider.notifier).leave,
+        ),
+      AsyncData(:final value) when !value.isSupported => _Notice(
         Padding(
           padding: const EdgeInsets.all(24),
           child: Text(l10n.problemFormat),
@@ -95,12 +101,14 @@ class _Notice extends StatelessWidget {
 class _Reader extends ConsumerStatefulWidget {
   const new(
     this.reading, {
+    required this.settings,
     required this.series,
     required this.onPage,
     required this.onLeave,
   });
 
   final Reading reading;
+  final ScreenSettings settings;
   final String? series;
   final void Function(int page, {required int last}) onPage;
 
@@ -156,8 +164,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   @override
   void didUpdateWidget(_Reader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_reading.rendition == oldWidget.reading.rendition) return;
-    _wide.clear();
+    if (_reading.rendition != oldWidget.reading.rendition) _wide.clear();
     _layOut();
   }
 
@@ -166,8 +173,8 @@ class _ReaderState extends ConsumerState<_Reader> {
     final Size(:width, :height) = MediaQuery.sizeOf(context);
     final screens = layOutPages(
       _reading.pageCount,
-      isPaired: width > height && !_reading.isStrip,
-      isFirstAlone: _reading.rendition.pageSettings!.firstPageAlone,
+      isPaired: widget.settings.hasPairs && width > height && !_reading.isStrip,
+      isFirstAlone: _reading.settings!.firstPageAlone,
       isWide: (page) => switch (_reading.ratioOf(page)) {
         final ratio? => ratio > 1,
         null => _wide[page] ?? false,
@@ -326,6 +333,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     final detail = place == null
         ? null
         : numberName(l10n, place.number, place.numberUnit) ?? work.title;
+    final ScreenSettings(:isAnimated, :isLight, :canZoomOut, :isSliderLeft) =
+        widget.settings;
+    final background = bayunTheme(isLight ? Palette.light : Palette.dark);
     final isStrip = _reading.isStrip;
     final isBroken = isStrip
         ? _broken.isNotEmpty
@@ -374,28 +384,40 @@ class _ReaderState extends ConsumerState<_Reader> {
               child: GestureDetector(
                 onTapUp: _tap,
                 excludeFromSemantics: true,
-                child: isStrip
-                    ? PageStrip(
-                        key: _strip,
-                        count: pageCount,
-                        page: page,
-                        imageOf: (page, within) =>
-                            comics.page(rendition.id, page, within),
-                        ratioOf: _reading.ratioOf,
-                        onPage: _turnTo,
-                        onBroken: _setBroken,
-                      )
-                    : FixedPages(
-                        key: _pages,
-                        screens: _screens,
-                        screen: screen,
-                        imageOf: (page, within) =>
-                            comics.page(rendition.id, page, within),
-                        isRightToLeft: _reading.isRightToLeft,
-                        onScreen: _turnTo,
-                        onSize: _setSize,
-                        onBroken: _setBroken,
-                      ),
+                child: Theme(
+                  data: background,
+                  child: Material(
+                    color: background.colorScheme.surface,
+                    child: MediaQuery(
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(disableAnimations: isAnimated ? null : true),
+                      child: isStrip
+                          ? PageStrip(
+                              key: _strip,
+                              count: pageCount,
+                              page: page,
+                              imageOf: (page, within) =>
+                                  comics.page(rendition.id, page, within),
+                              ratioOf: _reading.ratioOf,
+                              onPage: _turnTo,
+                              onBroken: _setBroken,
+                            )
+                          : FixedPages(
+                              key: _pages,
+                              screens: _screens,
+                              screen: screen,
+                              imageOf: (page, within) =>
+                                  comics.page(rendition.id, page, within),
+                              isRightToLeft: _reading.isRightToLeft,
+                              canZoomOut: canZoomOut,
+                              onScreen: _turnTo,
+                              onSize: _setSize,
+                              onBroken: _setBroken,
+                            ),
+                    ),
+                  ),
+                ),
               ),
             ),
             // Only for a screen reader. Touches go through to the page.
@@ -414,7 +436,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                 pageCount: pageCount,
                 isRightToLeft: _reading.isRightToLeft,
                 isStrip: isStrip,
+                isSliderLeft: isSliderLeft,
                 onClose: () => _close(context),
+                onSettings: () =>
+                    unawaited(showReaderSettings(context, work.id)),
                 onPage: _goTo,
                 jumpedFrom: _jumpedFrom,
                 onJump: _jump,

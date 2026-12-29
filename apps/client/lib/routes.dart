@@ -30,5 +30,6 @@ abstract final class Routes {
   static const settings = '/settings';
   static const addDevice = '/settings/add-device';
   static const updates = '/settings/updates';
+  static const comicsSettings = '/settings/comics';
   static const licenses = '/settings/licenses';
 }
