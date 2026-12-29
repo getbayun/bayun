@@ -7,6 +7,7 @@ import 'package:bayun/features/reader/page_thumbnail.dart';
 import 'package:bayun/features/reader/reader_panel.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows all pages and gives the chosen one, counted from 0.
@@ -49,6 +50,10 @@ class _PageGridState extends State<_PageGrid> {
   static const _widest = 140.0;
   static const _gap = 8.0;
   ScrollController? _scroll;
+
+  /// Whether a mouse or a finger has moved the list. A screen reader also moves
+  /// it, and it would lose its place if the focus went elsewhere.
+  bool _hasPointer = false;
 
   /// Known after the grid is laid out.
   late int _columns;
@@ -106,10 +111,17 @@ class _PageGridState extends State<_PageGrid> {
                     pageCount: widget.pageCount,
                     step: _step,
                     current: range,
+                    movesFocus: _hasPointer,
                     onChosen: _goTo,
                   ),
                 ),
-              Expanded(child: LayoutBuilder(builder: _grid)),
+              Expanded(
+                child: Listener(
+                  onPointerDown: (_) => _hasPointer = true,
+                  onPointerSignal: (_) => _hasPointer = true,
+                  child: LayoutBuilder(builder: _grid),
+                ),
+              ),
             ],
           ),
         ),
@@ -159,12 +171,16 @@ class _Ranges extends StatefulWidget {
     required this.pageCount,
     required this.step,
     required this.current,
+    required this.movesFocus,
     required this.onChosen,
   });
 
   final int pageCount;
   final int step;
   final int current;
+
+  /// Whether the focus goes from one button to the next [current] one.
+  final bool movesFocus;
   final ValueChanged<int> onChosen;
 
   @override
@@ -172,7 +188,11 @@ class _Ranges extends StatefulWidget {
 }
 
 class _RangesState extends State<_Ranges> {
-  final GlobalKey _current = GlobalKey();
+  final _scroll = ScrollController();
+  late final List<FocusNode> _focus = [
+    for (var page = 0; page < widget.pageCount; page += widget.step)
+      FocusNode(),
+  ];
 
   @override
   void initState() {
@@ -181,9 +201,32 @@ class _RangesState extends State<_Ranges> {
   }
 
   @override
+  void dispose() {
+    _scroll.dispose();
+    for (final node in _focus) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  /// A usual wheel only scrolls up and down, and there is nothing else to
+  /// scroll here.
+  void _onWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dx != 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _scroll.position.pointerScroll(event.scrollDelta.dy),
+    );
+  }
+
+  @override
   void didUpdateWidget(_Ranges oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.current != oldWidget.current) {
+      // Otherwise it would leave the screen with the old button.
+      if (widget.movesFocus && _focus.any((node) => node.hasFocus)) {
+        _focus[widget.current].requestFocus();
+      }
       _show(
         MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
@@ -195,7 +238,7 @@ class _RangesState extends State<_Ranges> {
   /// Brings the chosen button to the middle of the row.
   void _show(Duration duration) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chosen = _current.currentContext;
+      final chosen = mounted ? _focus[widget.current].context : null;
       if (chosen == null) return;
       Scrollable.ensureVisible(chosen, alignment: 0.5, duration: duration);
     });
@@ -205,29 +248,36 @@ class _RangesState extends State<_Ranges> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final _Ranges(:pageCount, :step, :current, :onChosen) = widget;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(
-        ReaderPanel.padding,
-        0,
-        ReaderPanel.padding,
-        8,
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          for (var range = 0; range * step < pageCount; range++)
-            KeyedSubtree(
-              key: range == current ? _current : null,
-              child: _chip(
-                l10n,
-                first: range * step + 1,
-                last: min((range + 1) * step, pageCount),
-                isCurrent: range == current,
-                onChosen: () => onChosen(range),
-              ),
-            ),
-        ],
+    return Listener(
+      onPointerSignal: _onWheel,
+      child: ScrollConfiguration(
+        // On the web and on computers Flutter lets only a finger drag a list.
+        behavior: ScrollConfiguration.of(context)
+            .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(
+            ReaderPanel.padding,
+            0,
+            ReaderPanel.padding,
+            8,
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (var range = 0; range * step < pageCount; range++)
+                _chip(
+                  l10n,
+                  first: range * step + 1,
+                  last: min((range + 1) * step, pageCount),
+                  isCurrent: range == current,
+                  focusNode: _focus[range],
+                  onChosen: () => onChosen(range),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -237,6 +287,7 @@ class _RangesState extends State<_Ranges> {
     required int first,
     required int last,
     required bool isCurrent,
+    required FocusNode focusNode,
     required VoidCallback onChosen,
   }) => ChoiceChip(
     label: Text(
@@ -246,6 +297,7 @@ class _RangesState extends State<_Ranges> {
       textDirection: TextDirection.ltr,
     ),
     selected: isCurrent,
+    focusNode: focusNode,
     // Without it the buttons don't change their width while the list moves.
     showCheckmark: false,
     onSelected: (_) => onChosen(),

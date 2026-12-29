@@ -4,6 +4,7 @@ import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_strip.dart';
 import 'package:bayun/features/reader/page_thumbnail.dart';
 import 'package:design/design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,12 +176,60 @@ void main() {
     expect(range(), '181–185');
     expect(find.bySemanticsLabel('Page 185 of 185').hitTestable(), findsOne);
 
+    bool hasFocus(String range) =>
+        Focus.of(tester.element(find.text(range))).hasFocus;
+    Focus.of(tester.element(find.text('181–185'))).requestFocus();
+    await tester.pump();
+    // A screen reader moves the list without a pointer.
+    tester.widget<GridView>(find.byType(GridView)).controller!.jumpTo(0);
+    await settle(tester);
+    expect(range(), '1–20');
+    expect(hasFocus('181–185'), isTrue);
+
+    await tester.ensureVisible(find.text('181–185'));
+    await tester.tap(find.text('181–185'));
+    await settle(tester);
+    expect(range(), '181–185');
     await tester.drag(find.byType(GridView), const Offset(0, 20000));
     await settle(tester);
     expect(range(), '1–20');
+    expect(hasFocus('1–20'), isTrue);
+    expect(hasFocus('181–185'), isFalse);
     expect(find.text('1–20').hitTestable(), findsOne);
     semantics.dispose();
   });
+
+  for (final isRightToLeft in [false, true]) {
+    testWidgets('a mouse scrolls the buttons, manga: $isRightToLeft', (
+      tester,
+    ) async {
+      server.library
+        ..pageCount = 400
+        ..isRightToLeft = isRightToLeft;
+      await start(tester, page: 1);
+      await open(tester);
+      final row = find.ancestor(
+        of: find.text('1–20'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final middle = tester.getCenter(row);
+      expect(find.text('381–400').hitTestable(), findsNothing);
+
+      final wheel = TestPointer(1, PointerDeviceKind.mouse)..hover(middle);
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, 5000)));
+      await settle(tester);
+      expect(find.text('381–400').hitTestable(), findsOne);
+
+      await tester.dragFrom(
+        middle,
+        Offset(isRightToLeft ? -5000 : 5000, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+      expect(find.text('1–20').hitTestable(), findsOne);
+      expect(find.text('381–400').hitTestable(), findsNothing);
+    });
+  }
 
   testWidgets('someone who scrolls past asks for nothing', (tester) async {
     await start(tester, page: 1);
