@@ -856,6 +856,18 @@
   "@zoomOut": {
     "description": "A setting: whether two fingers can make a page smaller than the screen."
   },
+  "fullScreen": "Full screen",
+  "@fullScreen": {
+    "description": "A button in the reader that hides the bars of the browser."
+  },
+  "leaveFullScreen": "Leave full screen",
+  "@leaveFullScreen": {
+    "description": "A button in the reader that shows the bars of the browser again."
+  },
+  "alwaysFullScreen": "Always full screen",
+  "@alwaysFullScreen": {
+    "description": "A setting of the reader in a browser: whether every comic starts in full screen."
+  },
   "sliderSide": "Side of the page slider",
   "@sliderSide": {
     "description": "A setting of a long strip: left or right."

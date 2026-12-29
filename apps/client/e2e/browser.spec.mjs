@@ -404,6 +404,25 @@ test("reads a comic as a vertical strip", async ({ page }) => {
   await expect(page).toHaveTitle("Library · Bayun");
 });
 
+test("the reader goes to full screen and leaves it", async ({ page }) => {
+  const isOn = () => page.evaluate(() => document.fullscreenElement !== null);
+  await open(page);
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
+  await expect(page).toHaveTitle(/^The Quiet Kiln.* · Bayun$/);
+  const button = page.getByRole("button", { name: "Full screen", exact: true });
+  await button.click({ force: true });
+  await expect.poll(isOn).toBe(true);
+  // Someone leaves it with Escape, which only the browser sees.
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(button).toBeAttached();
+  await button.click({ force: true });
+  await expect.poll(isOn).toBe(true);
+  await page
+    .getByRole("button", { name: "Close the reader" })
+    .click({ force: true });
+  await expect.poll(isOn).toBe(false);
+});
+
 test("the end of a volume leads to the next one", async ({ page }) => {
   // A wide window shows two pages.
   await page.setViewportSize({ width: 700, height: 900 });

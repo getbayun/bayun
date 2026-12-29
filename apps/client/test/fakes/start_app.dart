@@ -9,6 +9,7 @@ import 'package:bayun/data/updates.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,7 @@ Future<void> startApp(
   bool isDev = false,
   FakeScreenSettingsStore? screenSettings,
   bool settles = true,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -68,6 +70,7 @@ Future<void> startApp(
           updateStoreProvider.overrideWithValue(updates.store),
           downloadProvider.overrideWithValue(updates.download),
         ],
+        ...overrides,
       ],
       child: const BayunApp(),
     ),

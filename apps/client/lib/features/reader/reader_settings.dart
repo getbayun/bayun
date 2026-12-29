@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:api_client/models.dart' hide Reading;
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/full_screen.dart';
 import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
@@ -273,6 +274,13 @@ class _DeviceSettings extends ConsumerWidget {
             values: yesNo,
             selected: now.canZoomOut,
             onChanged: (value) => change(now.copyWith(canZoomOut: value)),
+          ),
+        if (ref.watch(fullScreenProvider) != null)
+          _Choice(
+            label: l10n.alwaysFullScreen,
+            values: yesNo,
+            selected: now.isFullScreen,
+            onChanged: (value) => change(now.copyWith(isFullScreen: value)),
           ),
       ],
     );

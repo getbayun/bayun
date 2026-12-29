@@ -6,6 +6,7 @@ import 'package:api_client/models.dart' hide Reading;
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/covers.dart';
 import 'package:bayun/data/flavor.dart';
+import 'package:bayun/data/full_screen.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
 import 'package:bayun/features/reader/page_layout.dart';
@@ -29,7 +30,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Reads a work. This is the part that every format has (ADR-0090): the menu,
 /// the taps, the keys and the progress.
-class ReaderScreen extends ConsumerWidget {
+class ReaderScreen extends ConsumerStatefulWidget {
   const new(this.work, {this.series, super.key});
 
   final String work;
@@ -38,9 +39,29 @@ class ReaderScreen extends ConsumerWidget {
   final String? series;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
+}
+
+class _ReaderScreenState extends ConsumerState<ReaderScreen> {
+  late final FullScreenController _fullScreen;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullScreen = ref.read(fullScreenProvider.notifier);
+  }
+
+  /// Not between two volumes, because then this screen stays.
+  @override
+  void dispose() {
+    _fullScreen.turn(isOn: false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final provider = readerProvider(work);
+    final provider = readerProvider(widget.work);
     // The pages wait for both, so that they don't change right after opening.
     final settings = ref.watch(screenSettingsProvider).value;
     final screen = switch (ref.watch(provider)) {
@@ -48,7 +69,7 @@ class ReaderScreen extends ConsumerWidget {
         _Reader(
           value,
           settings: settings,
-          series: series,
+          series: widget.series,
           onPage: ref.read(provider.notifier).goTo,
           onLeave: ref.read(provider.notifier).leave,
         ),
@@ -143,6 +164,9 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   /// What stands after the last page is on the screen.
   bool _isAtEnd = false;
+
+  /// Goes to full screen with the next tap or key, once in a comic.
+  late bool _wantsFullScreen = widget.settings.isFullScreen;
   static const _turnsToStay = 3;
 
   /// The pages that show a problem now.
@@ -172,6 +196,11 @@ class _ReaderState extends ConsumerState<_Reader> {
   void didUpdateWidget(_Reader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_reading.rendition != oldWidget.reading.rendition) _wide.clear();
+    if (widget.settings.isFullScreen != oldWidget.settings.isFullScreen) {
+      _wantsFullScreen = widget.settings.isFullScreen;
+      // Someone chose it just now, so it doesn't have to wait.
+      _startFullScreen();
+    }
     _layOut();
   }
 
@@ -225,6 +254,19 @@ class _ReaderState extends ConsumerState<_Reader> {
         isShown ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
       ),
     );
+  }
+
+  void _startFullScreen() {
+    if (!_wantsFullScreen) return;
+    _wantsFullScreen = false;
+    ref.read(fullScreenProvider.notifier).turn(isOn: true);
+  }
+
+  void _toggleFullScreen() {
+    _wantsFullScreen = false;
+    ref
+        .read(fullScreenProvider.notifier)
+        .turn(isOn: !ref.read(fullScreenProvider)!);
   }
 
   void _setBroken(int page, {required bool isBroken}) {
@@ -285,6 +327,7 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   /// 1 for forward and -1 for back.
   void _turn(int direction) {
+    _startFullScreen();
     if (_isAtEnd && direction > 0) return _openNext();
     if (_reading.isStrip) {
       _showMenu(isShown: false);
@@ -315,6 +358,7 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   /// A browser reports a tap on what a screen reader sees without its place.
   void _tapMiddle(Offset place) {
+    _startFullScreen();
     if (_secondTap?.isActive ?? false) {
       _secondTap!.cancel();
       _pages.currentState?.toggleZoom(place);
@@ -351,6 +395,8 @@ class _ReaderState extends ConsumerState<_Reader> {
       _ => null,
     };
     if (action == null) return KeyEventResult.ignored;
+    // The browser doesn't count Escape as a key that can start it.
+    if (event.logicalKey != LogicalKeyboardKey.escape) _startFullScreen();
     action();
     return KeyEventResult.handled;
   }
@@ -508,6 +554,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                 onClose: () => _close(context),
                 onSettings: () =>
                     unawaited(showReaderSettings(context, work.id)),
+                isFullScreen: ref.watch(fullScreenProvider),
+                onFullScreen: _toggleFullScreen,
                 onPage: _goTo,
                 jumpedFrom: _jumpedFrom,
                 onJump: _jump,

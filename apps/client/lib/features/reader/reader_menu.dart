@@ -17,6 +17,8 @@ class ReaderMenu extends StatefulWidget {
     required this.isSliderLeft,
     required this.onClose,
     required this.onSettings,
+    required this.isFullScreen,
+    required this.onFullScreen,
     required this.onPage,
     required this.jumpedFrom,
     required this.onJump,
@@ -43,6 +45,10 @@ class ReaderMenu extends StatefulWidget {
   final bool isSliderLeft;
   final VoidCallback onClose;
   final VoidCallback onSettings;
+
+  /// `null` where the browser has no full screen.
+  final bool? isFullScreen;
+  final VoidCallback onFullScreen;
   final ValueChanged<int> onPage;
 
   /// Where someone was before a jump, if there is a way back.
@@ -136,6 +142,12 @@ class _ReaderMenuState extends State<ReaderMenu> {
                     ],
                   ),
                 ),
+                if (widget.isFullScreen case final isOn?)
+                  IconButton(
+                    onPressed: widget.onFullScreen,
+                    icon: Icon(isOn ? Icons.fullscreen_exit : Icons.fullscreen),
+                    tooltip: isOn ? l10n.leaveFullScreen : l10n.fullScreen,
+                  ),
                 IconButton(
                   onPressed: widget.onSettings,
                   icon: const Icon(Icons.settings_outlined),
