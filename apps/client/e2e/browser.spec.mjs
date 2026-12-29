@@ -337,6 +337,40 @@ test("reads a comic with the keyboard and finds the place again", async ({ page 
   await expect(page.getByRole("button", { name: /Quiet Kiln.*Page 4 of 5/s }).first()).toBeAttached();
 });
 
+test("shows a page that is wider than a graphics card takes", async ({
+  playwright,
+  baseURL,
+  storageState,
+  channel,
+}) => {
+  // Without a graphics card Flutter draws without WebGL, and then no page is
+  // too wide.
+  const browser = await playwright.chromium.launch({
+    channel,
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage({ baseURL, storageState });
+  await open(page);
+  const drawn = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(8400, 4200);
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#336699";
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    const file = await canvas.convertToBlob({ type: "image/jpeg" });
+    return [...new Uint8Array(await file.arrayBuffer())];
+  });
+  await page.route(/pages\/\d+$/, (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: Buffer.from(drawn) }),
+  );
+  const answer = page.waitForResponse(/pages\/\d+$/);
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
+  await answer;
+  await expect(page.getByRole("button", { name: /^Pages? .* of 5/ })).toBeAttached();
+  await page.waitForTimeout(3000);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await browser.close();
+});
+
 test("reads a comic as a vertical strip", async ({ page }) => {
   await open(page);
   await page.route(/\/renditions\/\d+$/, async (route) => {
@@ -345,7 +379,7 @@ test("reads a comic as a vertical strip", async ({ page }) => {
     json.page_settings.mode = "vertical_strip";
     await route.fulfill({ response, json });
   });
-  await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
   const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` });
   const slider = page.getByRole("slider");
   await expect(slider).toBeAttached();

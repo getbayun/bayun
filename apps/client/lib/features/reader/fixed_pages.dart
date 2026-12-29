@@ -29,7 +29,9 @@ class FixedPages extends StatefulWidget {
 
   /// Which of the [screens] to show.
   final int screen;
-  final ImageProvider Function(int page) imageOf;
+
+  /// The image of a page, not larger than a size in real pixels.
+  final ImageProvider Function(int page, Size within) imageOf;
   final bool isRightToLeft;
 
   /// Someone swiped to another one of the [screens].
@@ -182,12 +184,7 @@ class FixedPagesState extends State<FixedPages> {
         Size(isHalf ? screen.width / 2 : screen.width, screen.height) *
         MediaQuery.devicePixelRatioOf(context) *
         (isZoomed ? _zoomedDetail : 1).toDouble();
-    return ResizeImage(
-      widget.imageOf(page),
-      width: max(1, pixels.width.ceil()),
-      height: max(1, pixels.height.ceil()),
-      policy: ResizeImagePolicy.fit,
-    );
+    return widget.imageOf(page, pixels);
   }
 
   /// Zooms in at [place], or shows the whole page again.

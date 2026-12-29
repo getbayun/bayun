@@ -361,7 +361,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                         key: _strip,
                         count: pageCount,
                         page: page,
-                        imageOf: (page) => comics.page(rendition.id, page),
+                        imageOf: (page, within) =>
+                            comics.page(rendition.id, page, within),
                         ratioOf: _reading.ratioOf,
                         onPage: _turnTo,
                         onBroken: _setBroken,
@@ -370,7 +371,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                         key: _pages,
                         screens: _screens,
                         screen: screen,
-                        imageOf: (page) => comics.page(rendition.id, page),
+                        imageOf: (page, within) =>
+                            comics.page(rendition.id, page, within),
                         isRightToLeft: _reading.isRightToLeft,
                         onScreen: _turnTo,
                         onSize: _setSize,
