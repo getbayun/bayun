@@ -601,7 +601,8 @@ void main() {
 
     testWidgets('the slider goes page by page with keys', (tester) async {
       await start(tester, size: wide);
-      // The way back, the settings, the page and then the slider.
+      // The way back, the thumbnails, the settings, the page, then the slider.
+      await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.tab);

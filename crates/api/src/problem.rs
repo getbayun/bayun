@@ -128,6 +128,13 @@ impl Problem {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, kind, title)
     }
 
+    /// The page itself can be fine, only in a format such as AVIF.
+    pub(crate) fn no_thumbnail() -> Self {
+        let kind = "https://getbayun.com/problems/no-thumbnail";
+        let title = "The server can't make a thumbnail of the page";
+        Self::new(StatusCode::NOT_FOUND, kind, title)
+    }
+
     /// The cause goes only to the log, because it can hold private details.
     pub(crate) fn internal(error: &(dyn Error + 'static)) -> Self {
         tracing::error!(error, "a request failed");

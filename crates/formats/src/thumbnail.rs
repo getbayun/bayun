@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Thumbnails of covers (ADR-0074). A small file can unpack to a huge image, so the
+//! Thumbnails of covers (ADR-0074) and of pages (ADR-0093). A small file can unpack to a huge image, so the
 //! memory is worked out from the header before anything is unpacked.
 
 use std::{error::Error, io::Cursor};
@@ -112,33 +112,57 @@ fn make_within(
     limits: MemoryLimits,
 ) -> Result<Thumbnails, ThumbnailError> {
     let image = on_white(unpack(file, limits)?);
-    let (width, height) = image.dimensions();
-    let (width, height) = if u64::from(height) > 2 * u64::from(width) {
-        // A long strip would leave a thumbnail a few pixels wide.
-        (width, (width * 3).div_ceil(2))
-    } else if width > height && front_is_left {
+    let (width, height) = top(&image);
+    let front = if width > height && front_is_left {
         (width.div_ceil(2), height)
     } else {
         (width, height)
     };
-    let (new_width, new_height) = fit((width, height), LARGE);
-    let large = match image {
-        DynamicImage::ImageRgba8(image) => {
-            let front = image.view(0, 0, width, height);
-            DynamicImage::from(imageops::resize(&*front, new_width, new_height, FILTER))
-        }
-        image => {
-            let image = image.into_rgb8();
-            let front = image.view(0, 0, width, height);
-            DynamicImage::from(imageops::resize(&*front, new_width, new_height, FILTER))
-        }
-    };
-    let (new_width, new_height) = fit((width, height), SMALL);
+    let large = shrink(image, front, LARGE);
+    let (new_width, new_height) = fit(front, SMALL);
     let small = large.resize_exact(new_width, new_height, FILTER);
     Ok(Thumbnails {
         small: jpeg(small)?,
         large: jpeg(large)?,
     })
+}
+
+/// Makes the small thumbnail of any page. A wide one stays whole.
+///
+/// # Errors
+///
+/// When the image can't be unpacked or would take too much memory.
+pub fn make_page_thumbnail(file: &[u8]) -> Result<Vec<u8>, ThumbnailError> {
+    let image = on_white(unpack(file, LIMITS)?);
+    let part = top(&image);
+    jpeg(shrink(image, part, SMALL))
+}
+
+/// The dimensions of an image without what is too far down. A long strip would leave a
+/// thumbnail a few pixels wide.
+fn top(image: &DynamicImage) -> (u32, u32) {
+    let (width, height) = image.dimensions();
+    if u64::from(height) > 2 * u64::from(width) {
+        (width, (width * 3).div_ceil(2))
+    } else {
+        (width, height)
+    }
+}
+
+/// Makes the top left part of an image fit in a box.
+fn shrink(image: DynamicImage, (width, height): (u32, u32), within: (u32, u32)) -> DynamicImage {
+    let (new_width, new_height) = fit((width, height), within);
+    match image {
+        DynamicImage::ImageRgba8(image) => {
+            let part = image.view(0, 0, width, height);
+            imageops::resize(&*part, new_width, new_height, FILTER).into()
+        }
+        image => {
+            let image = image.into_rgb8();
+            let part = image.view(0, 0, width, height);
+            imageops::resize(&*part, new_width, new_height, FILTER).into()
+        }
+    }
 }
 
 /// The dimensions in the same proportions that fit in a box. An image never grows.
@@ -380,6 +404,20 @@ mod tests {
         assert_eq!(whole.dimensions(), (480, 360));
         assert!(is_near(*whole.get_pixel(470, 100), BLUE));
         assert_eq!(thumbnail(900, 1200, true).dimensions(), (480, 640));
+    }
+
+    #[test]
+    fn a_page_is_whole_unless_it_is_a_strip() {
+        for (page, expected) in [
+            ((960, 1440), (240, 360)),
+            ((1200, 900), (240, 180)),
+            ((80, 1000), (80, 120)),
+        ] {
+            let file = png(&picture(page.0, page.1), page.0, page.1, ColorType::Rgb8);
+            let made = make_page_thumbnail(&file).unwrap();
+            let made = image::load_from_memory(&made).unwrap();
+            assert_eq!(made.dimensions(), expected, "{page:?}");
+        }
     }
 
     #[test]

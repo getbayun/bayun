@@ -864,6 +864,10 @@
   "@zoomOut": {
     "description": "A setting: whether two fingers can make a page smaller than the screen."
   },
+  "thumbnails": "Thumbnails",
+  "@thumbnails": {
+    "description": "A button in the reader and the title of the panel it opens, with small images of all pages."
+  },
   "fullScreen": "Full screen",
   "@fullScreen": {
     "description": "A button in the reader that hides the bars of the browser."

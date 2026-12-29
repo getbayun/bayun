@@ -2364,6 +2364,147 @@
         }
       }
     },
+    "/api/v1/renditions/{id}/pages/{number}/thumbnail": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get a thumbnail of a page",
+        "description": "Makes a small JPEG of the page. The server doesn't keep it and makes one at a time, so\nask only for what is on the screen and stop waiting for what isn't there any more. The\nanswer has an `ETag`, and a client that sends it back in `If-None-Match` gets 304 when\nthe page is still the same.",
+        "operationId": "page_thumbnail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The ID of the rendition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "description": "The number of the page in reading order, from 0",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "X-Profile-Id",
+            "in": "header",
+            "description": "The profile that reads. Only a device limited to one profile can leave it out",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The `ETag` of the thumbnail that the client has",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JPEG that fits in 240 × 360 pixels. A page more than twice as tall as wide is cut to its top",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the thumbnail changes"
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "An image as it is in the archive."
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client has the thumbnail already"
+          },
+          "400": {
+            "description": "The account has no such profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The device can use only another profile",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such page, the profile can't read it, or the server can't make a thumbnail of it (`no-thumbnail`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The page is damaged or too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The file is gone or changed after the last scan. The client can try again later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/renditions/{id}/progress": {
       "get": {
         "tags": [

@@ -443,6 +443,23 @@ test("reads a comic as a vertical strip", async ({ page }) => {
   await expect(page).toHaveTitle("Library · Bayun");
 });
 
+test("thumbnails lead to a page", async ({ page }) => {
+  // A wide window shows two pages.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await open(page);
+  await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
+  await expect(page).toHaveTitle(/^The Quiet Kiln.* · Bayun$/);
+  const made = page.waitForResponse(/pages\/4\/thumbnail$/);
+  await page.getByRole("button", { name: "Thumbnails" }).click({ force: true });
+  await expect(heading(page, "Thumbnails")).toBeAttached();
+  const answer = await made;
+  expect(answer.headers()["content-type"]).toBe("image/jpeg");
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole("button", { name: "Page 5 of 5" }).last().click();
+  await expect(heading(page, "Thumbnails")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Page 5 of 5" }).first()).toBeAttached();
+});
+
 test("the reader goes to full screen and leaves it", async ({ page }) => {
   const isOn = () => page.evaluate(() => document.fullscreenElement !== null);
   await open(page);
