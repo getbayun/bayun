@@ -333,9 +333,12 @@ class _ReaderState extends ConsumerState<_Reader> {
     final detail = place == null
         ? null
         : numberName(l10n, place.number, place.numberUnit) ?? work.title;
-    final ScreenSettings(:isAnimated, :isLight, :canZoomOut, :isSliderLeft) =
+    final ScreenSettings(:isAnimated, :background, :canZoomOut, :isSliderLeft) =
         widget.settings;
-    final background = bayunTheme(isLight ? Palette.light : Palette.dark);
+    final around = bayunTheme(
+      background == PageBackground.light ? Palette.light : Palette.dark,
+    );
+    final hasEdgeColors = background == PageBackground.automatic;
     final isStrip = _reading.isStrip;
     final isBroken = isStrip
         ? _broken.isNotEmpty
@@ -385,9 +388,9 @@ class _ReaderState extends ConsumerState<_Reader> {
                 onTapUp: _tap,
                 excludeFromSemantics: true,
                 child: Theme(
-                  data: background,
+                  data: around,
                   child: Material(
-                    color: background.colorScheme.surface,
+                    color: around.colorScheme.surface,
                     child: MediaQuery(
                       data: MediaQuery.of(
                         context,
@@ -400,6 +403,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                               imageOf: (page, within) =>
                                   comics.page(rendition.id, page, within),
                               ratioOf: _reading.ratioOf,
+                              hasEdgeColors: hasEdgeColors,
                               onPage: _turnTo,
                               onBroken: _setBroken,
                             )
@@ -411,6 +415,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                                   comics.page(rendition.id, page, within),
                               isRightToLeft: _reading.isRightToLeft,
                               canZoomOut: canZoomOut,
+                              hasEdgeColors: hasEdgeColors,
                               onScreen: _turnTo,
                               onSize: _setSize,
                               onBroken: _setBroken,

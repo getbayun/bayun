@@ -798,7 +798,7 @@
   },
   "pageBackground": "Background around the page",
   "@pageBackground": {
-    "description": "A setting: dark or light."
+    "description": "A setting: dark, light or from the edges of the page."
   },
   "dark": "Dark",
   "@dark": {
@@ -807,6 +807,10 @@
   "light": "Light",
   "@light": {
     "description": "A background, on a small button."
+  },
+  "fromEdges": "Page edges",
+  "@fromEdges": {
+    "description": "A background with the colours along the edges of the page, on a small button."
   },
   "pageAnimation": "Animate page turns",
   "@pageAnimation": {

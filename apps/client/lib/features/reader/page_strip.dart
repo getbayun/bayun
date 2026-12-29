@@ -17,6 +17,7 @@ class PageStrip extends StatefulWidget {
     required this.page,
     required this.imageOf,
     required this.ratioOf,
+    required this.hasEdgeColors,
     required this.onPage,
     required this.onBroken,
     super.key,
@@ -33,6 +34,9 @@ class PageStrip extends StatefulWidget {
 
   /// The width divided by the height, `null` until the image says it.
   final double? Function(int page) ratioOf;
+
+  /// Whether the space beside a page takes the colours of its edges.
+  final bool hasEdgeColors;
 
   /// Another page came to the middle.
   final ValueChanged<int> onPage;
@@ -184,6 +188,7 @@ class PageStripState extends State<PageStrip> {
         _image(page),
         context,
         onSize: (size) => _setRatio(page, size.width / size.height),
+        hasEdgeColors: widget.hasEdgeColors,
       );
     }
   }
@@ -313,26 +318,27 @@ class PageStripState extends State<PageStrip> {
     },
   );
 
-  Widget _pages(int count, int Function(int index) pageOf, {Key? key}) =>
-      SliverVariedExtentList.builder(
-        key: key,
-        itemCount: count,
-        itemExtentBuilder: (index, _) =>
-            index < count ? _heightOf(pageOf(index)) : null,
-        itemBuilder: (context, index) {
-          final page = pageOf(index);
-          return Center(
-            key: ValueKey(page),
-            child: SizedBox(
-              width: _width,
-              child: PageImage(
-                _image(page),
-                alignment: Alignment.center,
-                onBroken: ({required isBroken}) =>
-                    widget.onBroken(page, isBroken: isBroken),
-              ),
-            ),
-          );
-        },
+  Widget _pages(
+    int count,
+    int Function(int index) pageOf, {
+    Key? key,
+  }) => SliverVariedExtentList.builder(
+    key: key,
+    itemCount: count,
+    itemExtentBuilder: (index, _) =>
+        index < count ? _heightOf(pageOf(index)) : null,
+    itemBuilder: (context, index) {
+      final page = pageOf(index);
+      // As wide as the screen, because the page also paints the space beside
+      // it. Its height keeps it as wide as [_width].
+      return PageImage(
+        key: ValueKey(page),
+        _image(page),
+        alignment: Alignment.center,
+        hasEdgeColors: widget.hasEdgeColors,
+        onBroken: ({required isBroken}) =>
+            widget.onBroken(page, isBroken: isBroken),
       );
+    },
+  );
 }

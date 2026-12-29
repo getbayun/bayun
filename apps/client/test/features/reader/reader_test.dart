@@ -577,7 +577,7 @@ void main() {
     double topOf(WidgetTester tester, int page) => tester
         .getTopLeft(
           find.byWidgetPredicate(
-            (widget) => widget is Center && widget.key == ValueKey(page - 1),
+            (widget) => widget is PageImage && widget.key == ValueKey(page - 1),
             skipOffstage: false,
           ),
         )
@@ -654,7 +654,10 @@ void main() {
       await settle(tester);
       expect(middle(tester), before);
       // The strip isn't wider than comfortable on a wide screen.
-      expect(tester.getSize(find.byType(PageImage).first).width, 800);
+      // The rest of a page is its background.
+      final page = tester.getSize(find.byType(PageImage).first);
+      expect(page.width, 900);
+      expect(page.height * 2 / 3, moreOrLessEquals(800));
     });
 
     testWidgets('two fingers zoom in at their place', (tester) async {
