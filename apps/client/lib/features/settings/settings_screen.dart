@@ -4,6 +4,7 @@ import 'package:bayun/data/connection.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
+import 'package:bayun/shared/new_web_version.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/sign_out_button.dart';
 import 'package:bayun/shared/top_row.dart';
@@ -24,6 +25,7 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         children: [
           TopRow(child: ScreenHeading(l10n.settingsTitle)),
+          const NewWebVersion(),
           if (connection != null) ...[
             Text('${l10n.connectedServer}: ${connection.server}'),
             if (connection.profileName case final name?)

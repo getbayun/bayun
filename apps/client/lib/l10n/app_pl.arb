@@ -95,6 +95,8 @@
   "pageOf": "Strona {page} z {count}",
   "problemNotFound": "Serwer już tego nie ma albo Twój profil tego nie widzi",
   "updatesTitle": "Aktualizacje",
+  "newWebVersion": "Jest nowa wersja",
+  "refresh": "Odśwież",
   "updateAvailable": "Nowa wersja {version}",
   "installedVersion": "Masz wersję {version}",
   "noUpdate": "To jest najnowsza wersja",

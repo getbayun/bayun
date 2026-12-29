@@ -43,6 +43,9 @@ class FakeServer {
   /// answer.
   Map<String, Object?>? latestRelease;
 
+  /// The `ETag` of the web app that the server has.
+  String? webVersion;
+
   final requests = <http.Request>[];
 
   late final http.Client client = MockClient((request) async {
@@ -63,6 +66,11 @@ class FakeServer {
     final path = request.url.path.substring(address.path.length);
     return switch ((request.method, path)) {
       ('GET', '/health') => _json(200, {'status': 'ok'}),
+      ('HEAD', '/main.dart.js') => http.Response(
+        '',
+        200,
+        headers: {'etag': ?webVersion},
+      ),
       ('POST', '/api/v1/tokens') => _signIn(request),
       ('POST', '/api/v1/tokens/pair') => _pair(request),
       _ when !knowsToken => _problem(401, 'unauthorized'),

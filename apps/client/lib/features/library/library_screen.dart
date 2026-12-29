@@ -11,6 +11,7 @@ import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/features/library/work_grid.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
+import 'package:bayun/shared/new_web_version.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
@@ -59,6 +60,7 @@ class LibraryScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TopRow(child: ScreenHeading(l10n.libraryTitle)),
+                  const NewWebVersion(),
                   _Search(search),
                 ],
               ),
