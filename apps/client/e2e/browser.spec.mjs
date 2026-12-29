@@ -299,7 +299,7 @@ test("reads a comic with the keyboard and finds the place again", async ({ page 
   await page.getByRole("button", { name: /^The Quiet Kiln/ }).click();
   await expect(page).toHaveTitle("The Quiet Kiln · Bayun");
   expect(page.url()).toMatch(/8321\/read\/\d+$/);
-  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` });
+  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` }).first();
   await expect(place(1)).toBeAttached();
   expect(await axe(page)).toEqual([]);
 
@@ -365,7 +365,7 @@ test("shows a page that is wider than a graphics card takes", async ({
   const answer = page.waitForResponse(/pages\/\d+$/);
   await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
   await answer;
-  await expect(page.getByRole("button", { name: /^Pages? .* of 5/ })).toBeAttached();
+  await expect(page.getByRole("button", { name: /^Pages? .* of 5/ }).first()).toBeAttached();
   await page.waitForTimeout(3000);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await browser.close();
@@ -380,7 +380,7 @@ test("reads a comic as a vertical strip", async ({ page }) => {
     await route.fulfill({ response, json });
   });
   await page.getByRole("button", { name: /^The Quiet Kiln/ }).first().click();
-  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` });
+  const place = (number) => page.getByRole("button", { name: `Page ${number} of 5` }).first();
   const slider = page.getByRole("slider");
   await expect(slider).toBeAttached();
   const { width, height } = await slider.boundingBox();

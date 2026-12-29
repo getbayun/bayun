@@ -31,6 +31,7 @@ class LibraryScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final provider = seriesProvider(search);
     final series = ref.watch(provider);
+    final next = search.isEmpty ? _shownNext(ref) : const <NextWork>[];
     return SafeArea(
       bottom: false,
       child: LongListView(
@@ -39,6 +40,14 @@ class LibraryScreen extends ConsumerWidget {
           for (final letter in shownList(series)?.places ?? <SeriesLetter>[])
             letterPlace(l10n, letter),
         ],
+        beginning: next.isEmpty
+            ? null
+            : StripPlace(
+                label: '',
+                icon: Icons.schedule,
+                name: l10n.continueReading,
+                detail: l10n.comicCount(next.length),
+              ),
         label: l10n.goToLetter,
         onWanted: ref.read(provider.notifier).want,
         onRetry: ref.read(provider.notifier).tryAgain,
@@ -55,7 +64,7 @@ class LibraryScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (search.isEmpty) SliverToBoxAdapter(child: _Next(end: end)),
+          if (next.isNotEmpty) SliverToBoxAdapter(child: _Next(next, end: end)),
           SliverLoad(
             items: series,
             onRetry: () => ref.invalidate(provider),
@@ -153,10 +162,19 @@ class _SearchState extends State<_Search> {
   }
 }
 
-/// The started and the next works. It isn't here without them, and a problem
-/// shows under the list of series.
+/// Nothing while it loads for another profile. A problem shows under the list
+/// of series.
+List<NextWork> _shownNext(WidgetRef ref) =>
+    switch (ref.watch(nextWorksProvider)) {
+      AsyncData(:final value) => value,
+      _ => const [],
+    };
+
+/// The started and the next works.
 class _Next extends ConsumerWidget {
-  const new({required this.end});
+  const new(this.works, {required this.end});
+
+  final List<NextWork> works;
 
   /// The space at the end, up to the row of covers.
   final double end;
@@ -164,10 +182,6 @@ class _Next extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final next = ref.watch(nextWorksProvider);
-    if (next is! AsyncData<List<NextWork>> || next.value.isEmpty) {
-      return const SizedBox.shrink();
-    }
     final covers = ref.watch(coversProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,7 +194,7 @@ class _Next extends ConsumerWidget {
           child: CoverRow(
             padding: 24 - CoverTile.padding,
             tiles: [
-              for (final NextWork(:work, :series) in next.value)
+              for (final NextWork(:work, :series) in works)
                 CoverTile(
                   image: covers.of(work.cover),
                   title: series?.title ?? work.title,

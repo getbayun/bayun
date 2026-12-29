@@ -124,5 +124,10 @@
   "problemFormat": "Aplikacja nie otwiera jeszcze tego formatu",
   "pagesOf": "Strony {first}–{last} z {count}",
   "scrollBack": "Przewiń wstecz",
-  "scrollForward": "Przewiń dalej"
+  "scrollForward": "Przewiń dalej",
+  "goToPage": "Przejdź do strony",
+  "goToPageButton": "Przejdź",
+  "pageNumber": "Numer strony, od 1 do {count}",
+  "wrongPageNumber": "Wpisz liczbę od 1 do {count}",
+  "backToPage": "Wróć na stronę {page}"
 }

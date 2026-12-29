@@ -477,6 +477,8 @@ void main() {
 
     testWidgets('the slider goes page by page with keys', (tester) async {
       await start(tester, size: wide);
+      // The way back, the page and then the slider.
+      await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.tab);
       await press(tester, LogicalKeyboardKey.tab);
       for (final expected in [
@@ -488,6 +490,52 @@ void main() {
         expect(pages(tester), expected);
       }
     });
+  });
+
+  testWidgets('there is a way back after a jump', (tester) async {
+    await start(tester);
+    await tapAt(tester, 0.9);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(find.textContaining('Back to'), findsNothing);
+    final slider = tester.getRect(find.byType(Slider));
+    Future<void> slideTo(double share) async {
+      await tester.tapAt(slider.centerLeft + Offset(slider.width * share, 0));
+      await settle(tester);
+    }
+
+    await slideTo(0.5);
+    await slideTo(0.8);
+    expect(page(tester), greaterThan(25));
+    await tester.tap(find.text('Back to page 2'));
+    await settle(tester);
+    expect(page(tester), 2);
+    expect(find.textContaining('Back to'), findsNothing);
+
+    // Someone who reads on there wanted the jump.
+    await press(tester, LogicalKeyboardKey.end);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Back to page 2'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.pageUp);
+    }
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(find.textContaining('Back to'), findsNothing);
+  });
+
+  testWidgets('a number leads to its page', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Page 1 of 40'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextFormField), '41');
+    await tester.tap(find.text('Go'));
+    await settle(tester);
+    expect(find.text('Enter a number from 1 to 40'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '30');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(page(tester), 30);
+    expect(find.text('Back to page 1'), findsOneWidget);
   });
 
   testWidgets('the slider has dots only when they fit', (tester) async {
