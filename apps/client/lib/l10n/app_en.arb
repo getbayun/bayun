@@ -1157,7 +1157,7 @@
   "@wifiOnly": {
     "description": "Switch in the settings for downloading."
   },
-  "wifiOnlyHint": "Without Wi-Fi downloads wait, unless the network has no data limit.",
+  "wifiOnlyHint": "Downloads wait until the device has Wi-Fi.",
   "@wifiOnlyHint": {
     "description": "Explains the switch \"Only over Wi-Fi\"."
   },
