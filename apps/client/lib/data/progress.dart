@@ -12,13 +12,20 @@ import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// A work that someone has just stopped reading, with its series.
+/// A work that someone has just stopped reading.
 @immutable
 class ClosedWork {
-  const new({required this.id, required this.series});
+  const new(this.work, {required this.isFinished});
 
-  final String id;
-  final Set<String> series;
+  final FullWork work;
+
+  /// Whether they came to its last page this time.
+  final bool isFinished;
+
+  String get id => work.id;
+
+  /// The IDs of its series.
+  Set<String> get series => {for (final place in work.series) place.seriesId};
 }
 
 /// The last closed work, once the server knows the place in it. Lists that show

@@ -4,6 +4,7 @@ import 'package:bayun/app/router.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/progress.dart';
+import 'package:bayun/data/read_downloads.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +17,8 @@ class BayunApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref
       ..watch(sendingProvider)
-      ..watch(downloadingProvider);
+      ..watch(downloadingProvider)
+      ..watch(deletingReadProvider);
     return MaterialApp.router(
       title: appName,
       theme: bayunTheme(Palette.light),

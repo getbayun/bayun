@@ -59,6 +59,13 @@ class FakeDownloads implements DownloadRepository {
   }
 
   @override
+  Future<void> addNext(FullWork work, int count) =>
+      _ask('add $count after ${work.id}');
+
+  @override
+  Future<void> restart() => _ask('restart');
+
+  @override
   Future<void> pauseAll() => _ask('pause all');
 
   @override

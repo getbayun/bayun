@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
@@ -51,6 +52,11 @@ class SettingsScreen extends ConsumerWidget {
                 OutlinedButton(
                   onPressed: () => context.go(Routes.comicsSettings),
                   child: Text(l10n.comicsSettingsTitle),
+                ),
+              if (ref.watch(downloadRepositoryProvider) != null)
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.downloadSettings),
+                  child: Text(l10n.downloadSettingsTitle),
                 ),
               if (updates != null)
                 OutlinedButton(

@@ -10,9 +10,9 @@ import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/features/reader/reader_controller.dart';
 import 'package:bayun/features/reader/reader_panel.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/shared/choice.dart';
 import 'package:bayun/shared/own_mode_buttons.dart';
 import 'package:bayun/shared/server_problem_text.dart';
-import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,14 +80,14 @@ class _ComicSettings extends ConsumerWidget {
               ? l10n.onAllDevices
               : l10n.inProfileOnAllDevices(profile),
         ),
-        _Choice(
+        Choice(
           label: l10n.readingMode,
           values: readingModes(l10n),
           selected: settings.mode,
           onChanged: (mode) => controller.chooseSettings(mode: mode),
         ),
         if (!reading.isStrip)
-          _Choice(
+          Choice(
             label: l10n.firstPageAlone,
             values: {true: l10n.yes, false: l10n.no},
             selected: settings.firstPageAlone,
@@ -162,13 +162,13 @@ class _DeviceSettings extends ConsumerWidget {
       children: [
         _Heading(l10n.thisDevice, detail: l10n.onlyThisDevice),
         if (!isStrip)
-          _Choice(
+          Choice(
             label: l10n.twoPages,
             values: {true: l10n.automatic, false: l10n.never},
             selected: now.hasPairs,
             onChanged: (value) => change(now.copyWith(hasPairs: value)),
           ),
-        _Choice(
+        Choice(
           label: l10n.pageBackground,
           values: {
             PageBackground.dark: l10n.dark,
@@ -178,7 +178,7 @@ class _DeviceSettings extends ConsumerWidget {
           selected: now.background,
           onChanged: (value) => change(now.copyWith(background: value)),
         ),
-        _Choice(
+        Choice(
           label: l10n.pageAnimation,
           values: yesNo,
           selected: now.isAnimated,
@@ -186,21 +186,21 @@ class _DeviceSettings extends ConsumerWidget {
         ),
         // A strip is always at least as wide as the screen.
         if (isStrip)
-          _Choice(
+          Choice(
             label: l10n.sliderSide,
             values: {true: l10n.leftSide, false: l10n.rightSide},
             selected: now.isSliderLeft,
             onChanged: (value) => change(now.copyWith(isSliderLeft: value)),
           )
         else
-          _Choice(
+          Choice(
             label: l10n.zoomOut,
             values: yesNo,
             selected: now.canZoomOut,
             onChanged: (value) => change(now.copyWith(canZoomOut: value)),
           ),
         if (ref.watch(fullScreenProvider) != null)
-          _Choice(
+          Choice(
             label: l10n.alwaysFullScreen,
             values: yesNo,
             selected: now.isFullScreen,
@@ -236,39 +236,4 @@ class _Heading extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A setting with its name above the buttons.
-class _Choice<T extends Object> extends StatelessWidget {
-  const new({
-    required this.label,
-    required this.values,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final String label;
-  final Map<T, String> values;
-  final T selected;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The buttons say it to a screen reader.
-        ExcludeSemantics(
-          child: Text(label, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        ConnectedButtons(
-          label: label,
-          values: values,
-          selected: selected,
-          onChanged: onChanged,
-        ),
-      ],
-    ),
-  );
 }
