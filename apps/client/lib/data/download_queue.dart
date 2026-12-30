@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
@@ -47,9 +48,6 @@ class DownloadQueue {
   static String thumbnailName(int page) => 'small-$page';
   static const coverName = 'cover';
 
-  /// Says that the server can't give this file, so nobody waits for it.
-  static const _nothing = <int>[];
-
   Directory folderOf(String name) => Directory('${_folder.path}/$name');
 
   Future<void> add({
@@ -61,13 +59,16 @@ class DownloadQueue {
     final same =
         await (_database.select(_downloads)..where(
               (row) =>
-                  row.server.equals(server) & row.rendition.equals(rendition.id),
+                  row.server.equals(server) &
+                  row.rendition.equals(rendition.id),
             ))
             .get();
     if (same.any((row) => row.profile == profile)) return;
     final folder =
         same.firstOrNull?.folder ??
-        '${DateTime.now().microsecondsSinceEpoch}-${rendition.id}';
+        // A new one each time, so that late files of a cancelled download don't
+        // get here.
+        '${clock.now().microsecondsSinceEpoch}-${rendition.id}';
     await _database
         .into(_downloads)
         .insert(
@@ -111,13 +112,11 @@ class DownloadQueue {
         final problem? => DownloadProblem.values.byName(problem),
         null => null,
       },
-      work: FullWork.fromJson(
-        jsonDecode(row.workJson) as Map<String, Object?>,
-      ),
+      work: FullWork.fromJson(jsonDecode(row.workJson) as Map<String, Object?>),
       rendition: rendition,
       pagesReady: state == DownloadState.ready
           ? rendition.pages.length
-          : (await _files(row.folder)).keys
+          : (await _names(row.folder))
                 .where((name) => name.startsWith('page-'))
                 .length,
       bytes: row.bytes,
@@ -134,10 +133,10 @@ class DownloadQueue {
     final parts = <String, DownloadPart>{};
     for (final row in await _waiting(server)) {
       if (parts.length >= count) break;
-      final here = await _files(row.folder);
+      final here = await _names(row.folder);
       final missing = [
         for (final (name, path) in _wanted(_rendition(row)))
-          if (!here.containsKey(name))
+          if (!here.contains(name))
             DownloadPart(
               folder: row.folder,
               name: name,
@@ -150,7 +149,7 @@ class DownloadQueue {
           (other) => other.id.equals(row.id),
           DownloadsCompanion(
             state: Value(DownloadState.ready.name),
-            bytes: Value(here.values.fold(0, (sum, size) => sum + size)),
+            bytes: Value(await _size(row.folder)),
           ),
         );
       }
@@ -174,10 +173,13 @@ class DownloadQueue {
     if (answer != null &&
         (answer.contains('/problems/page-unreadable') ||
             answer.contains('/problems/no-thumbnail'))) {
-      final place = folderOf(folder);
-      // It is gone when someone has cancelled the download.
-      if (place.existsSync()) {
-        await File('${place.path}/$name').writeAsBytes(_nothing);
+      final query = _database.select(_downloads)
+        ..where((row) => row.folder.equals(folder))
+        ..limit(1);
+      // Without one someone has cancelled the download.
+      if (await query.getSingleOrNull() != null) {
+        final file = File('${folderOf(folder).path}/$name');
+        await file.create(recursive: true);
       }
       return;
     }
@@ -223,7 +225,7 @@ class DownloadQueue {
     ),
   );
 
-  Future<void> moveToFront(int id) async => _set(
+  Future<void> moveToFront(int id) async => await _set(
     (row) => row.id.equals(id),
     DownloadsCompanion(
       position: Value(await _position(_downloads.position.min()) - 1),
@@ -231,8 +233,9 @@ class DownloadQueue {
   );
 
   Future<void> remove(int id) async {
-    await (_database.delete(_downloads)..where((row) => row.id.equals(id)))
-        .go();
+    await (_database.delete(
+      _downloads,
+    )..where((row) => row.id.equals(id))).go();
     await sweep();
   }
 
@@ -273,21 +276,30 @@ class DownloadQueue {
   Future<void> _set(
     Expression<bool> Function($DownloadsTable row) which,
     DownloadsCompanion values,
-  ) => (_database.update(_downloads)..where(which)).write(values);
+  ) async {
+    await (_database.update(_downloads)..where(which)).write(values);
+  }
 
   Future<int> _position(Expression<int> which) async {
     final query = _database.selectOnly(_downloads)..addColumns([which]);
     return (await query.getSingle()).read(which) ?? 0;
   }
 
-  /// The files that are here, with their sizes.
-  Future<Map<String, int>> _files(String folder) async {
+  /// The files that are here.
+  Future<Set<String>> _names(String folder) async {
     final place = folderOf(folder);
     if (!place.existsSync()) return const {};
-    return {
-      await for (final file in place.list())
-        if (file is File) file.uri.pathSegments.last: await file.length(),
-    };
+    return {await for (final file in place.list()) file.uri.pathSegments.last};
+  }
+
+  Future<int> _size(String folder) async {
+    final place = folderOf(folder);
+    if (!place.existsSync()) return 0;
+    var size = 0;
+    await for (final file in place.list()) {
+      if (file is File) size += await file.length();
+    }
+    return size;
   }
 
   static Expression<bool> _isOwn(

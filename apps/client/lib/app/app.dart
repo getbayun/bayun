@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/app/router.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
@@ -13,8 +14,9 @@ class BayunApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(sendingProvider);
-    ref.watch(downloadingProvider);
+    ref
+      ..watch(sendingProvider)
+      ..watch(downloadingProvider);
     return MaterialApp.router(
       title: appName,
       theme: bayunTheme(Palette.light),

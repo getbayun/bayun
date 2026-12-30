@@ -2,6 +2,7 @@
 
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ void main() {
     overrides: [
       httpClientProvider.overrideWithValue(server.client),
       connectionStoreProvider.overrideWithValue(store),
+      downloadRepositoryProvider.overrideWithValue(null),
       waitingStoreProvider.overrideWithValue(MemoryWaitingStore()),
       ownServerProvider.overrideWithValue(ownServer),
     ],

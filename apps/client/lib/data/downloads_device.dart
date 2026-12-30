@@ -56,7 +56,8 @@ class DeviceDownloads implements DownloadRepository {
   String get _profile => _connection.profileId!;
 
   @override
-  Future<List<Download>> all() async => (await _queue).all(_server, _profile);
+  Future<List<Download>> all() async =>
+      await (await _queue).all(_server, _profile);
 
   @override
   Future<void> add(String work) => _change((queue) async {
@@ -101,7 +102,7 @@ class DeviceDownloads implements DownloadRepository {
     final running = await FileDownloader().allTasks(group: _group);
     if (running.any((task) => task is LogicalTask)) return;
     await FileDownloader().enqueue(
-      LogicalTask(protocol: _group, group: _group),
+      LogicalTask(protocol: _group, group: _group, priority: 0),
     );
   }
 
@@ -126,6 +127,11 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().configure(
       globalConfig: (Config.checkAvailableSpace, 500),
     );
+    FileDownloader().configureNotificationForGroup(
+      _group,
+      // Android lets a download run as long as it needs only when it is shown.
+      running: const TaskNotification('Bayun', ''),
+    );
     FileDownloader().registerCallbacks(
       group: _group,
       taskStatusCallback: (update) {
@@ -140,6 +146,11 @@ class DeviceDownloads implements DownloadRepository {
       protocol: _group,
       factory: queueHandler,
       registerPlugins: true,
+    );
+    // The queue is in our database, so the package doesn't have to keep one.
+    await FileDownloader().start(
+      doTrackTasks: false,
+      doRescheduleKilledTasks: false,
     );
   }
 }
@@ -168,7 +179,7 @@ class _QueueHandler extends LogicalTaskHandler {
         answer: update.responseBody ?? update.exception?.description,
       );
     }
-    return _next(context, ended: update.task.taskId);
+    return await _next(context, ended: update.task.taskId);
   }
 
   Future<LogicalTaskResponse> _next(
@@ -207,6 +218,8 @@ class _QueueHandler extends LogicalTaskHandler {
     // Which server the token has to belong to.
     metaData: server,
     requiresWiFi: true,
+    // The first priority, so that Android counts it as asked for by a person.
+    priority: 0,
     retries: 2,
     options: TaskOptions(onTaskStart: addToken),
   );
@@ -254,6 +267,6 @@ void _attachPlugins() {
   if (!Platform.isAndroid) return;
   final bridge = JClass.forName('com/getbayun/app/BackgroundPlugins');
   final attach = bridge.staticMethodId('attach', '(J)V');
-  attach(bridge, jvoid.type, [PlatformDispatcher.instance.engineId!]);
+  attach(bridge, jvoid.type, [PlatformDispatcher.instance.engineId]);
   bridge.release();
 }

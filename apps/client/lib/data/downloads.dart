@@ -91,9 +91,7 @@ abstract interface class DownloadRepository {
 }
 
 /// `null` in a browser, which has no downloads.
-final downloadRepositoryProvider = Provider<DownloadRepository?>(
-  openDownloads,
-);
+final downloadRepositoryProvider = Provider<DownloadRepository?>(openDownloads);
 
 /// Goes on with the queue at the start of the app and after signing in.
 final downloadingProvider = Provider<void>((ref) {

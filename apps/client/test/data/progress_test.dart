@@ -6,6 +6,7 @@ import 'package:api_client/models.dart';
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/database.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -38,6 +39,7 @@ void main() {
           savedConnectionProvider.overrideWithValue(
             connection ?? connectedToTavi,
           ),
+          downloadRepositoryProvider.overrideWithValue(null),
           waitingStoreProvider.overrideWithValue(store),
         ],
       );
