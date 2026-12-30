@@ -320,6 +320,22 @@ class DownloadQueue {
   Future<void> pause(String server, String profile, {int? id}) =>
       _stop((row) => _isOwn(row, server, profile, id));
 
+  /// For every profile.
+  Future<void> pauseServer(String server) =>
+      _stop((row) => row.server.equals(server));
+
+  /// How many pages still have to come, in all that waits.
+  Future<int> pagesLeft(String server) async {
+    var left = 0;
+    for (final row in await _waiting(server)) {
+      final here = await _names(row.folder);
+      left += _pages(_rendition(row))
+          .where((page) => !here.contains(page.$1))
+          .length;
+    }
+    return left;
+  }
+
   Future<void> _stop(
     Expression<bool> Function($DownloadsTable row) which, {
     DownloadProblem? problem,
