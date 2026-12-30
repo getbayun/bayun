@@ -263,4 +263,14 @@ void main() {
     );
     expect(problemOf(TaskStatusUpdate(task, TaskStatus.complete)), isNull);
   });
+
+  test('Dart calls the Kotlin code that is there', () {
+    final kotlin = File(
+      'android/app/src/main/kotlin/com/getbayun/app/BayunApplication.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('package com.getbayun.app'));
+    expect(backgroundPlugins, 'com/getbayun/app/BackgroundPlugins');
+    expect(kotlin, contains('object BackgroundPlugins'));
+    expect(kotlin, contains('fun attach(engineId: Long)'));
+  });
 }

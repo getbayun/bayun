@@ -261,11 +261,15 @@ Future<Task?> addToken(Task task) async {
   );
 }
 
+/// In `BayunApplication.kt`.
+@visibleForTesting
+const backgroundPlugins = 'com/getbayun/app/BackgroundPlugins';
+
 /// The downloader calls [addToken] in an engine without plugins, but the token
 /// is in one of them.
 void _attachPlugins() {
   if (!Platform.isAndroid) return;
-  final bridge = JClass.forName('com/getbayun/app/BackgroundPlugins');
+  final bridge = JClass.forName(backgroundPlugins);
   final attach = bridge.staticMethodId('attach', '(J)V');
   attach(bridge, jvoid.type, [PlatformDispatcher.instance.engineId]);
   bridge.release();
