@@ -1,0 +1,24 @@
+name: Early version
+
+on:
+  # No code from the repository runs here, so this trigger is safe.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  start:
+    name: Start the release of Bayun Dev
+    # A pull request from a fork can have a branch called main too.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: early
+    steps:
+      # The workflow there decides itself whether and what to release (ADR-0100).
+      - run: gh workflow run release.yml --repo getbayun/bayun-dev --ref main
+        env:
+          # Only for Actions in bayun-dev. It expires, so the owner renews it.
+          GH_TOKEN: ${{ secrets.BAYUN_DEV_TOKEN }}
