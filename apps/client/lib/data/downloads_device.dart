@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jni/jni.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 DownloadRepository? openDownloads(Ref ref) {
   final downloads = DeviceDownloads(ref);
@@ -23,6 +24,10 @@ DownloadRepository? openDownloads(Ref ref) {
 
 /// Names the queue and its tasks for the downloader.
 const _group = 'downloads';
+
+/// Whether the first download has asked for notifications. Android itself
+/// doesn't tell that from a refusal.
+const _hasAsked = 'downloads_asked_for_notifications';
 
 /// In the private folder of the app.
 const _folder = 'downloads';
@@ -79,8 +84,10 @@ class DeviceDownloads implements DownloadRepository {
     // Without the permission downloads work, but only the app shows them.
     final permissions = FileDownloader().permissions;
     const notifications = PermissionType.notifications;
-    if (await permissions.status(notifications) ==
-        PermissionStatus.undetermined) {
+    final settings = SharedPreferencesAsync();
+    if (await settings.getBool(_hasAsked) != true &&
+        await permissions.status(notifications) != PermissionStatus.granted) {
+      await settings.setBool(_hasAsked, true);
       unawaited(permissions.request(notifications));
     }
   });

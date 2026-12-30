@@ -1131,5 +1131,18 @@
   "signOutDeletesCopies": "Signing out deletes the comics downloaded from this server from this device. Nothing changes on the server.",
   "@signOutDeletesCopies": {
     "description": "Shown before signing out when there are downloads."
+  },
+  "thumbnailsStopped": "the rest hasn't come yet",
+  "@thumbnailsStopped": {
+    "description": "Follows the number of thumbnails on the device, when they are paused or couldn't be downloaded."
+  },
+  "retryThumbnails": "Get the thumbnails again: {title}",
+  "@retryThumbnails": {
+    "description": "Button for a screen reader. Tries to download the missing thumbnails again.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

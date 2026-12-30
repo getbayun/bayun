@@ -101,7 +101,8 @@ class CoverTile extends StatelessWidget {
         children: [
           tile,
           PositionedDirectional(
-            end: padding,
+            // The bookmark is on the other side.
+            start: padding,
             top: padding + coverHeight - kMinInteractiveDimension,
             child: action!,
           ),

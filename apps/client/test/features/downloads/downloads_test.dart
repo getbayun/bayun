@@ -81,7 +81,10 @@ void main() {
     final bar = find.byType(LinearProgressIndicator);
     expect(tester.widget<LinearProgressIndicator>(bar).value, 12 / 40);
     // What still comes is known without opening the series.
-    expect(find.text('2 comics · 1.1 GB\nThumbnails: 9 of 40'), findsOneWidget);
+    expect(
+      find.text('2 comics · 1.1 GB\nThumbnails: 49 of 80'),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(find.byType(ExpansionTile), 200);
     await tester.tap(find.byType(ExpansionTile));
     await tester.pumpAndSettle();
@@ -128,6 +131,29 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     await tester.tap(find.text('Resume'));
     expect(downloads.asked, ['resume all']);
+  });
+
+  testWidgets('tries thumbnails again that did not come', (tester) async {
+    downloads.list = [
+      fakeDownload(
+        1,
+        state: DownloadState.ready,
+        thumbnails: DownloadState.failed,
+        thumbnailsReady: 9,
+        bytes: 1000000,
+      ),
+    ];
+    await start(tester);
+    expect(
+      find.textContaining("9 of 40, the rest hasn't come yet"),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byTooltip('Get the thumbnails again: Senvar, Volume 1'),
+    );
+    expect(downloads.asked, ['resume 1']);
   });
 
   testWidgets('deletes a copy only after a question', (tester) async {

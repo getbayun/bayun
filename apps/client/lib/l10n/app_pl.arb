@@ -213,5 +213,7 @@
   "downloadIsRunning": "{title} pobiera się. Otwórz pobrane.",
   "downloadIsStopped": "Pobieranie zatrzymane: {title}. Otwórz pobrane.",
   "downloadIsReady": "{title} jest na urządzeniu. Otwórz pobrane.",
-  "signOutDeletesCopies": "Wylogowanie usunie z tego urządzenia komiksy pobrane z tego serwera. Na serwerze nic się nie zmieni."
+  "signOutDeletesCopies": "Wylogowanie usunie z tego urządzenia komiksy pobrane z tego serwera. Na serwerze nic się nie zmieni.",
+  "thumbnailsStopped": "reszta jeszcze nie dotarła",
+  "retryThumbnails": "Pobierz miniatury ponownie: {title}"
 }

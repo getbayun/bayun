@@ -246,9 +246,6 @@ class _Series extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final bytes = downloads.fold(0, (sum, one) => sum + (one.bytes ?? 0));
-    final late = downloads
-        .where((one) => one.thumbnails != DownloadState.ready)
-        .toList();
     return _Card(
       child: ExpansionTile(
         shape: const Border(),
@@ -264,7 +261,7 @@ class _Series extends StatelessWidget {
         subtitle: Text(
           [
             '${l10n.comicCount(downloads.length)} · ${_size(l10n, bytes)}',
-            if (late.isNotEmpty) _thumbnails(l10n, late),
+            ?_thumbnails(l10n, downloads),
           ].join('\n'),
         ),
         children: [
@@ -274,15 +271,25 @@ class _Series extends StatelessWidget {
               subtitle: Text(
                 [
                   _size(l10n, one.bytes ?? 0),
-                  if (one.thumbnails != DownloadState.ready)
-                    _thumbnails(l10n, [one]),
+                  ?_thumbnails(l10n, [one]),
                 ].join('\n'),
               ),
               onTap: () => context.go(Routes.readDownload(one.work.id)),
-              trailing: IconButton(
-                tooltip: l10n.deleteDownload(_fullName(l10n, one)),
-                onPressed: () => unawaited(_delete(context, one)),
-                icon: const Icon(Icons.delete_outline),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (one.thumbnails == DownloadState.failed)
+                    IconButton(
+                      tooltip: l10n.retryThumbnails(_fullName(l10n, one)),
+                      onPressed: () => repository.resume(one.id),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  IconButton(
+                    tooltip: l10n.deleteDownload(_fullName(l10n, one)),
+                    onPressed: () => unawaited(_delete(context, one)),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
               ),
             ),
         ],
@@ -339,11 +346,18 @@ String? _name(AppLocalizations l10n, Download download) {
 String _fullName(AppLocalizations l10n, Download download) =>
     [_seriesOf(download), ?_name(l10n, download)].join(', ');
 
-String _thumbnails(AppLocalizations l10n, List<Download> downloads) =>
-    l10n.thumbnailsDownloaded(
-      downloads.fold(0, (sum, one) => sum + one.thumbnailsReady),
-      downloads.fold(0, (sum, one) => sum + one.rendition.pages.length),
-    );
+/// How many thumbnails are here. `null` when all of them are.
+String? _thumbnails(AppLocalizations l10n, List<Download> downloads) {
+  if (downloads.every((one) => one.thumbnails == DownloadState.ready)) {
+    return null;
+  }
+  final count = l10n.thumbnailsDownloaded(
+    downloads.fold(0, (sum, one) => sum + one.thumbnailsReady),
+    downloads.fold(0, (sum, one) => sum + one.rendition.pages.length),
+  );
+  final hasStopped = !downloads.any((one) => one.isMoving);
+  return hasStopped ? '$count, ${l10n.thumbnailsStopped}' : count;
+}
 
 /// Such as "96 MB" or "2.4 GB".
 String _size(AppLocalizations l10n, int bytes) {
