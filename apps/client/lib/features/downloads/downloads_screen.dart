@@ -34,7 +34,18 @@ class DownloadsScreen extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: TopRow(child: ScreenHeading(l10n.downloadsTitle)),
+                child: TopRow(
+                  child: Row(
+                    children: [
+                      Expanded(child: ScreenHeading(l10n.downloadsTitle)),
+                      IconButton(
+                        tooltip: l10n.downloadSettingsTitle,
+                        onPressed: () => context.go(Routes.downloadSettings),
+                        icon: const Icon(Icons.tune),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               ...switch (downloads) {
                 AsyncData(value: []) => [_Text(l10n.downloadsEmpty)],

@@ -10,7 +10,9 @@ import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/open_database.dart';
 import 'package:bayun/data/download_queue.dart';
+import 'package:bayun/data/download_settings.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/screen_settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jni/jni.dart';
@@ -32,9 +34,6 @@ const _hasAsked = 'downloads_asked_for_notifications';
 
 /// In the private folder of the app.
 const _folder = 'downloads';
-
-/// More at the same time gave nothing (ADR-0097).
-const _atOnce = 3;
 
 Future<DownloadQueue> _openQueue() async {
   final support = await getApplicationSupportDirectory();
@@ -91,14 +90,7 @@ class DeviceDownloads implements DownloadRepository {
 
   @override
   Future<void> add(String work) => _change((queue) async {
-    final (server, profile) = (_server, _profile);
-    final opened = await _ref.read(comicRepositoryProvider).open(work);
-    await queue.add(
-      server: server,
-      profile: profile,
-      work: opened.work,
-      rendition: opened.rendition,
-    );
+    await _add(queue, work);
     // Without the permission downloads work, but only the app shows them.
     final permissions = FileDownloader().permissions;
     const notifications = PermissionType.notifications;
@@ -109,6 +101,32 @@ class DeviceDownloads implements DownloadRepository {
       unawaited(permissions.request(notifications));
     }
   });
+
+  /// Says which work it was, with its place in the series.
+  Future<FullWork> _add(DownloadQueue queue, String id) async {
+    final (server, profile) = (_server, _profile);
+    final (:work, :rendition) = await _ref
+        .read(comicRepositoryProvider)
+        .open(id);
+    await queue.add(
+      server: server,
+      profile: profile,
+      work: work,
+      rendition: rendition,
+    );
+    return work;
+  }
+
+  @override
+  Future<void> addNext(FullWork work, int count) async {
+    var last = work;
+    for (var i = 0; i < count; i++) {
+      final next = last.series.firstOrNull?.next;
+      if (next == null) return;
+      // Each one starts at once, so that a lost connection stops only the rest.
+      await _change((queue) async => last = await _add(queue, next.id));
+    }
+  }
 
   @override
   Future<void> pauseAll() => _change((queue) => queue.pause(_server, _profile));
@@ -154,6 +172,12 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().enqueue(
       LogicalTask(protocol: _group, group: _group, priority: 0),
     );
+  }
+
+  @override
+  Future<void> restart() async {
+    await FileDownloader().cancelAll(group: _group);
+    await start();
   }
 
   @override
@@ -246,6 +270,7 @@ class _QueueHandler extends LogicalTaskHandler {
     String? ended,
   }) async {
     final active = {...context.activeSubTaskIds}..remove(ended);
+    final settings = await readDownloadSettings(const ScreenSettingsStore());
     final queue = await _openQueue();
     final server = (await const ConnectionStore().read())?.server.toString();
     final parts = server == null
@@ -253,7 +278,7 @@ class _QueueHandler extends LogicalTaskHandler {
         : await queue.next(
             server,
             active: active,
-            count: _atOnce - active.length,
+            count: settings.atOnce - active.length,
           );
     if (parts.isEmpty && active.isEmpty) {
       await queue.sweep();
@@ -261,12 +286,17 @@ class _QueueHandler extends LogicalTaskHandler {
     }
     return LogicalTaskResponse(
       tasksToEnqueue: [
-        for (final part in parts) LogicalSubTaskRequest(_task(server!, part)),
+        for (final part in parts)
+          LogicalSubTaskRequest(_task(server!, part, settings)),
       ],
     );
   }
 
-  static DownloadTask _task(String server, DownloadPart part) => DownloadTask(
+  static DownloadTask _task(
+    String server,
+    DownloadPart part,
+    DownloadSettings settings,
+  ) => DownloadTask(
     taskId: part.id,
     url: '${part.address}',
     filename: part.name,
@@ -276,7 +306,7 @@ class _QueueHandler extends LogicalTaskHandler {
     headers: {'X-Profile-Id': part.profile, ...ComicRepository.formats},
     // Which server the token has to belong to.
     metaData: server,
-    requiresWiFi: true,
+    requiresWiFi: settings.isWifiOnly,
     // The first priority, so that Android counts it as asked for by a person.
     priority: 0,
     retries: 2,

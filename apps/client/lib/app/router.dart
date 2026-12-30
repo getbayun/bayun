@@ -14,6 +14,7 @@ import 'package:bayun/features/library/library_screen.dart';
 import 'package:bayun/features/library/series_screen.dart';
 import 'package:bayun/features/reader/reader_screen.dart';
 import 'package:bayun/features/settings/comics_settings_screen.dart';
+import 'package:bayun/features/settings/download_settings_screen.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/features/settings/settings_screen.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
@@ -183,6 +184,12 @@ GoRouter _createRouter(
                     path: 'comics',
                     builder: (context, state) => const ComicsSettingsScreen(),
                   ),
+                  if (hasDownloads)
+                    GoRoute(
+                      path: 'downloads',
+                      builder: (context, state) =>
+                          const DownloadSettingsScreen(),
+                    ),
                   GoRoute(
                     path: 'updates',
                     builder: (context, state) => const UpdatesScreen(),

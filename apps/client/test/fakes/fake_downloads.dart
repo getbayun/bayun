@@ -59,6 +59,13 @@ class FakeDownloads implements DownloadRepository {
   }
 
   @override
+  Future<void> addNext(FullWork work, int count) =>
+      _ask('add $count after ${work.id}');
+
+  @override
+  Future<void> restart() => _ask('restart');
+
+  @override
   Future<void> pauseAll() => _ask('pause all');
 
   @override
@@ -121,6 +128,7 @@ Download fakeDownload(
   int pagesReady = 0,
   int thumbnailsReady = 0,
   int? bytes,
+  bool isRead = false,
 }) => Download(
   id: id,
   state: state,
@@ -150,7 +158,7 @@ Download fakeDownload(
     'right_to_left': false,
     'progress': {
       'fraction': 0,
-      'is_read': false,
+      'is_read': isRead,
       'last_finished_at': null,
       'position': null,
       'times_read': 0,

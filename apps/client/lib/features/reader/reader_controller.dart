@@ -4,10 +4,12 @@ import 'dart:async';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/download_settings.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/page_thumbnails.dart';
 import 'package:bayun/data/progress.dart';
+import 'package:bayun/data/read_downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -122,6 +124,9 @@ class ReaderController extends AsyncNotifier<Reading> {
   DownloadRepository? _downloads;
   Sitting? _sitting;
 
+  /// Whether someone came to the last page.
+  bool _isFinished = false;
+
   /// What the server said last.
   AppliedSettings? _savedSettings;
   final _settingsQueue = SaveQueue();
@@ -131,8 +136,10 @@ class ReaderController extends AsyncNotifier<Reading> {
     final comics = ref.watch(comicRepositoryProvider);
     final progress = _progress = ref.watch(progressRepositoryProvider);
     final downloads = _downloads = ref.watch(downloadRepositoryProvider);
+    final open = ref.watch(openWorksProvider)..add(_work);
     Reading? opened;
     ref.onDispose(() {
+      open.remove(_work);
       if (opened case final reading?) _close(progress, downloads, reading);
     });
     final copy = await _copy(downloads);
@@ -150,6 +157,8 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (!ref.mounted || !reading.isSupported) return reading;
     opened = reading;
     _sitting = Sitting(reading.page);
+    _isFinished = reading.pageCount == 1;
+    if (downloads != null) _addNext(downloads, work).ignore();
     progress.savePlace(
       rendition.id,
       reading.page,
@@ -172,6 +181,13 @@ class ReaderController extends AsyncNotifier<Reading> {
     }
   }
 
+  /// Without the server they come the next time.
+  Future<void> _addNext(DownloadRepository downloads, FullWork work) async {
+    final settings = await ref.read(downloadSettingsProvider.future);
+    if (settings.whileReading == 0) return;
+    await downloads.addNext(work, settings.whileReading);
+  }
+
   /// Keeps the last place in the copy. What waits for the server is gone once
   /// it is sent, and the next opening can be without a network again.
   void _remember(DownloadRepository? downloads, Reading reading) {
@@ -183,6 +199,7 @@ class ReaderController extends AsyncNotifier<Reading> {
         index: _sitting!.page,
         type: PositionKind.page,
       ).toJson(),
+      if (_isFinished) 'is_read': true,
       'updated_at': clock.now().toUtc().toIso8601String(),
     });
     downloads
@@ -213,7 +230,9 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (before == null || !before.isSupported || page == before.page) return;
     final id = before.rendition.id;
     if (_sitting!.moveTo(last) case final ended?) _save(_progress, id, ended);
-    _progress.savePlace(id, last, isLast: last == before.pageCount - 1);
+    final isLast = last == before.pageCount - 1;
+    _isFinished |= isLast;
+    _progress.savePlace(id, last, isLast: isLast);
     state = AsyncData(before._withPage(page));
   }
 
@@ -327,12 +346,7 @@ class ReaderController extends AsyncNotifier<Reading> {
     final Reading(:work, :rendition) = reading;
     _remember(downloads, reading);
     if (_sitting?.end() case final ended?) _save(progress, rendition.id, ended);
-    progress.close(
-      ClosedWork(
-        id: work.id,
-        series: {for (final place in work.series) place.seriesId},
-      ),
-    );
+    progress.close(ClosedWork(work, isFinished: _isFinished));
   }
 
   static void _save(ProgressRepository to, String rendition, Sat sat) =>

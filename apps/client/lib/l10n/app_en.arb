@@ -1148,5 +1148,37 @@
   "openDownloads": "Open downloads",
   "@openDownloads": {
     "description": "Button under a message that the server can't be reached. Leads to the comics on this device."
+  },
+  "downloadSettingsTitle": "Download settings",
+  "@downloadSettingsTitle": {
+    "description": "Title of the settings for downloading, and the button that opens them."
+  },
+  "wifiOnly": "Only over Wi-Fi",
+  "@wifiOnly": {
+    "description": "Switch in the settings for downloading."
+  },
+  "wifiOnlyHint": "Downloads wait until the device has Wi-Fi.",
+  "@wifiOnlyHint": {
+    "description": "Explains the switch \"Only over Wi-Fi\"."
+  },
+  "pagesAtOnce": "Pages at the same time",
+  "@pagesAtOnce": {
+    "description": "Setting with the buttons 1, 2, 3, 5 and 10."
+  },
+  "downloadWhileReading": "Download while reading",
+  "@downloadWhileReading": {
+    "description": "Setting with the buttons No, 2, 3, 5 and 10."
+  },
+  "downloadWhileReadingHint": "When you open a comic, this many of the next unread ones in its series are downloaded.",
+  "@downloadWhileReadingHint": {
+    "description": "Explains the setting \"Download while reading\"."
+  },
+  "deleteAfterReading": "Delete after reading",
+  "@deleteAfterReading": {
+    "description": "Setting with the buttons No, 1, 2, 3, 4 and 5."
+  },
+  "deleteAfterReadingHint": "1 is the comic that you have just finished, 2 is the one before it. Earlier ones in the series that you have read are deleted too. Everything stays on the server.",
+  "@deleteAfterReadingHint": {
+    "description": "Explains the setting \"Delete after reading\". It deletes only copies on this device."
   }
 }

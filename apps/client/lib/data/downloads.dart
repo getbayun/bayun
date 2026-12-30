@@ -118,6 +118,10 @@ abstract interface class DownloadRepository {
   /// queue.
   Future<void> add(String work);
 
+  /// Adds the next [count] works in the series of [work] that the profile
+  /// hasn't read.
+  Future<void> addNext(FullWork work, int count);
+
   /// Stops everything that waits.
   Future<void> pauseAll();
   Future<void> resumeAll();
@@ -132,6 +136,9 @@ abstract interface class DownloadRepository {
 
   /// Goes on with what waits, for example after a start of the app.
   Future<void> start();
+
+  /// Begins the downloads that go on now again, with the current settings.
+  Future<void> restart();
 
   /// Stops and deletes the copies from [server], of all profiles.
   Future<void> clear(String server);
