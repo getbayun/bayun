@@ -14,6 +14,7 @@ class BayunApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(sendingProvider);
+    ref.watch(downloadingProvider);
     return MaterialApp.router(
       title: appName,
       theme: bayunTheme(Palette.light),

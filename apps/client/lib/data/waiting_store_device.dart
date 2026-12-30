@@ -1,28 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:bayun/data/database/database.dart';
+import 'package:bayun/data/database/open_database.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 
-WaitingStore openWaitingStore() => DatabaseWaitingStore(
-  AppDatabase(
-    LazyDatabase(() async {
-      final folder = await getApplicationSupportDirectory();
-      return NativeDatabase.createInBackground(
-        File('${folder.path}/bayun.sqlite'),
-        setup: (database) => database
-          ..execute('PRAGMA journal_mode = WAL')
-          // Work in the background will open the same file.
-          ..execute('PRAGMA busy_timeout = 5000'),
-      );
-    }),
-  ),
-);
+WaitingStore openWaitingStore() => DatabaseWaitingStore(appDatabase);
 
 /// Keeps it in the database of the app, so that it outlives the app.
 class DatabaseWaitingStore implements WaitingStore {
