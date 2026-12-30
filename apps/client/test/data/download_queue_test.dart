@@ -99,8 +99,10 @@ void main() {
     arrive(first.first);
     final active = {first[1].id, first[2].id};
     final second = await next(count: 1, active: active);
-    expect(second.single.name, 'small-0');
+    expect(second, isEmpty);
     expect((await all()).single.pagesReady, 1);
+    first.skip(1).forEach(arrive);
+    expect((await next(count: 1)).single.name, 'small-0');
   });
 
   test('a finished download is ready and knows its size', () async {
@@ -112,6 +114,44 @@ void main() {
     expect(ready.pagesReady, 3);
     expect(ready.work.title, 'Volume 12');
     expect(await queue.hasWaiting(server), isFalse);
+  });
+
+  test('is ready with all pages, and thumbnails come after', () async {
+    await add('12');
+    await add('13');
+    (await next()).forEach(arrive);
+    // The pages of the next one come before the thumbnails of this one.
+    final second = await next();
+    expect(second.map((part) => part.name), ['page-0', 'page-1', 'page-2']);
+    var first = (await all()).last;
+    expect(first.state, DownloadState.ready);
+    expect(first.thumbnails, DownloadState.waiting);
+    expect(first.thumbnailsReady, 0);
+    second.forEach(arrive);
+    arrive((await next(count: 1)).single);
+    first = (await all()).firstWhere((one) => one.work.id == '12');
+    expect(first.thumbnailsReady, 1);
+    expect(first.pagesReady, 3);
+    expect(await queue.hasWaiting(server), isTrue);
+  });
+
+  test('thumbnails that do not come break nothing', () async {
+    await add('12');
+    (await next()).forEach(arrive);
+    final part = (await next(count: 1)).single;
+    await queue.failed(server, part.id, DownloadProblem.unreachable);
+    expect(await next(), isEmpty);
+    final comic = (await all()).single;
+    expect(comic.state, DownloadState.ready);
+    expect(comic.problem, isNull);
+    expect(comic.thumbnails, DownloadState.failed);
+    // As the next start of the app does.
+    await queue.retryThumbnails();
+    expect((await next(count: 1)).single.name, 'small-0');
+    await queue.pause(server, tavi);
+    expect(await next(), isEmpty);
+    await queue.resume(server, tavi);
+    expect(await next(), hasLength(3));
   });
 
   test('goes on with what is missing after a break', () async {

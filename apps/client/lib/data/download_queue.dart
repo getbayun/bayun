@@ -79,6 +79,7 @@ class DownloadQueue {
             folder: folder,
             position: await _position(_downloads.position.max()) + 1,
             state: DownloadState.waiting.name,
+            thumbnails: DownloadState.waiting.name,
             workJson: jsonEncode(work.toJson()),
             renditionJson: jsonEncode(rendition.toJson()),
           ),
@@ -105,6 +106,13 @@ class DownloadQueue {
   Future<Download> _download(DownloadRow row) async {
     final rendition = _rendition(row);
     final state = DownloadState.values.byName(row.state);
+    final thumbnails = DownloadState.values.byName(row.thumbnails);
+    final all = rendition.pages.length;
+    final areAllHere =
+        state == DownloadState.ready && thumbnails == DownloadState.ready;
+    final here = areAllHere ? const <String>{} : await _names(row.folder);
+    int count(String start) =>
+        areAllHere ? all : here.where((name) => name.startsWith(start)).length;
     return Download(
       id: row.id,
       state: state,
@@ -114,28 +122,28 @@ class DownloadQueue {
       },
       work: FullWork.fromJson(jsonDecode(row.workJson) as Map<String, Object?>),
       rendition: rendition,
-      pagesReady: state == DownloadState.ready
-          ? rendition.pages.length
-          : (await _names(row.folder))
-                .where((name) => name.startsWith('page-'))
-                .length,
+      pagesReady: count('page-'),
+      thumbnails: thumbnails,
+      thumbnailsReady: count('small-'),
       bytes: row.bytes,
     );
   }
 
   /// The next [count] files to download from [server], without those with the
-  /// IDs in [active].
+  /// IDs in [active]. The pages of every comic come before all thumbnails.
   Future<List<DownloadPart>> next(
     String server, {
     required Set<String> active,
     required int count,
   }) async {
     final parts = <String, DownloadPart>{};
-    for (final row in await _waiting(server)) {
-      if (parts.length >= count) break;
+    Future<bool> addMissing(
+      DownloadRow row,
+      Iterable<(String, String)> wanted,
+    ) async {
       final here = await _names(row.folder);
       final missing = [
-        for (final (name, path) in _wanted(_rendition(row)))
+        for (final (name, path) in wanted)
           if (!here.contains(name))
             DownloadPart(
               folder: row.folder,
@@ -144,19 +152,34 @@ class DownloadQueue {
               profile: row.profile,
             ),
       ];
-      if (missing.isEmpty) {
-        await _set(
-          (other) => other.id.equals(row.id),
-          DownloadsCompanion(
-            state: Value(DownloadState.ready.name),
-            bytes: Value(await _size(row.folder)),
-          ),
-        );
-      }
       for (final part in missing) {
         if (parts.length >= count) break;
         if (!active.contains(part.id)) parts[part.id] = part;
       }
+      return missing.isNotEmpty;
+    }
+
+    for (final row in await _waiting(server)) {
+      if (parts.length >= count) break;
+      if (await addMissing(row, _pages(_rendition(row)))) continue;
+      await _set(
+        (other) => other.id.equals(row.id),
+        DownloadsCompanion(
+          state: Value(DownloadState.ready.name),
+          bytes: Value(await _size(row.folder)),
+        ),
+      );
+    }
+    for (final row in await _waitingForThumbnails(server)) {
+      if (parts.length >= count) break;
+      if (await addMissing(row, _thumbnails(_rendition(row)))) continue;
+      await _set(
+        (other) => other.id.equals(row.id),
+        DownloadsCompanion(
+          thumbnails: Value(DownloadState.ready.name),
+          bytes: Value(await _size(row.folder)),
+        ),
+      );
     }
     return parts.values.toList();
   }
@@ -184,46 +207,85 @@ class DownloadQueue {
       return;
     }
     // Nothing else would come either, so the others don't have to try.
-    final isForAll =
-        problem == DownloadProblem.noSpace ||
-        problem == DownloadProblem.signedOut;
-    await _set(
-      (row) =>
-          row.server.equals(server) &
-          row.state.equals(DownloadState.waiting.name) &
-          (isForAll ? const Constant(true) : row.folder.equals(folder)),
-      DownloadsCompanion(
-        state: Value(
-          (isForAll ? DownloadState.paused : DownloadState.failed).name,
+    if (problem == DownloadProblem.noSpace ||
+        problem == DownloadProblem.signedOut) {
+      return await _stop((row) => row.server.equals(server), problem: problem);
+    }
+    if (name.startsWith('small-')) {
+      return await _change(
+        (row) => row.server.equals(server) & row.folder.equals(folder),
+        (row) => row.thumbnails,
+        from: [DownloadState.waiting],
+        values: DownloadsCompanion(
+          thumbnails: Value(DownloadState.failed.name),
         ),
+      );
+    }
+    await _change(
+      (row) => row.server.equals(server) & row.folder.equals(folder),
+      (row) => row.state,
+      from: [DownloadState.waiting],
+      values: DownloadsCompanion(
+        state: Value(DownloadState.failed.name),
         problem: Value(problem.name),
       ),
     );
   }
 
   Future<bool> hasWaiting(String server) async =>
-      (await _waiting(server)).isNotEmpty;
+      (await _waiting(server)).isNotEmpty ||
+      (await _waitingForThumbnails(server)).isNotEmpty;
 
-  Future<void> pause(String server, String profile, {int? id}) => _set(
-    (row) =>
-        _isOwn(row, server, profile, id) &
-        row.state.equals(DownloadState.waiting.name),
-    DownloadsCompanion(state: Value(DownloadState.paused.name)),
+  /// Tries the thumbnails again that didn't come the last time.
+  Future<void> retryThumbnails() => _change(
+    (row) => const Constant(true),
+    (row) => row.thumbnails,
+    from: [DownloadState.failed],
+    values: DownloadsCompanion(thumbnails: Value(DownloadState.waiting.name)),
   );
 
-  Future<void> resume(String server, String profile, {int? id}) => _set(
-    (row) =>
-        _isOwn(row, server, profile, id) &
-        // Together with the others only those that a pause stopped.
-        row.state.isIn([
-          DownloadState.paused.name,
-          if (id != null) DownloadState.failed.name,
-        ]),
-    DownloadsCompanion(
-      state: Value(DownloadState.waiting.name),
-      problem: const Value(null),
-    ),
-  );
+  Future<void> pause(String server, String profile, {int? id}) =>
+      _stop((row) => _isOwn(row, server, profile, id));
+
+  Future<void> _stop(
+    Expression<bool> Function($DownloadsTable row) which, {
+    DownloadProblem? problem,
+  }) async {
+    await _change(
+      which,
+      (row) => row.state,
+      from: [DownloadState.waiting],
+      values: DownloadsCompanion(
+        state: Value(DownloadState.paused.name),
+        problem: Value(problem?.name),
+      ),
+    );
+    await _change(
+      which,
+      (row) => row.thumbnails,
+      from: [DownloadState.waiting],
+      values: DownloadsCompanion(thumbnails: Value(DownloadState.paused.name)),
+    );
+  }
+
+  Future<void> resume(String server, String profile, {int? id}) async {
+    await _change(
+      (row) => _isOwn(row, server, profile, id),
+      (row) => row.state,
+      // Together with the others only those that a pause stopped.
+      from: [DownloadState.paused, if (id != null) DownloadState.failed],
+      values: DownloadsCompanion(
+        state: Value(DownloadState.waiting.name),
+        problem: const Value(null),
+      ),
+    );
+    await _change(
+      (row) => _isOwn(row, server, profile, id),
+      (row) => row.thumbnails,
+      from: [DownloadState.paused, DownloadState.failed],
+      values: DownloadsCompanion(thumbnails: Value(DownloadState.waiting.name)),
+    );
+  }
 
   Future<void> moveToFront(int id) async => await _set(
     (row) => row.id.equals(id),
@@ -273,6 +335,28 @@ class DownloadQueue {
             ..orderBy([(row) => OrderingTerm.asc(row.position)]))
           .get();
 
+  Future<List<DownloadRow>> _waitingForThumbnails(String server) =>
+      (_database.select(_downloads)
+            ..where(
+              (row) =>
+                  row.server.equals(server) &
+                  row.state.equals(DownloadState.ready.name) &
+                  row.thumbnails.equals(DownloadState.waiting.name),
+            )
+            ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+          .get();
+
+  /// Changes those of [which] whose [state] is one of [from].
+  Future<void> _change(
+    Expression<bool> Function($DownloadsTable row) which,
+    Expression<String> Function($DownloadsTable row) state, {
+    required List<DownloadState> from,
+    required DownloadsCompanion values,
+  }) => _set(
+    (row) => which(row) & state(row).isIn([for (final one in from) one.name]),
+    values,
+  );
+
   Future<void> _set(
     Expression<bool> Function($DownloadsTable row) which,
     DownloadsCompanion values,
@@ -319,16 +403,21 @@ class DownloadQueue {
     jsonDecode(row.renditionJson) as Map<String, Object?>,
   );
 
-  /// The names of all files of [rendition] and where they come from. The pages
-  /// come before their thumbnails, because someone can read without those.
-  static Iterable<(String, String)> _wanted(FullRendition rendition) sync* {
-    final pages = '/api/v1/renditions/${rendition.id}/pages';
+  /// The names of the files that someone needs to read [rendition], and where
+  /// they come from.
+  static Iterable<(String, String)> _pages(FullRendition rendition) sync* {
     if (rendition.cover case final cover?) yield (coverName, cover.large);
     for (var page = 0; page < rendition.pages.length; page++) {
-      yield (pageName(page), '$pages/$page');
-    }
-    for (var page = 0; page < rendition.pages.length; page++) {
-      yield (thumbnailName(page), '$pages/$page/thumbnail');
+      yield (pageName(page), '${_address(rendition)}/$page');
     }
   }
+
+  static Iterable<(String, String)> _thumbnails(FullRendition rendition) sync* {
+    for (var page = 0; page < rendition.pages.length; page++) {
+      yield (thumbnailName(page), '${_address(rendition)}/$page/thumbnail');
+    }
+  }
+
+  static String _address(FullRendition rendition) =>
+      '/api/v1/renditions/${rendition.id}/pages';
 }

@@ -35,6 +35,9 @@ class Downloads extends Table {
   IntColumn get position => integer()();
   TextColumn get state => text()();
 
+  /// The thumbnails come after the pages and have their own state (ADR-0099).
+  TextColumn get thumbnails => text()();
+
   /// Why it stopped.
   TextColumn get problem => text().nullable()();
 
@@ -43,7 +46,7 @@ class Downloads extends Table {
   TextColumn get workJson => text()();
   TextColumn get renditionJson => text()();
 
-  /// How much its files take, when all of them are here.
+  /// How much its files take, when it is ready.
   IntColumn get bytes => integer().nullable()();
 
   @override

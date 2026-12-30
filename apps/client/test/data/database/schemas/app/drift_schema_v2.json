@@ -172,6 +172,16 @@
             "dsl_features": []
           },
           {
+            "name": "thumbnails",
+            "getter_name": "thumbnails",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "problem",
             "getter_name": "problem",
             "moor_type": "string",
@@ -240,7 +250,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"downloads\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"server\" TEXT NOT NULL, \"profile\" TEXT NOT NULL, \"rendition\" TEXT NOT NULL, \"folder\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, \"state\" TEXT NOT NULL, \"problem\" TEXT NULL, \"work_json\" TEXT NOT NULL, \"rendition_json\" TEXT NOT NULL, \"bytes\" INTEGER NULL, UNIQUE (\"server\", \"profile\", \"rendition\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"downloads\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"server\" TEXT NOT NULL, \"profile\" TEXT NOT NULL, \"rendition\" TEXT NOT NULL, \"folder\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, \"state\" TEXT NOT NULL, \"thumbnails\" TEXT NOT NULL, \"problem\" TEXT NULL, \"work_json\" TEXT NOT NULL, \"rendition_json\" TEXT NOT NULL, \"bytes\" INTEGER NULL, UNIQUE (\"server\", \"profile\", \"rendition\"));"
         }
       ]
     }

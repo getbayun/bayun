@@ -45,6 +45,7 @@ final class Schema2 extends i0.VersionedSchema {
         _column_10,
         _column_11,
         _column_12,
+        _column_13,
       ],
       attachedDatabase: database,
     ),
@@ -134,6 +135,8 @@ class Shape1 extends i0.VersionedTable {
       columnsByName['position']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get state =>
       columnsByName['state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get thumbnails =>
+      columnsByName['thumbnails']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get problem =>
       columnsByName['problem']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get workJson =>
@@ -170,13 +173,21 @@ i1.GeneratedColumn<String> _column_8(String aliasedName) =>
     );
 i1.GeneratedColumn<String> _column_9(String aliasedName) =>
     i1.GeneratedColumn<String>(
+      'thumbnails',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_10(String aliasedName) =>
+    i1.GeneratedColumn<String>(
       'problem',
       aliasedName,
       true,
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
-i1.GeneratedColumn<String> _column_10(String aliasedName) =>
+i1.GeneratedColumn<String> _column_11(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'work_json',
       aliasedName,
@@ -184,7 +195,7 @@ i1.GeneratedColumn<String> _column_10(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<String> _column_11(String aliasedName) =>
+i1.GeneratedColumn<String> _column_12(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'rendition_json',
       aliasedName,
@@ -192,7 +203,7 @@ i1.GeneratedColumn<String> _column_11(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<int> _column_12(String aliasedName) =>
+i1.GeneratedColumn<int> _column_13(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'bytes',
       aliasedName,

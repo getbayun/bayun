@@ -151,6 +151,7 @@ class DeviceDownloads implements DownloadRepository {
       factory: queueHandler,
       registerPlugins: true,
     );
+    await (await _queue).retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
       doTrackTasks: false,

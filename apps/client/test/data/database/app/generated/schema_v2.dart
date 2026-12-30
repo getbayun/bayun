@@ -395,6 +395,14 @@ class Downloads extends Table with TableInfo<Downloads, DownloadsData> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<String> thumbnails = GeneratedColumn<String>(
+    'thumbnails',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   late final GeneratedColumn<String> problem = GeneratedColumn<String>(
     'problem',
     aliasedName,
@@ -436,6 +444,7 @@ class Downloads extends Table with TableInfo<Downloads, DownloadsData> {
     folder,
     position,
     state,
+    thumbnails,
     problem,
     workJson,
     renditionJson,
@@ -484,6 +493,10 @@ class Downloads extends Table with TableInfo<Downloads, DownloadsData> {
         DriftSqlType.string,
         data['${effectivePrefix}state'],
       )!,
+      thumbnails: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thumbnails'],
+      )!,
       problem: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}problem'],
@@ -524,6 +537,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
   final String folder;
   final int position;
   final String state;
+  final String thumbnails;
   final String? problem;
   final String workJson;
   final String renditionJson;
@@ -536,6 +550,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
     required this.folder,
     required this.position,
     required this.state,
+    required this.thumbnails,
     this.problem,
     required this.workJson,
     required this.renditionJson,
@@ -551,6 +566,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
     map['folder'] = Variable<String>(folder);
     map['position'] = Variable<int>(position);
     map['state'] = Variable<String>(state);
+    map['thumbnails'] = Variable<String>(thumbnails);
     if (!nullToAbsent || problem != null) {
       map['problem'] = Variable<String>(problem);
     }
@@ -571,6 +587,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
       folder: Value(folder),
       position: Value(position),
       state: Value(state),
+      thumbnails: Value(thumbnails),
       problem: problem == null && nullToAbsent
           ? const Value.absent()
           : Value(problem),
@@ -595,6 +612,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
       folder: serializer.fromJson<String>(json['folder']),
       position: serializer.fromJson<int>(json['position']),
       state: serializer.fromJson<String>(json['state']),
+      thumbnails: serializer.fromJson<String>(json['thumbnails']),
       problem: serializer.fromJson<String?>(json['problem']),
       workJson: serializer.fromJson<String>(json['workJson']),
       renditionJson: serializer.fromJson<String>(json['renditionJson']),
@@ -612,6 +630,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
       'folder': serializer.toJson<String>(folder),
       'position': serializer.toJson<int>(position),
       'state': serializer.toJson<String>(state),
+      'thumbnails': serializer.toJson<String>(thumbnails),
       'problem': serializer.toJson<String?>(problem),
       'workJson': serializer.toJson<String>(workJson),
       'renditionJson': serializer.toJson<String>(renditionJson),
@@ -627,6 +646,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
     String? folder,
     int? position,
     String? state,
+    String? thumbnails,
     Value<String?> problem = const Value.absent(),
     String? workJson,
     String? renditionJson,
@@ -639,6 +659,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
     folder: folder ?? this.folder,
     position: position ?? this.position,
     state: state ?? this.state,
+    thumbnails: thumbnails ?? this.thumbnails,
     problem: problem.present ? problem.value : this.problem,
     workJson: workJson ?? this.workJson,
     renditionJson: renditionJson ?? this.renditionJson,
@@ -653,6 +674,9 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
       folder: data.folder.present ? data.folder.value : this.folder,
       position: data.position.present ? data.position.value : this.position,
       state: data.state.present ? data.state.value : this.state,
+      thumbnails: data.thumbnails.present
+          ? data.thumbnails.value
+          : this.thumbnails,
       problem: data.problem.present ? data.problem.value : this.problem,
       workJson: data.workJson.present ? data.workJson.value : this.workJson,
       renditionJson: data.renditionJson.present
@@ -672,6 +696,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
           ..write('folder: $folder, ')
           ..write('position: $position, ')
           ..write('state: $state, ')
+          ..write('thumbnails: $thumbnails, ')
           ..write('problem: $problem, ')
           ..write('workJson: $workJson, ')
           ..write('renditionJson: $renditionJson, ')
@@ -689,6 +714,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
     folder,
     position,
     state,
+    thumbnails,
     problem,
     workJson,
     renditionJson,
@@ -705,6 +731,7 @@ class DownloadsData extends DataClass implements Insertable<DownloadsData> {
           other.folder == this.folder &&
           other.position == this.position &&
           other.state == this.state &&
+          other.thumbnails == this.thumbnails &&
           other.problem == this.problem &&
           other.workJson == this.workJson &&
           other.renditionJson == this.renditionJson &&
@@ -719,6 +746,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
   final Value<String> folder;
   final Value<int> position;
   final Value<String> state;
+  final Value<String> thumbnails;
   final Value<String?> problem;
   final Value<String> workJson;
   final Value<String> renditionJson;
@@ -731,6 +759,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
     this.folder = const Value.absent(),
     this.position = const Value.absent(),
     this.state = const Value.absent(),
+    this.thumbnails = const Value.absent(),
     this.problem = const Value.absent(),
     this.workJson = const Value.absent(),
     this.renditionJson = const Value.absent(),
@@ -744,6 +773,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
     required String folder,
     required int position,
     required String state,
+    required String thumbnails,
     this.problem = const Value.absent(),
     required String workJson,
     required String renditionJson,
@@ -754,6 +784,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
        folder = Value(folder),
        position = Value(position),
        state = Value(state),
+       thumbnails = Value(thumbnails),
        workJson = Value(workJson),
        renditionJson = Value(renditionJson);
   static Insertable<DownloadsData> custom({
@@ -764,6 +795,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
     Expression<String>? folder,
     Expression<int>? position,
     Expression<String>? state,
+    Expression<String>? thumbnails,
     Expression<String>? problem,
     Expression<String>? workJson,
     Expression<String>? renditionJson,
@@ -777,6 +809,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
       if (folder != null) 'folder': folder,
       if (position != null) 'position': position,
       if (state != null) 'state': state,
+      if (thumbnails != null) 'thumbnails': thumbnails,
       if (problem != null) 'problem': problem,
       if (workJson != null) 'work_json': workJson,
       if (renditionJson != null) 'rendition_json': renditionJson,
@@ -792,6 +825,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
     Value<String>? folder,
     Value<int>? position,
     Value<String>? state,
+    Value<String>? thumbnails,
     Value<String?>? problem,
     Value<String>? workJson,
     Value<String>? renditionJson,
@@ -805,6 +839,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
       folder: folder ?? this.folder,
       position: position ?? this.position,
       state: state ?? this.state,
+      thumbnails: thumbnails ?? this.thumbnails,
       problem: problem ?? this.problem,
       workJson: workJson ?? this.workJson,
       renditionJson: renditionJson ?? this.renditionJson,
@@ -836,6 +871,9 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
     if (state.present) {
       map['state'] = Variable<String>(state.value);
     }
+    if (thumbnails.present) {
+      map['thumbnails'] = Variable<String>(thumbnails.value);
+    }
     if (problem.present) {
       map['problem'] = Variable<String>(problem.value);
     }
@@ -861,6 +899,7 @@ class DownloadsCompanion extends UpdateCompanion<DownloadsData> {
           ..write('folder: $folder, ')
           ..write('position: $position, ')
           ..write('state: $state, ')
+          ..write('thumbnails: $thumbnails, ')
           ..write('problem: $problem, ')
           ..write('workJson: $workJson, ')
           ..write('renditionJson: $renditionJson, ')

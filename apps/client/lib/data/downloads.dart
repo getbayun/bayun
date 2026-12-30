@@ -13,7 +13,7 @@ enum DownloadState {
   paused,
   failed,
 
-  /// All of it is on the device.
+  /// All pages are on the device, or for thumbnails all of those.
   ready,
 }
 
@@ -43,6 +43,8 @@ class Download {
     required this.work,
     required this.rendition,
     required this.pagesReady,
+    required this.thumbnails,
+    required this.thumbnailsReady,
     required this.bytes,
   });
 
@@ -54,6 +56,12 @@ class Download {
 
   /// How many pages are on the device.
   final int pagesReady;
+
+  /// They come from the server after all pages, and someone can read without
+  /// them (ADR-0099). [DownloadState.failed] ones are tried again when the app
+  /// starts.
+  final DownloadState thumbnails;
+  final int thumbnailsReady;
 
   /// How much it takes. `null` until it is ready.
   final int? bytes;
