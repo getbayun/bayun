@@ -29,6 +29,9 @@ class FakeServer {
   bool knowsToken = true;
   bool isOnline = true;
 
+  /// The paths of requests that get no answer.
+  final unreachable = <String>{};
+
   /// The status of every answer, without a problem that Bayun would send.
   int? proxyError;
 
@@ -103,7 +106,9 @@ class FakeServer {
       };
     }
     final isHere = request.url.toString().startsWith('$address/');
-    if (!isOnline || !isHere) throw http.ClientException('no answer');
+    if (!isOnline || !isHere || unreachable.contains(request.url.path)) {
+      throw http.ClientException('no answer');
+    }
     if (proxyError case final status?) return http.Response('<html>', status);
     final path = request.url.path.substring(address.path.length);
     return switch ((request.method, path)) {

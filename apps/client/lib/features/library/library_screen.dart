@@ -69,7 +69,9 @@ class LibraryScreen extends ConsumerWidget {
           if (next.isNotEmpty) SliverToBoxAdapter(child: _Next(next, end: end)),
           SliverLoad(
             items: series,
-            onRetry: () => ref.invalidate(provider),
+            onRetry: () => ref
+              ..invalidate(provider)
+              ..invalidate(nextWorksProvider),
             builder: (list) => SliverMainAxisGroup(
               slivers: [
                 if (list.items.isNotEmpty) ...[
@@ -130,19 +132,25 @@ class _SearchState extends State<_Search> {
     super.dispose();
   }
 
+  /// Whether no other screen covers this one. The address of the router can be
+  /// that of a series that was closed right before a change of the place.
+  bool get _isShown =>
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.of(context)?.isCurrent ?? true) &&
+      (ModalRoute.of(Navigator.of(context).context)?.isCurrent ?? true);
+
   void _searchSoon(String text) {
     _pause?.cancel();
     _pause = Timer(const Duration(milliseconds: 300), () {
       // This screen stays under a series and beside the settings. Someone who
       // went there meanwhile doesn't want to come back.
-      final router = GoRouter.of(context);
-      if (router.state.uri.path != Routes.library) {
+      if (!_isShown) {
         _controller.text = _sent;
         return;
       }
       _sent = text.trim();
       // Without a step in the history of the browser for every letter.
-      Router.neglect(context, () => router.go(Routes.search(_sent)));
+      Router.neglect(context, () => context.go(Routes.search(_sent)));
     });
   }
 
