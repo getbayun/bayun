@@ -400,15 +400,25 @@ DownloadTask _task(
 /// Looks for new chapters, also when the app is closed, and then downloads
 /// what waits (ADR-0097).
 class _LookHandler extends _QueueHandler {
+  /// Android starts every look that is overdue at once, for example after the
+  /// device was off. Two would download the same files and stop each other.
+  static bool _isLooking = false;
+
   /// Android accepts the first one only from an app on the screen.
   @override
   int get _priority => 5;
 
   @override
   Future<LogicalTaskResponse> onStart(LogicalTaskContext context) async {
-    await _look(await const ConnectionStore().read());
-    if (await _queueRuns()) return LogicalTaskResponse.complete(context.task);
-    return await super.onStart(context);
+    if (_isLooking) return LogicalTaskResponse.complete(context.task);
+    _isLooking = true;
+    try {
+      await _look(await const ConnectionStore().read());
+      if (await _queueRuns()) return LogicalTaskResponse.complete(context.task);
+      return await super.onStart(context);
+    } finally {
+      _isLooking = false;
+    }
   }
 
   Future<bool> _queueRuns() async {
