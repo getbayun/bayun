@@ -36,7 +36,7 @@ void main() {
           store,
           LibraryRepository(BayunApi(server.client, baseUrl: server.address)),
         ).look(
-          connection,
+          connection ?? connectedToTavi,
           isInBackground: isInBackground,
           add: add ?? (work) async => added.add(work),
         ),
