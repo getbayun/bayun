@@ -9,6 +9,7 @@ import 'package:bayun/data/downloads.dart';
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show FileImage;
 
 /// One file of a comic.
 @immutable
@@ -111,6 +112,7 @@ class DownloadQueue {
     final areAllHere =
         state == DownloadState.ready && thumbnails == DownloadState.ready;
     final here = areAllHere ? const <String>{} : await _names(row.folder);
+    final cover = File('${folderOf(row.folder).path}/$coverName');
     int count(String start) =>
         areAllHere ? all : here.where((name) => name.startsWith(start)).length;
     return Download(
@@ -126,6 +128,7 @@ class DownloadQueue {
       thumbnails: thumbnails,
       thumbnailsReady: count('small-'),
       bytes: row.bytes,
+      cover: cover.existsSync() ? FileImage(cover) : null,
     );
   }
 
@@ -230,6 +233,13 @@ class DownloadQueue {
         problem: Value(problem.name),
       ),
     );
+  }
+
+  Future<bool> hasAny(String server) async {
+    final query = _database.select(_downloads)
+      ..where((row) => row.server.equals(server))
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
   }
 
   Future<bool> hasWaiting(String server) async =>

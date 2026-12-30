@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jni/jni.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 DownloadRepository? openDownloads(Ref ref) {
   final downloads = DeviceDownloads(ref);
@@ -23,6 +24,10 @@ DownloadRepository? openDownloads(Ref ref) {
 
 /// Names the queue and its tasks for the downloader.
 const _group = 'downloads';
+
+/// Whether the first download has asked for notifications. Android itself
+/// doesn't tell that from a refusal.
+const _hasAsked = 'downloads_asked_for_notifications';
 
 /// In the private folder of the app.
 const _folder = 'downloads';
@@ -60,6 +65,13 @@ class DeviceDownloads implements DownloadRepository {
       await (await _queue).all(_server, _profile);
 
   @override
+  Future<bool> hasAny(String server) async =>
+      await (await _queue).hasAny(server);
+
+  @override
+  int? freeBytes() => Platform.isAndroid ? _freeBytes() : null;
+
+  @override
   Future<void> add(String work) => _change((queue) async {
     final (server, profile) = (_server, _profile);
     final opened = await _ref.read(comicRepositoryProvider).open(work);
@@ -69,6 +81,15 @@ class DeviceDownloads implements DownloadRepository {
       work: opened.work,
       rendition: opened.rendition,
     );
+    // Without the permission downloads work, but only the app shows them.
+    final permissions = FileDownloader().permissions;
+    const notifications = PermissionType.notifications;
+    final settings = SharedPreferencesAsync();
+    if (await settings.getBool(_hasAsked) != true &&
+        await permissions.status(notifications) != PermissionStatus.granted) {
+      await settings.setBool(_hasAsked, true);
+      unawaited(permissions.request(notifications));
+    }
   });
 
   @override
@@ -267,6 +288,19 @@ Future<Task?> addToken(Task task) async {
     headers: {...task.headers, 'Authorization': 'Bearer $token'},
   );
 }
+
+/// Free space on the storage with the private folder of the app.
+int _freeBytes() => using((arena) {
+  final type = JClass.forName('android/os/StatFs')..releasedBy(arena);
+  final path = '/data'.toJString()..releasedBy(arena);
+  final storage = type.constructorId('(Ljava/lang/String;)V')(type, [path])
+    ..releasedBy(arena);
+  return type.instanceMethodId('getAvailableBytes', '()J')(
+    storage,
+    jlong.type,
+    [],
+  );
+});
 
 /// In `BayunApplication.kt`.
 @visibleForTesting

@@ -22,11 +22,15 @@ abstract final class Routes {
   static String read(String work, {String? series, String search = ''}) =>
       _address('${series == null ? '' : '/series/$series'}/read/$work', search);
 
+  /// Reads a work. The way back leads to the downloads.
+  static String readDownload(String work) => '$downloads/read/$work';
+
   static String _address(String path, String search) => Uri(
     path: path,
     queryParameters: search.isEmpty ? null : {'q': search},
   ).toString();
 
+  static const downloads = '/downloads';
   static const settings = '/settings';
   static const addDevice = '/settings/add-device';
   static const updates = '/settings/updates';

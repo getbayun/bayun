@@ -18,6 +18,7 @@ class CoverTile extends StatelessWidget {
     required this.detail,
     this.progress = 0,
     this.onTap,
+    this.action,
     super.key,
   });
 
@@ -35,6 +36,10 @@ class CoverTile extends StatelessWidget {
 
   /// Opens it.
   final VoidCallback? onTap;
+
+  /// A small button on the lower corner of the cover, with its own name for a
+  /// screen reader.
+  final Widget? action;
 
   /// The space around the cover and the text, inside the highlight. To stand in
   /// line with a heading, a tile has to start this much before it.
@@ -85,10 +90,23 @@ class CoverTile extends StatelessWidget {
       final coverHeight = coverHeightAt(constraints.maxWidth);
       // The titles of a row stand on one line. The highlight wraps only what is
       // there, so a lower cover leaves no empty space inside it.
-      return Baseline(
+      final tile = Baseline(
         baseline: padding + coverHeight + _space + _titleBaseline(context),
         baselineType: TextBaseline.alphabetic,
         child: _content(context, coverHeight),
+      );
+      if (action == null) return tile;
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          tile,
+          PositionedDirectional(
+            // The bookmark is on the other side.
+            start: padding,
+            top: padding + coverHeight - kMinInteractiveDimension,
+            child: action!,
+          ),
+        ],
       );
     },
   );

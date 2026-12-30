@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
 import 'package:api_client/models.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/downloads_device.dart'
     if (dart.library.js_interop) 'package:bayun/data/downloads_web.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show ImageProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum DownloadState {
@@ -46,6 +49,7 @@ class Download {
     required this.thumbnails,
     required this.thumbnailsReady,
     required this.bytes,
+    this.cover,
   });
 
   final int id;
@@ -65,6 +69,14 @@ class Download {
 
   /// How much it takes. `null` until it is ready.
   final int? bytes;
+
+  /// From the device. `null` when it isn't here yet or there is none.
+  final ImageProvider? cover;
+
+  /// Whether something of it still has to come and nothing stops it.
+  bool get isMoving =>
+      state == DownloadState.waiting ||
+      (state == DownloadState.ready && thumbnails == DownloadState.waiting);
 }
 
 /// Comics on this device (ADR-0097). Nothing here changes a file on the server.
@@ -74,6 +86,12 @@ abstract interface class DownloadRepository {
 
   /// Something has changed, so [all] can say something new.
   Stream<void> get changes;
+
+  /// Whether any profile has something from [server].
+  Future<bool> hasAny(String server);
+
+  /// How much space the device has left. `null` when it doesn't say.
+  int? freeBytes();
 
   /// Adds the rendition of [work] that the reader would open to the end of the
   /// queue.
@@ -100,6 +118,47 @@ abstract interface class DownloadRepository {
 
 /// `null` in a browser, which has no downloads.
 final downloadRepositoryProvider = Provider<DownloadRepository?>(openDownloads);
+
+/// The downloads of the current profile, in the order of
+/// [DownloadRepository.all].
+/// Empty in a browser.
+final AsyncNotifierProvider<DownloadsController, List<Download>>
+downloadsProvider = AsyncNotifierProvider.autoDispose(DownloadsController.new);
+
+class DownloadsController extends AsyncNotifier<List<Download>> {
+  Timer? _next;
+
+  @override
+  Future<List<Download>> build() async {
+    final downloads = ref.watch(downloadRepositoryProvider);
+    final profile = ref.watch(connectionProvider)?.profileId;
+    if (downloads == null || profile == null) return const [];
+    final changes = downloads.changes.listen((_) => unawaited(_refresh()));
+    ref
+      ..onDispose(changes.cancel)
+      ..onDispose(() => _next?.cancel());
+    return await _load(downloads);
+  }
+
+  Future<List<Download>> _load(DownloadRepository downloads) async {
+    final all = await downloads.all();
+    if (!ref.mounted) return all;
+    _next?.cancel();
+    // The work in the background changes the files and the database without
+    // telling the app.
+    if (all.any((one) => one.isMoving)) {
+      _next = Timer(const Duration(seconds: 1), () => unawaited(_refresh()));
+    }
+    return all;
+  }
+
+  Future<void> _refresh() async {
+    // Signing out can come first.
+    if (ref.read(connectionProvider)?.profileId == null) return;
+    final all = await _load(ref.read(downloadRepositoryProvider)!);
+    if (ref.mounted) state = AsyncData(all);
+  }
+}
 
 /// Goes on with the queue at the start of the app and after signing in.
 final downloadingProvider = Provider<void>((ref) {

@@ -923,5 +923,226 @@
   "comicsSettingsHint": "Each library has its own way of reading. A series can have another one: choose it on its page or in the reader. Automatic does what the file says, and without that goes from left to right.",
   "@comicsSettingsHint": {
     "description": "Explains the settings of comics in each library."
+  },
+  "downloadsTitle": "Downloads",
+  "@downloadsTitle": {
+    "description": "The place with comics on this device."
+  },
+  "downloadsEmpty": "Nothing is on this device yet. Open a series and choose the arrow on a cover.",
+  "@downloadsEmpty": {
+    "description": "Shown when there are no downloads."
+  },
+  "downloadsSpace": "{used} on this device, {free} free",
+  "@downloadsSpace": {
+    "description": "How much the downloads take. Sizes such as 2.4 GB.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsQueue": "Queue",
+  "@downloadsQueue": {
+    "description": "Heading above comics that are being downloaded."
+  },
+  "downloadsReady": "Ready",
+  "@downloadsReady": {
+    "description": "Heading above comics that can be read without a network."
+  },
+  "pauseDownloads": "Pause",
+  "@pauseDownloads": {
+    "description": "Pauses all downloads."
+  },
+  "resumeDownloads": "Resume",
+  "@resumeDownloads": {
+    "description": "Goes on with all paused downloads."
+  },
+  "pauseDownload": "Pause: {title}",
+  "@pauseDownload": {
+    "description": "Button for a screen reader. Pauses one download.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "resumeDownload": "Resume: {title}",
+  "@resumeDownload": {
+    "description": "Button for a screen reader. Goes on with one paused download.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "retryDownload": "Try again: {title}",
+  "@retryDownload": {
+    "description": "Button for a screen reader. Tries a failed download again.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFirst": "Move to the front: {title}",
+  "@downloadFirst": {
+    "description": "Button for a screen reader. Downloads this comic before the others.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelDownload": "Cancel: {title}",
+  "@cancelDownload": {
+    "description": "Button for a screen reader. Takes a comic out of the queue.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadWaits": "Waits",
+  "@downloadWaits": {
+    "description": "State of a comic in the queue."
+  },
+  "downloadPaused": "Paused",
+  "@downloadPaused": {
+    "description": "State of a comic in the queue."
+  },
+  "pagesDownloaded": "{done} of {count, plural, =1{1 page} other{{count} pages}}",
+  "@pagesDownloaded": {
+    "description": "How many pages of a comic are on the device.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "thumbnailsDownloaded": "Thumbnails: {done} of {count}",
+  "@thumbnailsDownloaded": {
+    "description": "How many small images of pages are on the device. The comic can be read already.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadNoSpace": "Less than 500 MB is free on this device",
+  "@downloadNoSpace": {
+    "description": "Why the downloads were paused."
+  },
+  "downloadSignedOut": "The server asks to sign in again",
+  "@downloadSignedOut": {
+    "description": "Why the downloads were paused."
+  },
+  "downloadNotFound": "The server doesn't have it any more",
+  "@downloadNotFound": {
+    "description": "Why a download failed."
+  },
+  "downloadUnreachable": "The server didn't answer after three tries",
+  "@downloadUnreachable": {
+    "description": "Why a download failed."
+  },
+  "downloadFailed": "It didn't work after three tries",
+  "@downloadFailed": {
+    "description": "Why a download failed, without a known reason."
+  },
+  "deleteDownload": "Delete from this device: {title}",
+  "@deleteDownload": {
+    "description": "Button for a screen reader. Deletes the copy on the device.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteDownloadTitle": "Delete from this device?",
+  "@deleteDownloadTitle": {
+    "description": "Question before deleting the copy on the device."
+  },
+  "deleteDownloadText": "{title} stays on the server. You can download it again.",
+  "@deleteDownloadText": {
+    "description": "Explains the deletion of the copy on the device.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Button that confirms the deletion of the copy on the device."
+  },
+  "download": "Download: {title}",
+  "@download": {
+    "description": "Button on a cover, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadIsWaiting": "{title} waits for downloading. Open downloads.",
+  "@downloadIsWaiting": {
+    "description": "Button on a cover, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadIsRunning": "{title} is being downloaded. Open downloads.",
+  "@downloadIsRunning": {
+    "description": "Button on a cover, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadIsStopped": "The download of {title} has stopped. Open downloads.",
+  "@downloadIsStopped": {
+    "description": "Button on a cover, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadIsReady": "{title} is on this device. Open downloads.",
+  "@downloadIsReady": {
+    "description": "Button on a cover, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutDeletesCopies": "Signing out deletes the comics downloaded from this server from this device. Nothing changes on the server.",
+  "@signOutDeletesCopies": {
+    "description": "Shown before signing out when there are downloads."
+  },
+  "thumbnailsStopped": "the rest hasn't come yet",
+  "@thumbnailsStopped": {
+    "description": "Follows the number of thumbnails on the device, when they are paused or couldn't be downloaded."
+  },
+  "retryThumbnails": "Get the thumbnails again: {title}",
+  "@retryThumbnails": {
+    "description": "Button for a screen reader. Tries to download the missing thumbnails again.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }
