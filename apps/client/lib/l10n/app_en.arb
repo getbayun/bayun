@@ -1180,5 +1180,17 @@
   "deleteAfterReadingHint": "1 is the comic that you have just finished, 2 is the one before it. Earlier ones in the series that you have read are deleted too. Everything stays on the server.",
   "@deleteAfterReadingHint": {
     "description": "Explains the setting \"Delete after reading\". It deletes only copies on this device."
+  },
+  "downloadsWaitForWifi": "No Wi-Fi. Downloads are waiting and go on by themselves once it is back.",
+  "@downloadsWaitForWifi": {
+    "description": "Over the queue of downloads, when only Wi-Fi is allowed and the device has none."
+  },
+  "downloadsWaitForNetwork": "No network. Downloads are waiting and go on by themselves once it is back.",
+  "@downloadsWaitForNetwork": {
+    "description": "Over the queue of downloads, when the device has no network."
+  },
+  "changeWifiOnly": "Change the settings",
+  "@changeWifiOnly": {
+    "description": "Button under \"No Wi-Fi\", when the device has another network. It opens the settings for downloading."
   }
 }

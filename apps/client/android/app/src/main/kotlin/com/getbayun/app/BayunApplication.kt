@@ -1,6 +1,9 @@
 package com.getbayun.app
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.annotation.Keep
 import com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin
 import io.flutter.embedding.engine.FlutterEngine
@@ -9,8 +12,28 @@ import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
 class BayunApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ThisDevice.app = this
         // Its class loads the library that Dart calls Kotlin with. Without a screen nothing else would.
         Class.forName("com.github.dart_lang.jni.JniPlugin")
+    }
+}
+
+/** What Dart has to know about the device. Called by `downloads_device.dart`. */
+@Keep
+object ThisDevice {
+    internal lateinit var app: Context
+
+    /** The name of a `DeviceNetwork` in Dart. */
+    @Keep
+    @JvmStatic
+    fun network(): String {
+        val networks = app.getSystemService(ConnectivityManager::class.java)
+        val now = networks.getNetworkCapabilities(networks.activeNetwork)
+        return when {
+            now == null -> "none"
+            now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            else -> "other"
+        }
     }
 }
 

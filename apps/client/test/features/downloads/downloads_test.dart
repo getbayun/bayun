@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:design/design.dart';
@@ -90,6 +91,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('400 MB\nThumbnails: 9 of 40'), findsOneWidget);
     expect(find.text('700 MB'), findsOneWidget);
+  });
+
+  testWidgets('says that it waits for Wi-Fi, and stops when that is back', (
+    tester,
+  ) async {
+    final wifi = find.textContaining('No Wi-Fi.');
+    downloads
+      ..list = mixed()
+      ..connected = DeviceNetwork.other;
+    await start(tester);
+    expect(wifi, findsOneWidget);
+    expect(tester.getSemantics(wifi), isSemantics(isLiveRegion: true));
+    downloads.connected = DeviceNetwork.none;
+    await tester.pump(const Duration(seconds: 2));
+    expect(wifi, findsOneWidget);
+    // Other settings don't help without any network.
+    expect(find.text('Change the settings'), findsNothing);
+    downloads.connected = DeviceNetwork.wifi;
+    await tester.pump(const Duration(seconds: 2));
+    expect(wifi, findsNothing);
+  });
+
+  testWidgets('leads to the settings when only Wi-Fi is missing', (
+    tester,
+  ) async {
+    downloads
+      ..list = mixed()
+      ..connected = DeviceNetwork.other;
+    await start(tester);
+    await tester.tap(find.text('Change the settings'));
+    await tester.pumpAndSettle();
+    expect(addressOf(tester), '/settings/downloads');
+  });
+
+  testWidgets('says nothing about Wi-Fi when nothing would move', (
+    tester,
+  ) async {
+    downloads
+      ..list = [fakeDownload(1, state: DownloadState.paused)]
+      ..connected = DeviceNetwork.none;
+    await start(tester);
+    expect(find.textContaining('No Wi-Fi.'), findsNothing);
   });
 
   testWidgets('follows the download while it goes on', (tester) async {
