@@ -34,7 +34,7 @@ void main() {
   });
 
   test('leaves out a very large page and a damaged one', () async {
-    expect(await shrinkPage(await picture(3000, 4100)), isNull);
+    expect(await shrinkPage(await picture(4000, 5100)), isNull);
     expect(await shrinkPage(Uint8List.fromList([1, 2, 3])), isNull);
     expect(await shrinkPage(Uint8List(0)), isNull);
   });

@@ -107,7 +107,7 @@ class PageThumbnails {
 const _width = 240;
 
 /// A larger page has too many pixels to be decoded only for a small image.
-const _mostPixels = 12000000;
+const _mostPixels = 20000000;
 
 /// A small PNG of the page in [file]. `null` for a very large page, and for a
 /// damaged one.
