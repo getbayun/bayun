@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:design/src/palette.dart';
+import 'package:design/src/shown_back_transitions.dart';
 import 'package:m3e/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,12 @@ ThemeData bayunTheme(Palette palette) {
     typography: Typography.material2025(
       colorScheme: colors,
       typeface: _typeface,
+    ),
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        ...const PageTransitionsTheme().builders,
+        TargetPlatform.android: const ShownBackTransitionsBuilder(),
+      },
     ),
     inputDecorationTheme: expressiveTextFieldTheme(colors),
     elevatedButtonTheme: const ElevatedButtonThemeData(variant: expressive),
