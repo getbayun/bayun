@@ -2,6 +2,7 @@
 
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/data/server.dart';
@@ -65,6 +66,8 @@ Future<void> startApp(
           screenSettings ?? FakeScreenSettingsStore(),
         ),
         waitingStoreProvider.overrideWithValue(waiting ?? MemoryWaitingStore()),
+        // The package works only on a device.
+        downloadRepositoryProvider.overrideWithValue(null),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),

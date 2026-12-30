@@ -37,7 +37,7 @@ class ComicRepository {
 
   /// What Flutter shows on every system. The server converts other pages when
   /// it can (ADR-0095).
-  static const _formats = {'X-Bayun-Formats': 'jpeg, png, webp, gif'};
+  static const formats = {'X-Bayun-Formats': 'jpeg, png, webp, gif'};
 
   /// Opens the rendition that was read last, or else the oldest one, whose
   /// cover the lists show.
@@ -82,7 +82,7 @@ class ComicRepository {
 
   Future<Uint8List> _download(Uri address) async {
     try {
-      final page = await _client.get(address, headers: _formats);
+      final page = await _client.get(address, headers: formats);
       return page.bodyBytes;
     } catch (_) {
       unawaited(_files.remove(address));

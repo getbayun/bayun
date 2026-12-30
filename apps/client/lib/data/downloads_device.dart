@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:background_downloader/background_downloader.dart';
+import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/database/open_database.dart';
+import 'package:bayun/data/download_queue.dart';
+import 'package:bayun/data/downloads.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jni/jni.dart';
+import 'package:path_provider/path_provider.dart';
+
+DownloadRepository? openDownloads(Ref ref) {
+  final downloads = DeviceDownloads(ref);
+  ref.onDispose(downloads.close);
+  return downloads;
+}
+
+/// Names the queue and its tasks for the downloader.
+const _group = 'downloads';
+
+/// In the private folder of the app.
+const _folder = 'downloads';
+
+/// More at the same time gave nothing (ADR-0097).
+const _atOnce = 3;
+
+Future<DownloadQueue> _openQueue() async {
+  final support = await getApplicationSupportDirectory();
+  return DownloadQueue(appDatabase, Directory('${support.path}/$_folder'));
+}
+
+/// One task of the downloader stands for the whole queue. [_QueueHandler] hands
+/// out the files, also when the app is closed. Pausing, cancelling and the
+/// order are only changes in the database.
+class DeviceDownloads implements DownloadRepository {
+  new(this._ref);
+
+  final Ref _ref;
+  final _changes = StreamController<void>.broadcast();
+  final Future<DownloadQueue> _queue = _openQueue();
+  Future<void>? _prepared;
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  void close() => unawaited(_changes.close());
+
+  Connection get _connection => _ref.read(connectionProvider)!;
+  String get _server => _connection.server.toString();
+  String get _profile => _connection.profileId!;
+
+  @override
+  Future<List<Download>> all() async =>
+      await (await _queue).all(_server, _profile);
+
+  @override
+  Future<void> add(String work) => _change((queue) async {
+    final (server, profile) = (_server, _profile);
+    final opened = await _ref.read(comicRepositoryProvider).open(work);
+    await queue.add(
+      server: server,
+      profile: profile,
+      work: opened.work,
+      rendition: opened.rendition,
+    );
+  });
+
+  @override
+  Future<void> pauseAll() => _change((queue) => queue.pause(_server, _profile));
+
+  @override
+  Future<void> resumeAll() =>
+      _change((queue) => queue.resume(_server, _profile));
+
+  @override
+  Future<void> pause(int id) =>
+      _change((queue) => queue.pause(_server, _profile, id: id));
+
+  @override
+  Future<void> resume(int id) =>
+      _change((queue) => queue.resume(_server, _profile, id: id));
+
+  @override
+  Future<void> moveToFront(int id) => _change((queue) => queue.moveToFront(id));
+
+  @override
+  Future<void> remove(int id) => _change((queue) => queue.remove(id));
+
+  @override
+  Future<void> start() async {
+    await (_prepared ??= _prepare());
+    final connection = _ref.read(connectionProvider);
+    if (connection == null) return;
+    final queue = await _queue;
+    if (!await queue.hasWaiting(connection.server.toString())) return;
+    final running = await FileDownloader().allTasks(group: _group);
+    if (running.any((task) => task is LogicalTask)) return;
+    await FileDownloader().enqueue(
+      LogicalTask(protocol: _group, group: _group, priority: 0),
+    );
+  }
+
+  @override
+  Future<void> clear(String server) async {
+    final queue = await _queue;
+    // Without its rows nothing can start the queue again meanwhile.
+    await queue.clear(server);
+    await FileDownloader().cancelAll(group: _group);
+    // A file that came between the two.
+    await queue.sweep();
+    _tell();
+  }
+
+  Future<void> _change(Future<void> Function(DownloadQueue queue) what) async {
+    await what(await _queue);
+    _tell();
+    await start();
+  }
+
+  void _tell() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  Future<void> _prepare() async {
+    await FileDownloader().configure(
+      globalConfig: (Config.checkAvailableSpace, 500),
+    );
+    FileDownloader().configureNotificationForGroup(
+      _group,
+      // Android lets a download run as long as it needs only when it is shown.
+      running: const TaskNotification('Bayun', ''),
+    );
+    FileDownloader().registerCallbacks(
+      group: _group,
+      taskStatusCallback: (update) {
+        _tell();
+        // Something could have come to the queue just when it ended.
+        if (update.task is LogicalTask && update.status.isFinalState) {
+          unawaited(start());
+        }
+      },
+    );
+    await FileDownloader().registerLogicalTaskHandler(
+      protocol: _group,
+      factory: queueHandler,
+      registerPlugins: true,
+    );
+    await (await _queue).retryThumbnails();
+    // The queue is in our database, so the package doesn't have to keep one.
+    await FileDownloader().start(
+      doTrackTasks: false,
+      doRescheduleKilledTasks: false,
+    );
+  }
+}
+
+@pragma('vm:entry-point')
+LogicalTaskHandler queueHandler() => _QueueHandler();
+
+/// Runs without the app, so it reads everything from the device each time.
+class _QueueHandler extends LogicalTaskHandler {
+  @override
+  Future<LogicalTaskResponse> onStart(LogicalTaskContext context) =>
+      _next(context);
+
+  @override
+  Future<LogicalTaskResponse> onSubTaskStatusUpdate(
+    LogicalTaskContext context,
+    TaskStatusUpdate update,
+  ) async {
+    if (!update.status.isFinalState) return const LogicalTaskResponse();
+    final problem = problemOf(update);
+    if (problem != null) {
+      await (await _openQueue()).failed(
+        update.task.metaData,
+        update.task.taskId,
+        problem,
+        answer: update.responseBody ?? update.exception?.description,
+      );
+    }
+    return await _next(context, ended: update.task.taskId);
+  }
+
+  Future<LogicalTaskResponse> _next(
+    LogicalTaskContext context, {
+    String? ended,
+  }) async {
+    final active = {...context.activeSubTaskIds}..remove(ended);
+    final queue = await _openQueue();
+    final server = (await const ConnectionStore().read())?.server.toString();
+    final parts = server == null
+        ? const <DownloadPart>[]
+        : await queue.next(
+            server,
+            active: active,
+            count: _atOnce - active.length,
+          );
+    if (parts.isEmpty && active.isEmpty) {
+      await queue.sweep();
+      return LogicalTaskResponse.complete(context.task);
+    }
+    return LogicalTaskResponse(
+      tasksToEnqueue: [
+        for (final part in parts) LogicalSubTaskRequest(_task(server!, part)),
+      ],
+    );
+  }
+
+  static DownloadTask _task(String server, DownloadPart part) => DownloadTask(
+    taskId: part.id,
+    url: '${part.address}',
+    filename: part.name,
+    directory: '$_folder/${part.folder}',
+    baseDirectory: BaseDirectory.applicationSupport,
+    group: _group,
+    headers: {'X-Profile-Id': part.profile, ...ComicRepository.formats},
+    // Which server the token has to belong to.
+    metaData: server,
+    requiresWiFi: true,
+    // The first priority, so that Android counts it as asked for by a person.
+    priority: 0,
+    retries: 2,
+    options: TaskOptions(onTaskStart: addToken),
+  );
+}
+
+/// What went wrong. `null` when nothing did, or when someone cancelled it.
+@visibleForTesting
+DownloadProblem? problemOf(TaskStatusUpdate update) => switch (update.status) {
+  TaskStatus.notFound => DownloadProblem.notFound,
+  TaskStatus.failed => switch (update.exception) {
+    TaskFileSystemException(:final description)
+        when description.startsWith('Insufficient space') =>
+      DownloadProblem.noSpace,
+    // Without a problem from Bayun, a proxy can be asking for a password.
+    TaskHttpException(httpResponseCode: 401)
+        when update.responseBody?.contains('/problems/') ?? false =>
+      DownloadProblem.signedOut,
+    TaskHttpException(httpResponseCode: 502 || 503 || 504) ||
+    TaskConnectionException() ||
+    // On Android also a connection that broke.
+    TaskFileSystemException() => DownloadProblem.unreachable,
+    _ => DownloadProblem.unknown,
+  },
+  _ => null,
+};
+
+/// Adds the token just before a download, so that the downloader never saves
+/// it with the queue (ADR-0097).
+@pragma('vm:entry-point')
+Future<Task?> addToken(Task task) async {
+  _attachPlugins();
+  final connection = await const ConnectionStore().read();
+  final token = connection?.token;
+  // The device can be connected to another server by now, which must not get
+  // here. Without the token the server refuses.
+  if (token == null || connection!.server.toString() != task.metaData) {
+    return null;
+  }
+  return task.copyWith(
+    headers: {...task.headers, 'Authorization': 'Bearer $token'},
+  );
+}
+
+/// In `BayunApplication.kt`.
+@visibleForTesting
+const backgroundPlugins = 'com/getbayun/app/BackgroundPlugins';
+
+/// The downloader calls [addToken] in an engine without plugins, but the token
+/// is in one of them.
+void _attachPlugins() {
+  if (!Platform.isAndroid) return;
+  final bridge = JClass.forName(backgroundPlugins);
+  final attach = bridge.staticMethodId('attach', '(J)V');
+  attach(bridge, jvoid.type, [PlatformDispatcher.instance.engineId]);
+  bridge.release();
+}

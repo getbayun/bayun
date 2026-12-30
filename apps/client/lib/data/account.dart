@@ -2,6 +2,7 @@
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -67,8 +68,10 @@ class AccountRepository {
 
   /// Forgets [connection] and everything of its server on this device.
   Future<void> forget(Connection connection) async {
+    final server = connection.server.toString();
     try {
-      await _ref.read(waitingStoreProvider).clear(connection.server.toString());
+      await _ref.read(waitingStoreProvider).clear(server);
+      await _ref.read(downloadRepositoryProvider)?.clear(server);
     } finally {
       await _ref.read(connectionProvider.notifier).forget();
     }
