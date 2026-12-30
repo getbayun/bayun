@@ -219,7 +219,7 @@
   "openDownloads": "Otwórz pobrane",
   "downloadSettingsTitle": "Ustawienia pobierania",
   "wifiOnly": "Tylko przez Wi-Fi",
-  "wifiOnlyHint": "Bez niego pobieranie czeka, chyba że sieć nie ma limitu danych.",
+  "wifiOnlyHint": "Bez Wi-Fi pobieranie czeka, chyba że sieć nie ma limitu danych.",
   "pagesAtOnce": "Strony pobierane naraz",
   "downloadWhileReading": "Pobieraj podczas czytania",
   "downloadWhileReadingHint": "Po otwarciu komiksu pobierze się tyle następnych nieprzeczytanych z tej serii.",
