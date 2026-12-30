@@ -37,6 +37,7 @@ bool isAllowedPackage(String from, String package) =>
       'api_client',
       'app_installer',
       'background_downloader',
+      'drift',
     }.contains(package.split('/').first);
 
 void main() {

@@ -2,6 +2,7 @@
 
 import 'package:bayun/app/router.dart';
 import 'package:bayun/data/flavor.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,16 +12,19 @@ class BayunApp extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: appName,
-    theme: bayunTheme(Palette.light),
-    darkTheme: bayunTheme(Palette.dark),
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      ...GlobalMaterialLocalizations.delegates,
-    ],
-    supportedLocales: AppLocalizations.supportedLocales,
-    routerConfig: ref.watch(routerProvider),
-    builder: (context, child) => FocusRing(child: child!),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(sendingProvider);
+    return MaterialApp.router(
+      title: appName,
+      theme: bayunTheme(Palette.light),
+      darkTheme: bayunTheme(Palette.dark),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => FocusRing(child: child!),
+    );
+  }
 }

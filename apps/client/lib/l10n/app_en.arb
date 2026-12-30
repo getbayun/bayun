@@ -125,6 +125,10 @@
   "@signOutFailed": {
     "description": "Shown when the server couldn't be told that the device is signed out."
   },
+  "signOutLosesReading": "Some places and the history of some reading are only on this device. If you sign out now, this information will be lost.",
+  "@signOutLosesReading": {
+    "description": "Before signing out, when the server doesn't know everything yet. Below is a button to sign out anyway."
+  },
   "connectedServer": "Server",
   "@connectedServer": {
     "description": "Label before the address of the connected server."

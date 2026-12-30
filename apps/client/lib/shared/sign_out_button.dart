@@ -8,7 +8,8 @@ import 'package:bayun/shared/server_problem_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Disconnects this device. When the server can't be told, the person decides.
+/// Disconnects this device. When the server can't be told, or some of the
+/// reading would be lost, the person decides.
 class SignOutButton extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -18,19 +19,35 @@ class SignOutButton extends ConsumerStatefulWidget {
 
 class _SignOutButtonState extends ConsumerState<SignOutButton> {
   bool _isBusy = false;
+  bool _losesReading = false;
   ServerProblem? _problem;
 
-  Future<void> _signOut() async {
+  Future<void> _signOut({bool anyway = false}) async {
     if (_isBusy) return;
     _isBusy = true;
+    final account = ref.read(accountRepositoryProvider);
+    final connection = ref.read(connectionProvider)!;
+    var losesReading = false;
+    Object? problem;
     try {
-      await ref.read(accountRepositoryProvider).signOut();
+      // The server already couldn't be told, so it isn't asked again.
+      await (anyway && _problem != null
+          ? account.forget(connection)
+          : account.signOut(losesUnsent: anyway));
+    } on UnsentReading catch (error) {
+      losesReading = true;
+      problem = error.problem;
       // ServerProblem explains errors of every kind.
       // ignore: avoid_catches_without_on_clauses
     } catch (error) {
-      if (mounted) setState(() => _problem = ServerProblem.of(error));
+      problem = error;
     }
     _isBusy = false;
+    if (!mounted) return;
+    setState(() {
+      _losesReading = losesReading;
+      _problem = problem == null ? null : ServerProblem.of(problem);
+    });
   }
 
   @override
@@ -44,8 +61,14 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> {
           const SizedBox(height: 8),
           Text(l10n.signOutFailed),
           const SizedBox(height: 8),
+        ],
+        if (_losesReading) ...[
+          Text(l10n.signOutLosesReading),
+          const SizedBox(height: 8),
+        ],
+        if (_losesReading || _problem != null) ...[
           FilledButton(
-            onPressed: ref.read(connectionProvider.notifier).forget,
+            onPressed: () => _signOut(anyway: true),
             child: Text(l10n.signOutAnyway),
           ),
           const SizedBox(height: 8),

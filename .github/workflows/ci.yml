@@ -169,6 +169,13 @@ jobs:
       - name: The API client matches openapi.json
         working-directory: packages/api_client
         run: dart run swagger_parser --check
+      - name: The code of the database matches its tables
+        working-directory: apps/client
+        run: |
+          dart run build_runner build
+          dart run drift_dev make-migrations
+          git status --porcelain . | tee "$RUNNER_TEMP/changes"
+          test ! -s "$RUNNER_TEMP/changes"
       - name: Tests of the API client
         working-directory: packages/api_client
         run: dart test

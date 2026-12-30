@@ -123,7 +123,7 @@ class ReaderController extends AsyncNotifier<Reading> {
       if (opened case final reading?) _close(progress, reading);
     });
     final (:work, :rendition) = await comics.open(_work);
-    final waiting = progress.waiting(rendition.id);
+    final waiting = await progress.waiting(rendition.id);
     final reading = Reading(
       work: work,
       rendition: rendition,

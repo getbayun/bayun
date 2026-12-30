@@ -6,6 +6,7 @@ import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/updates.dart';
+import 'package:bayun/data/waiting_store.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,7 @@ Future<void> startApp(
   bool isDev = false,
   FakeScreenSettingsStore? screenSettings,
   bool settles = true,
+  WaitingStore? waiting,
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
@@ -62,6 +64,7 @@ Future<void> startApp(
         screenSettingsStoreProvider.overrideWithValue(
           screenSettings ?? FakeScreenSettingsStore(),
         ),
+        waitingStoreProvider.overrideWithValue(waiting ?? MemoryWaitingStore()),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),
