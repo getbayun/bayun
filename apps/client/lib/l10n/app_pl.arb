@@ -233,5 +233,8 @@
   "nothingComesHelp": "Niektóre urządzenia wstrzymują aplikacje w tle, żeby oszczędzać baterię. Nowe rozdziały pobierają się wtedy dopiero po otwarciu Bayun. Możesz to zmienić w ustawieniach systemu, zwykle w części o baterii albo autostarcie.",
   "openSystemSettings": "Otwórz ustawienia systemu",
   "helpForDevice": "Pomoc dla Twojego urządzenia",
-  "helpForDeviceHint": "dontkillmyapp.com, po angielsku"
+  "helpForDeviceHint": "dontkillmyapp.com, po angielsku",
+  "downloadsWaitForWifi": "Brak Wi-Fi. Pobieranie czeka i samo ruszy dalej po połączeniu.",
+  "downloadsWaitForNetwork": "Brak sieci. Pobieranie czeka i samo ruszy dalej po połączeniu.",
+  "changeWifiOnly": "Zmień ustawienia"
 }

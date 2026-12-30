@@ -11,6 +11,7 @@ import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/open_database.dart';
 import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/download_settings.dart';
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/library.dart';
 import 'package:bayun/data/new_chapters.dart';
@@ -231,6 +232,22 @@ class DeviceDownloads implements DownloadRepository {
       (type) =>
           type.staticMethodId('openSettings', '()V')(type, jvoid.type, []),
     );
+  }
+
+  @override
+  DeviceNetwork network() {
+    // Only Android waits for a network.
+    if (!Platform.isAndroid) return DeviceNetwork.wifi;
+    final name = _thisDevice(
+      (type) => type
+          .staticMethodId('network', '()Ljava/lang/String;')(
+            type,
+            JString.type,
+            [],
+          )
+          .toDartString(releaseOriginal: true),
+    );
+    return DeviceNetwork.values.byName(name);
   }
 
   @override

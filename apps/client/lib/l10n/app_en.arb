@@ -1222,5 +1222,17 @@
   "helpForDeviceHint": "dontkillmyapp.com, in English",
   "@helpForDeviceHint": {
     "description": "Under the button \"Help for your device\"."
+  },
+  "downloadsWaitForWifi": "No Wi-Fi. Downloads are waiting and go on by themselves once it is back.",
+  "@downloadsWaitForWifi": {
+    "description": "Over the queue of downloads, when only Wi-Fi is allowed and the device has none."
+  },
+  "downloadsWaitForNetwork": "No network. Downloads are waiting and go on by themselves once it is back.",
+  "@downloadsWaitForNetwork": {
+    "description": "Over the queue of downloads, when the device has no network."
+  },
+  "changeWifiOnly": "Change the settings",
+  "@changeWifiOnly": {
+    "description": "Button under \"No Wi-Fi\", when the device has another network. It opens the settings for downloading."
   }
 }

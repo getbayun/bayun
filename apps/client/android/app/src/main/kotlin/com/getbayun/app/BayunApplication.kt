@@ -3,6 +3,8 @@ package com.getbayun.app
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -20,7 +22,7 @@ class BayunApplication : Application() {
     }
 }
 
-/** For the help about devices that stop apps in the background. Called from Dart by `downloads_device.dart`. */
+/** What Dart has to know about the device. Called by `downloads_device.dart`. */
 @Keep
 object ThisDevice {
     internal lateinit var app: Context
@@ -35,6 +37,19 @@ object ThisDevice {
     fun openSettings() {
         val page = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))
         app.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The name of a `DeviceNetwork` in Dart. */
+    @Keep
+    @JvmStatic
+    fun network(): String {
+        val networks = app.getSystemService(ConnectivityManager::class.java)
+        val now = networks.getNetworkCapabilities(networks.activeNetwork)
+        return when {
+            now == null -> "none"
+            now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            else -> "other"
+        }
     }
 }
 
