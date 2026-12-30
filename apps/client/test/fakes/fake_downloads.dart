@@ -63,6 +63,17 @@ class FakeDownloads implements DownloadRepository {
       _ask('add $count after ${work.id}');
 
   @override
+  Future<void> planLook({required bool isOn}) async {
+    if (isOn) asked.add('plan a look');
+  }
+
+  @override
+  String? maker = 'xiaomi';
+
+  @override
+  void openSystemSettings() => asked.add('open settings');
+
+  @override
   Future<void> restart() => _ask('restart');
 
   @override

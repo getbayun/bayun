@@ -3,6 +3,7 @@
 import 'package:bayun/app/router.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
+import 'package:bayun/data/new_chapters.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/read_downloads.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
@@ -18,7 +19,8 @@ class BayunApp extends ConsumerWidget {
     ref
       ..watch(sendingProvider)
       ..watch(downloadingProvider)
-      ..watch(deletingReadProvider);
+      ..watch(deletingReadProvider)
+      ..watch(lookingForNewProvider);
     return MaterialApp.router(
       title: appName,
       theme: bayunTheme(Palette.light),

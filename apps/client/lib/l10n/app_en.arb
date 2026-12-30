@@ -1180,5 +1180,47 @@
   "deleteAfterReadingHint": "1 is the comic that you have just finished, 2 is the one before it. Earlier ones in the series that you have read are deleted too. Everything stays on the server.",
   "@deleteAfterReadingHint": {
     "description": "Explains the setting \"Delete after reading\". It deletes only copies on this device."
+  },
+  "newChapters": "Download new chapters",
+  "@newChapters": {
+    "description": "Switch in the settings for downloading."
+  },
+  "newChaptersHint": "In the series that you read, volumes too. The app looks for them when you open it and about every 6 hours.",
+  "@newChaptersHint": {
+    "description": "Explains the switch \"Download new chapters\"."
+  },
+  "lastLook": "Last looked: {date}",
+  "@lastLook": {
+    "description": "When the app last looked for new chapters.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "30 Dec 2026, 14:05"
+      }
+    }
+  },
+  "noLookYet": "The app hasn't looked yet.",
+  "@noLookYet": {
+    "description": "In place of the date of the last look for new chapters."
+  },
+  "nothingComes": "Nothing comes by itself?",
+  "@nothingComes": {
+    "description": "Button that opens a short help about devices that stop apps in the background."
+  },
+  "nothingComesHelp": "Some devices pause apps in the background to save battery. Then new chapters come only when you open Bayun. You can change that in the system settings, usually under battery or starting by itself.",
+  "@nothingComesHelp": {
+    "description": "Help about devices that stop apps in the background."
+  },
+  "openSystemSettings": "Open the system settings",
+  "@openSystemSettings": {
+    "description": "Button that opens the page of this app in the settings of Android."
+  },
+  "helpForDevice": "Help for your device",
+  "@helpForDevice": {
+    "description": "Button that opens a page of dontkillmyapp.com in the browser."
+  },
+  "helpForDeviceHint": "dontkillmyapp.com, in English",
+  "@helpForDeviceHint": {
+    "description": "Under the button \"Help for your device\"."
   }
 }

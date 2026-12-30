@@ -14,22 +14,25 @@ class DownloadSettings {
   const new({
     this.isWifiOnly = true,
     this.atOnce = 3,
+    this.newChapters = false,
     this.whileReading = 0,
     this.deleteAfter = 0,
   });
 
   /// What an older or newer app saved can lack a value or have another one.
   factory fromJson(Map<String, Object?> json) {
+    bool isOn(String key, {required bool or}) => switch (json[key]) {
+      final bool value => value,
+      _ => or,
+    };
     int read(String key, List<int> choices, int or) => switch (json[key]) {
       final int value when choices.contains(value) => value,
       _ => or,
     };
     const start = DownloadSettings();
     return DownloadSettings(
-      isWifiOnly: switch (json['is_wifi_only']) {
-        final bool value => value,
-        _ => start.isWifiOnly,
-      },
+      isWifiOnly: isOn('is_wifi_only', or: start.isWifiOnly),
+      newChapters: isOn('new_chapters', or: start.newChapters),
       atOnce: read('at_once', atOnceChoices, start.atOnce),
       whileReading: read(
         'while_reading',
@@ -49,6 +52,9 @@ class DownloadSettings {
   /// How many pages are downloaded at the same time.
   final int atOnce;
 
+  /// Whether new ones come on their own, in the series that someone reads.
+  final bool newChapters;
+
   /// How many of the next unread volumes come when one is opened.
   final int whileReading;
 
@@ -59,6 +65,7 @@ class DownloadSettings {
   Map<String, Object?> toJson() => {
     'is_wifi_only': isWifiOnly,
     'at_once': atOnce,
+    'new_chapters': newChapters,
     'while_reading': whileReading,
     'delete_after': deleteAfter,
   };
@@ -66,11 +73,13 @@ class DownloadSettings {
   DownloadSettings copyWith({
     bool? isWifiOnly,
     int? atOnce,
+    bool? newChapters,
     int? whileReading,
     int? deleteAfter,
   }) => DownloadSettings(
     isWifiOnly: isWifiOnly ?? this.isWifiOnly,
     atOnce: atOnce ?? this.atOnce,
+    newChapters: newChapters ?? this.newChapters,
     whileReading: whileReading ?? this.whileReading,
     deleteAfter: deleteAfter ?? this.deleteAfter,
   );

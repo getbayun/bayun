@@ -6,12 +6,15 @@ import 'dart:ui';
 
 import 'package:api_client/models.dart';
 import 'package:background_downloader/background_downloader.dart';
+import 'package:background_downloader/callback_task.dart';
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/open_database.dart';
 import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/download_settings.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/library.dart';
+import 'package:bayun/data/new_chapters.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +30,9 @@ DownloadRepository? openDownloads(Ref ref) {
 
 /// Names the queue and its tasks for the downloader.
 const _group = 'downloads';
+
+/// Names the looks for new chapters.
+const _looks = 'new_chapters';
 
 /// Whether the first download has asked for notifications. Android itself
 /// doesn't tell that from a refusal.
@@ -167,10 +173,37 @@ class DeviceDownloads implements DownloadRepository {
     if (connection == null) return;
     final queue = await _queue;
     if (!await queue.hasWaiting(connection.server.toString())) return;
-    final running = await FileDownloader().allTasks(group: _group);
-    if (running.any((task) => task is LogicalTask)) return;
-    await FileDownloader().enqueue(
-      LogicalTask(protocol: _group, group: _group, priority: 0),
+    await _run();
+  }
+
+  @override
+  Future<void> planLook({required bool isOn}) async {
+    await (_prepared ??= _prepare());
+    await FileDownloader().cancelAll(group: _looks);
+    if (isOn) await _planLook(_betweenLooks);
+  }
+
+  @override
+  String? get maker {
+    if (!Platform.isAndroid) return null;
+    final name = _thisDevice(
+      (type) => type
+          .staticMethodId('maker', '()Ljava/lang/String;')(
+            type,
+            JString.type,
+            [],
+          )
+          .toDartString(releaseOriginal: true),
+    ).toLowerCase();
+    return _makers.contains(name) ? name : null;
+  }
+
+  @override
+  void openSystemSettings() {
+    if (!Platform.isAndroid) return;
+    _thisDevice<void>(
+      (type) =>
+          type.staticMethodId('openSettings', '()V')(type, jvoid.type, []),
     );
   }
 
@@ -205,11 +238,7 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().configure(
       globalConfig: (Config.checkAvailableSpace, 500),
     );
-    FileDownloader().configureNotificationForGroup(
-      _group,
-      // Android lets a download run as long as it needs only when it is shown.
-      running: const TaskNotification('Bayun', ''),
-    );
+    _showQueue();
     FileDownloader().registerCallbacks(
       group: _group,
       taskStatusCallback: (update) {
@@ -220,6 +249,7 @@ class DeviceDownloads implements DownloadRepository {
         }
       },
     );
+    await registerCallbackLogicalTaskHandler(registerPlugins: true);
     await FileDownloader().registerLogicalTaskHandler(
       protocol: _group,
       factory: queueHandler,
@@ -236,6 +266,77 @@ class DeviceDownloads implements DownloadRepository {
       doRescheduleKilledTasks: false,
     );
   }
+}
+
+/// Android lets a download run as long as it needs only when it is shown.
+void _showQueue() => FileDownloader().configureNotificationForGroup(
+  _group,
+  running: const TaskNotification('Bayun', ''),
+);
+
+/// Starts the queue, unless it runs.
+Future<void> _run() async {
+  final running = await FileDownloader().allTasks(group: _group);
+  if (running.any((task) => task is LogicalTask)) return;
+  await FileDownloader().enqueue(
+    LogicalTask(protocol: _group, group: _group, priority: 0),
+  );
+}
+
+const _betweenLooks = Duration(hours: 6);
+
+/// The system can start it later.
+Future<void> _planLook(Duration pause) => FileDownloader().enqueue(
+  CallbackTask.create(
+    callback: lookForNew,
+    group: _looks,
+    earliestStartTime: DateTime.now().add(pause),
+  ),
+);
+
+/// Looks for new chapters without the app, and plans the next time.
+@pragma('vm:entry-point')
+Future<TaskStatusUpdate?> lookForNew(LogicalTaskContext context) async {
+  const store = ScreenSettingsStore();
+  if (!(await readDownloadSettings(store)).newChapters) return null;
+  final connection = await const ConnectionStore().read();
+  final profile = connection?.profileId;
+  if (profile == null) return null;
+  final server = connection!.server.toString();
+  final container = ProviderContainer(
+    overrides: [savedConnectionProvider.overrideWithValue(connection)],
+  );
+  // Away from home the server can be back soon.
+  var pause = const Duration(hours: 1);
+  try {
+    final queue = await _openQueue();
+    final comics = container.read(comicRepositoryProvider);
+    await NewChapters(store, container.read(libraryRepositoryProvider)).look(
+      connection,
+      isInBackground: true,
+      add: (id) async {
+        final (:work, :rendition) = await comics.open(id);
+        await queue.add(
+          server: server,
+          profile: profile,
+          work: work,
+          rendition: rendition,
+        );
+      },
+    );
+    if (await queue.hasWaiting(server)) {
+      _showQueue();
+      await _run();
+    }
+    pause = _betweenLooks;
+    // Whatever it was, the next look tries again.
+    // ignore: avoid_catches_without_on_clauses
+  } catch (_) {
+  } finally {
+    container.dispose();
+  }
+  await _planLook(pause);
+  return null;
 }
 
 @pragma('vm:entry-point')
@@ -364,6 +465,39 @@ int _freeBytes() => using((arena) {
     [],
   );
 });
+
+/// The pages of dontkillmyapp.com that were there on 2026-12-30.
+const _makers = {
+  'asus',
+  'blackview',
+  'google',
+  'htc',
+  'huawei',
+  'lenovo',
+  'meizu',
+  'motorola',
+  'nokia',
+  'oneplus',
+  'oppo',
+  'realme',
+  'samsung',
+  'sony',
+  'tecno',
+  'unihertz',
+  'vivo',
+  'wiko',
+  'xiaomi',
+};
+
+/// Calls `ThisDevice` in `BayunApplication.kt`.
+T _thisDevice<T>(T Function(JClass type) call) {
+  final type = JClass.forName('com/getbayun/app/ThisDevice');
+  try {
+    return call(type);
+  } finally {
+    type.release();
+  }
+}
 
 /// In `BayunApplication.kt`.
 @visibleForTesting
