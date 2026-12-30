@@ -215,5 +215,6 @@
   "downloadIsReady": "{title} jest na urządzeniu. Otwórz pobrane.",
   "signOutDeletesCopies": "Wylogowanie usunie z tego urządzenia komiksy pobrane z tego serwera. Na serwerze nic się nie zmieni.",
   "thumbnailsStopped": "reszta jeszcze nie dotarła",
-  "retryThumbnails": "Pobierz miniatury ponownie: {title}"
+  "retryThumbnails": "Pobierz miniatury ponownie: {title}",
+  "openDownloads": "Otwórz pobrane"
 }

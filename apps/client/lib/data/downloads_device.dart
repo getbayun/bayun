@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:api_client/models.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
@@ -51,6 +52,9 @@ class DeviceDownloads implements DownloadRepository {
   final Future<DownloadQueue> _queue = _openQueue();
   Future<void>? _prepared;
 
+  /// Ends when every start so far is done.
+  Future<void> _started = Future.value();
+
   @override
   Stream<void> get changes => _changes.stream;
 
@@ -67,6 +71,20 @@ class DeviceDownloads implements DownloadRepository {
   @override
   Future<bool> hasAny(String server) async =>
       await (await _queue).hasAny(server);
+
+  @override
+  Future<DownloadedCopy?> copy(String work) async =>
+      await (await _queue).copy(_server, _profile, work);
+
+  @override
+  Future<void> remember(FullRendition rendition) async {
+    // The reader can close because someone signs out.
+    final connection = _ref.read(connectionProvider);
+    final profile = connection?.profileId;
+    if (profile == null) return;
+    final server = connection!.server.toString();
+    await (await _queue).remember(server, profile, rendition);
+  }
 
   @override
   int? freeBytes() => Platform.isAndroid ? _freeBytes() : null;
@@ -114,7 +132,18 @@ class DeviceDownloads implements DownloadRepository {
   Future<void> remove(int id) => _change((queue) => queue.remove(id));
 
   @override
-  Future<void> start() async {
+  Future<void> start() {
+    // One after another, so that two don't both find that nothing runs.
+    final before = _started;
+    final now = () async {
+      await before;
+      await _start();
+    }();
+    _started = now.onError((_, _) {});
+    return now;
+  }
+
+  Future<void> _start() async {
     await (_prepared ??= _prepare());
     final connection = _ref.read(connectionProvider);
     if (connection == null) return;
@@ -172,6 +201,10 @@ class DeviceDownloads implements DownloadRepository {
       factory: queueHandler,
       registerPlugins: true,
     );
+    // After a forced stop the package still counts the task as running, but
+    // nothing wakes it. A new one goes on from the files that are here, and at
+    // most a few pages come again.
+    await FileDownloader().cancelAll(group: _group);
     await (await _queue).retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(

@@ -12,7 +12,7 @@ import 'package:flutter/painting.dart';
 /// A picture that needs the token of this device. The address alone says which
 /// one it is.
 // shortcut: Android keeps pictures only in memory and gets them again after a
-// restart, a browser keeps them. Offline reading brings files on the device.
+// restart, a browser keeps them. Pages of downloaded comics are files.
 @immutable
 class ServerImage extends ImageProvider<ServerImage> {
   const new(this.address, this._get, {this.within});

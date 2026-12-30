@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/server_image.dart';
 import 'package:flutter/foundation.dart';
@@ -39,6 +40,29 @@ class ComicRepository {
   /// it can (ADR-0095).
   static const formats = {'X-Bayun-Formats': 'jpeg, png, webp, gif'};
 
+  /// How long the server has to say where someone was. A downloaded comic opens
+  /// without it then.
+  static const _patience = Duration(seconds: 2);
+
+  /// The pages of [copy], with the place and the settings from the server when
+  /// it answers in time.
+  Future<OpenedWork> openCopy(DownloadedCopy copy) async {
+    try {
+      final (work, now) = await (
+        _api.catalogue.oneWork(id: copy.work.id),
+        _api.catalogue.rendition(id: copy.rendition.id),
+      ).wait.timeout(_patience);
+      return (
+        work: work,
+        rendition: copy.rendition.withPlace(now.progress, now.pageSettings),
+      );
+      // Whatever it was, the comic is here.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (_) {
+      return (work: copy.work, rendition: copy.rendition);
+    }
+  }
+
   /// Opens the rendition that was read last, or else the oldest one, whose
   /// cover the lists show.
   Future<OpenedWork> open(String id) async {
@@ -64,10 +88,16 @@ class ComicRepository {
     );
   }
 
-  /// The image of a page, counted from 0, not larger than [within].
-  ImageProvider page(String rendition, int number, Size within) => ServerImage(
+  /// The image of a page, counted from 0, not larger than [within]. It comes
+  /// from the server when [copy] doesn't have it.
+  ImageProvider page(
+    String rendition,
+    int number,
+    Size within, {
+    DownloadedCopy? copy,
+  }) => ServerImage(
     Uri.parse('$_server/api/v1/renditions/$rendition/pages/$number'),
-    _file,
+    (address) async => await copy?.page(number) ?? await _file(address),
     within: within,
   );
 
@@ -89,4 +119,16 @@ class ComicRepository {
       rethrow;
     }
   }
+}
+
+extension KnownPlace on FullRendition {
+  /// The same comic with another place and other settings.
+  FullRendition withPlace(
+    ReadingProgress progress,
+    AppliedSettings? settings,
+  ) => FullRendition.fromJson({
+    ...toJson(),
+    'progress': progress.toJson(),
+    'page_settings': settings?.toJson(),
+  });
 }

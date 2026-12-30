@@ -4,7 +4,9 @@ import 'dart:async';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/comics.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/page_settings.dart';
+import 'package:bayun/data/page_thumbnails.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:clock/clock.dart';
@@ -20,11 +22,15 @@ class Reading {
     required this.rendition,
     required this.settings,
     required this.page,
+    this.copy,
     this.settingsProblem,
   });
 
   final FullWork work;
   final FullRendition rendition;
+
+  /// Has the pages on this device. `null` when they come from the server.
+  final DownloadedCopy? copy;
 
   /// What applies now. The ones in [rendition] are from the time of opening.
   /// `null` for a format without fixed pages.
@@ -35,6 +41,9 @@ class Reading {
 
   /// Counted from 0.
   final int page;
+
+  /// What the thumbnails need to know.
+  OpenedPages get opened => (rendition: rendition.id, copy: copy);
 
   int get pageCount => rendition.pages.length;
 
@@ -77,6 +86,7 @@ class Reading {
   Reading _withPage(int page) => Reading(
     work: work,
     rendition: rendition,
+    copy: copy,
     settings: settings,
     settingsProblem: settingsProblem,
     page: page,
@@ -86,6 +96,7 @@ class Reading {
       Reading(
         work: work,
         rendition: rendition,
+        copy: copy,
         settings: settings,
         settingsProblem: problem,
         page: page,
@@ -108,6 +119,7 @@ class ReaderController extends AsyncNotifier<Reading> {
   final String _work;
 
   late ProgressRepository _progress;
+  DownloadRepository? _downloads;
   Sitting? _sitting;
 
   /// What the server said last.
@@ -118,15 +130,20 @@ class ReaderController extends AsyncNotifier<Reading> {
   Future<Reading> build() async {
     final comics = ref.watch(comicRepositoryProvider);
     final progress = _progress = ref.watch(progressRepositoryProvider);
+    final downloads = _downloads = ref.watch(downloadRepositoryProvider);
     Reading? opened;
     ref.onDispose(() {
-      if (opened case final reading?) _close(progress, reading);
+      if (opened case final reading?) _close(progress, downloads, reading);
     });
-    final (:work, :rendition) = await comics.open(_work);
+    final copy = await _copy(downloads);
+    final (:work, :rendition) = copy == null
+        ? await comics.open(_work)
+        : await comics.openCopy(copy);
     final waiting = await progress.waiting(rendition.id);
     final reading = Reading(
       work: work,
       rendition: rendition,
+      copy: copy,
       settings: _savedSettings = rendition.pageSettings,
       page: _firstPage(rendition, waiting),
     );
@@ -142,6 +159,42 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (waiting != null) unawaited(progress.send());
     return reading;
   }
+
+  /// Without the database a comic still opens from the server.
+  Future<DownloadedCopy?> _copy(DownloadRepository? downloads) async {
+    try {
+      return await downloads?.copy(_work);
+      // Any problem with the database or its content.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (error, stack) {
+      _reportError(error, stack);
+      return null;
+    }
+  }
+
+  /// Keeps the last place in the copy. What waits for the server is gone once
+  /// it is sent, and the next opening can be without a network again.
+  void _remember(DownloadRepository? downloads, Reading reading) {
+    if (reading.copy == null) return;
+    final Reading(:rendition) = reading;
+    final place = ReadingProgress.fromJson({
+      ...rendition.progress.toJson(),
+      'position': Position(
+        index: _sitting!.page,
+        type: PositionKind.page,
+      ).toJson(),
+      'updated_at': clock.now().toUtc().toIso8601String(),
+    });
+    downloads
+        ?.remember(rendition.withPlace(place, _savedSettings))
+        .onError(_reportError)
+        .ignore();
+  }
+
+  static void _reportError(Object? error, StackTrace stack) =>
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error!, stack: stack),
+      );
 
   /// The last place, or the start of a comic that was read to the end.
   static int _firstPage(FullRendition rendition, Report? waiting) {
@@ -262,11 +315,17 @@ class ReaderController extends AsyncNotifier<Reading> {
     if (_sitting!.end() case final ended?) {
       _save(_progress, reading.rendition.id, ended);
     }
+    _remember(_downloads, reading);
     unawaited(_progress.send());
   }
 
-  void _close(ProgressRepository progress, Reading reading) {
+  void _close(
+    ProgressRepository progress,
+    DownloadRepository? downloads,
+    Reading reading,
+  ) {
     final Reading(:work, :rendition) = reading;
+    _remember(downloads, reading);
     if (_sitting?.end() case final ended?) _save(progress, rendition.id, ended);
     progress.close(
       ClosedWork(
@@ -302,6 +361,9 @@ class Sitting {
   static const longestBreak = Duration(minutes: 5);
 
   int _page;
+
+  /// The last page on the screen.
+  int get page => _page;
   int _firstPage;
   DateTime? _startedAt = clock.now();
   DateTime _lastAt = clock.now();

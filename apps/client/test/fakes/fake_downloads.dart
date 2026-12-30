@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/downloads.dart';
@@ -14,6 +15,9 @@ class FakeDownloads implements DownloadRepository {
 
   /// What the person asked for, such as `pause 1`.
   final asked = <String>[];
+
+  /// What can be read without the server, by the ID of the work.
+  final copies = <String, FakeCopy>{};
 
   /// Thrown by the next [add].
   Exception? problem;
@@ -33,6 +37,16 @@ class FakeDownloads implements DownloadRepository {
 
   @override
   Future<bool> hasAny(String server) async => list.isNotEmpty;
+
+  @override
+  Future<DownloadedCopy?> copy(String work) async => copies[work];
+
+  @override
+  Future<void> remember(FullRendition rendition) async {
+    for (final copy in copies.values) {
+      if (copy.rendition.id == rendition.id) copy.rendition = rendition;
+    }
+  }
 
   @override
   int? freeBytes() => 61000000000;
@@ -67,6 +81,34 @@ class FakeDownloads implements DownloadRepository {
 
   @override
   Future<void> clear(String server) async => change([]);
+}
+
+/// Every page and thumbnail is [picture], unless [thumbnails] says something
+/// else.
+class FakeCopy implements DownloadedCopy {
+  new(this.work, this.rendition, this.picture);
+
+  @override
+  final FullWork work;
+
+  @override
+  FullRendition rendition;
+
+  final Uint8List picture;
+
+  /// `null` stands for one that hasn't come yet.
+  final thumbnails = <int, Uint8List?>{};
+
+  /// Pages that are gone.
+  final missing = <int>{};
+
+  @override
+  Future<Uint8List?> page(int number) async =>
+      missing.contains(number) ? null : picture;
+
+  @override
+  Future<Uint8List?> thumbnail(int number) async =>
+      thumbnails.containsKey(number) ? thumbnails[number] : picture;
 }
 
 /// A volume of Senvar with 40 pages.
