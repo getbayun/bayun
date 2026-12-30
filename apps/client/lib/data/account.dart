@@ -67,8 +67,11 @@ class AccountRepository {
 
   /// Forgets [connection] and everything of its server on this device.
   Future<void> forget(Connection connection) async {
-    await _ref.read(waitingStoreProvider).clear(connection.server.toString());
-    await _ref.read(connectionProvider.notifier).forget();
+    try {
+      await _ref.read(waitingStoreProvider).clear(connection.server.toString());
+    } finally {
+      await _ref.read(connectionProvider.notifier).forget();
+    }
   }
 }
 

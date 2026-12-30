@@ -111,8 +111,15 @@ class ProgressRepository {
   /// The place in a rendition that waits for the server.
   Future<Report?> waiting(String rendition) async {
     await _written;
-    final place = await _store.place(_owner, rendition);
-    return place == null ? null : _report(place.body);
+    try {
+      final place = await _store.place(_owner, rendition);
+      return place == null ? null : _report(place.body);
+      // Without the database a comic still opens, at the place on the server.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (error, stack) {
+      _reportError(error, stack);
+      return null;
+    }
   }
 
   /// Remembers that someone is on [page], counted from 0.
@@ -156,10 +163,9 @@ class ProgressRepository {
       try {
         await _store.add(_owner, kind, rendition, body);
         // A full disk must not stop the reading.
+        // ignore: avoid_catches_without_on_clauses
       } catch (error, stack) {
-        FlutterError.reportError(
-          FlutterErrorDetails(exception: error, stack: stack),
-        );
+        _reportError(error, stack);
       }
     }();
   }
@@ -262,6 +268,11 @@ class ProgressRepository {
       endPosition: session.endPosition,
     );
   }
+
+  static void _reportError(Object error, StackTrace stack) =>
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack),
+      );
 
   static Position _position(int page) =>
       Position(index: page, type: PositionKind.page);

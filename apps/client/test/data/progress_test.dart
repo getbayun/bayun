@@ -13,6 +13,7 @@ import 'package:bayun/data/waiting_store_device.dart';
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -247,6 +248,24 @@ void main() {
     });
   }
 
+  test('a broken database stops neither reading nor signing out', () async {
+    final errors = <FlutterErrorDetails>[];
+    final before = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    addTearDown(() => FlutterError.onError = before);
+
+    final container = app(_BrokenStore());
+    final progress = container.read(progressRepositoryProvider)
+      ..savePlace('12', 3, isLast: false);
+    expect(await progress.waiting('12'), isNull);
+    expect(errors, hasLength(2));
+    await expectLater(
+      container.read(accountRepositoryProvider).forget(connectedToTavi),
+      throwsStateError,
+    );
+    expect(container.read(connectionProvider), isNull);
+  });
+
   test('keeps the text of a report', () {
     final report = Report(
       position: const Position(type: PositionKind.page, index: 4),
@@ -254,4 +273,11 @@ void main() {
     );
     expect(report.toJson()['read_at'], '2026-12-20T09:41:07.123Z');
   });
+}
+
+/// A database that can't be opened, for example because the disk is full.
+class _BrokenStore implements WaitingStore {
+  @override
+  Future<Never> noSuchMethod(Invocation invocation) async =>
+      throw StateError('no database');
 }
