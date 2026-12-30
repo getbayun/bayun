@@ -5,8 +5,10 @@ import 'dart:async';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/routes.dart';
 import 'package:bayun/shared/load_problem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows a sliver with [items] once they are here. Until then it shows that
@@ -26,7 +28,11 @@ class SliverLoad<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (items) {
     AsyncError(:final error, isLoading: false) => SliverToBoxAdapter(
-      child: LoadProblem(error, onRetry: onRetry),
+      child: LoadProblem(
+        error,
+        onRetry: onRetry,
+        onDownloads: () => context.go(Routes.downloads),
+      ),
     ),
     // Not the old items while others load, they can belong to another profile.
     AsyncData(:final value) => builder(value),

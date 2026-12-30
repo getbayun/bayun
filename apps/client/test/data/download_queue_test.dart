@@ -63,8 +63,8 @@ void main() {
     });
   });
 
-  /// Puts the pages of the first download in its folder. [empty] is one that the
-  /// server can't read.
+  /// Puts the pages of a download in its folder. The server can't read the one
+  /// with the number [empty].
   Future<void> finish(String id, {int? empty}) async {
     final parts = await queue.next(server, active: {}, count: 100);
     for (final part in parts.where((part) => part.folder.endsWith('-$id'))) {

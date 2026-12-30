@@ -89,10 +89,10 @@ void main() {
   testWidgets('a downloaded comic opens without the server', (tester) async {
     server.isOnline = false;
     await start(tester);
-    expect(page(tester), 1);
+    expect(page(tester), 12);
     await forward(tester);
     await forward(tester);
-    expect(page(tester), 3);
+    expect(page(tester), 14);
     expect(asked(), isEmpty);
   });
 
@@ -108,7 +108,7 @@ void main() {
     server.isOnline = false;
     // Nothing waits any more.
     await start(tester, waiting: MemoryWaitingStore());
-    expect(page(tester), 3);
+    expect(page(tester), 14);
   });
 
   testWidgets('with a network the place comes from the server', (tester) async {
@@ -122,20 +122,18 @@ void main() {
   });
 
   testWidgets('a page that is gone comes from the server', (tester) async {
-    copy.missing.add(0);
+    copy.missing.add(11);
     await start(tester);
-    expect(asked(), ['/api/v1/renditions/12/pages/0']);
+    expect(asked(), ['/api/v1/renditions/12/pages/11']);
   });
 
   testWidgets('the grid needs no server and shrinks what is missing', (
     tester,
   ) async {
-    copy.thumbnails[0] = null;
-    copy.thumbnails[1] = Uint8List(0);
+    copy.thumbnails[11] = null;
+    copy.thumbnails[12] = Uint8List(0);
     server.isOnline = false;
     await start(tester);
-    await tester.tapAt(const Offset(200, 400));
-    await settle(tester);
     await tester.tap(find.byTooltip('Thumbnails'));
     await settle(tester);
     await settle(tester);

@@ -82,7 +82,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         ),
       ),
       AsyncError(:final error, isLoading: false) => _Notice(
-        LoadProblem(error, onRetry: () => ref.invalidate(provider)),
+        LoadProblem(
+          error,
+          onRetry: () => ref.invalidate(provider),
+          onDownloads: () => context.go(Routes.downloads),
+        ),
       ),
       _ => _Notice(
         Center(child: LoadingIndicator(semanticsLabel: l10n.loading)),

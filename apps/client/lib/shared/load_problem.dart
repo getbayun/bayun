@@ -3,25 +3,25 @@
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
-import 'package:bayun/routes.dart';
 import 'package:bayun/shared/server_problem_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What went wrong, with a button to try again. Without the server it also
-/// shows the way to the comics on this device.
+/// What went wrong, with a button to try again. Without the server
+/// [onDownloads] leads to the comics on this device, when there are any.
 class LoadProblem extends ConsumerWidget {
-  const new(this.error, {required this.onRetry, super.key});
+  const new(this.error, {required this.onRetry, this.onDownloads, super.key});
 
   final Object error;
   final VoidCallback onRetry;
+  final VoidCallback? onDownloads;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final problem = ServerProblem.of(error);
     final hasDownloads =
+        onDownloads != null &&
         problem == ServerProblem.unreachable &&
         (ref.watch(downloadsProvider).value ?? const []).any(
           (one) => one.state == DownloadState.ready,
@@ -37,7 +37,7 @@ class LoadProblem extends ConsumerWidget {
             FilledButton(onPressed: onRetry, child: Text(l10n.retry)),
           if (hasDownloads)
             OutlinedButton(
-              onPressed: () => context.go(Routes.downloads),
+              onPressed: onDownloads,
               child: Text(l10n.openDownloads),
             ),
         ],
