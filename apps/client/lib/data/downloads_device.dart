@@ -6,7 +6,6 @@ import 'dart:ui';
 
 import 'package:api_client/models.dart';
 import 'package:background_downloader/background_downloader.dart';
-import 'package:background_downloader/callback_task.dart';
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/open_database.dart';
@@ -173,14 +172,21 @@ class DeviceDownloads implements DownloadRepository {
     if (connection == null) return;
     final queue = await _queue;
     if (!await queue.hasWaiting(connection.server.toString())) return;
-    await _run();
+    final running = await FileDownloader().allTasks(group: _group);
+    if (running.any((task) => task is LogicalTask)) return;
+    await FileDownloader().enqueue(
+      LogicalTask(protocol: _group, group: _group, priority: 0),
+    );
   }
 
   @override
   Future<void> planLook({required bool isOn}) async {
     await (_prepared ??= _prepare());
     await FileDownloader().cancelAll(group: _looks);
-    if (isOn) await _planLook(_betweenLooks);
+    if (!isOn) return;
+    await FileDownloader().enqueue(
+      LogicalTask(protocol: _looks, group: _looks),
+    );
   }
 
   @override
@@ -238,7 +244,11 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().configure(
       globalConfig: (Config.checkAvailableSpace, 500),
     );
-    _showQueue();
+    FileDownloader().configureNotificationForGroup(
+      _group,
+      // Android lets a download run as long as it needs only when it is shown.
+      running: const TaskNotification('Bayun', ''),
+    );
     FileDownloader().registerCallbacks(
       group: _group,
       taskStatusCallback: (update) {
@@ -249,7 +259,11 @@ class DeviceDownloads implements DownloadRepository {
         }
       },
     );
-    await registerCallbackLogicalTaskHandler(registerPlugins: true);
+    await FileDownloader().registerLogicalTaskHandler(
+      protocol: _looks,
+      factory: lookHandler,
+      registerPlugins: true,
+    );
     await FileDownloader().registerLogicalTaskHandler(
       protocol: _group,
       factory: queueHandler,
@@ -268,79 +282,14 @@ class DeviceDownloads implements DownloadRepository {
   }
 }
 
-/// Android lets a download run as long as it needs only when it is shown.
-void _showQueue() => FileDownloader().configureNotificationForGroup(
-  _group,
-  running: const TaskNotification('Bayun', ''),
-);
-
-/// Starts the queue, unless it runs.
-Future<void> _run() async {
-  final running = await FileDownloader().allTasks(group: _group);
-  if (running.any((task) => task is LogicalTask)) return;
-  await FileDownloader().enqueue(
-    LogicalTask(protocol: _group, group: _group, priority: 0),
-  );
-}
-
-const _betweenLooks = Duration(hours: 6);
-
-/// The system can start it later.
-Future<void> _planLook(Duration pause) => FileDownloader().enqueue(
-  CallbackTask.create(
-    callback: lookForNew,
-    group: _looks,
-    earliestStartTime: DateTime.now().add(pause),
-  ),
-);
-
-/// Looks for new chapters without the app, and plans the next time.
-@pragma('vm:entry-point')
-Future<TaskStatusUpdate?> lookForNew(LogicalTaskContext context) async {
-  const store = ScreenSettingsStore();
-  if (!(await readDownloadSettings(store)).newChapters) return null;
-  final connection = await const ConnectionStore().read();
-  final profile = connection?.profileId;
-  if (profile == null) return null;
-  final server = connection!.server.toString();
-  final container = ProviderContainer(
-    overrides: [savedConnectionProvider.overrideWithValue(connection)],
-  );
-  // Away from home the server can be back soon.
-  var pause = const Duration(hours: 1);
-  try {
-    final queue = await _openQueue();
-    final comics = container.read(comicRepositoryProvider);
-    await NewChapters(store, container.read(libraryRepositoryProvider)).look(
-      connection,
-      isInBackground: true,
-      add: (id) async {
-        final (:work, :rendition) = await comics.open(id);
-        await queue.add(
-          server: server,
-          profile: profile,
-          work: work,
-          rendition: rendition,
-        );
-      },
-    );
-    if (await queue.hasWaiting(server)) {
-      _showQueue();
-      await _run();
-    }
-    pause = _betweenLooks;
-    // Whatever it was, the next look tries again.
-    // ignore: avoid_catches_without_on_clauses
-  } catch (_) {
-  } finally {
-    container.dispose();
-  }
-  await _planLook(pause);
-  return null;
-}
-
 @pragma('vm:entry-point')
 LogicalTaskHandler queueHandler() => _QueueHandler();
+
+@pragma('vm:entry-point')
+LogicalTaskHandler lookHandler() => _LookHandler();
+
+/// When [_QueueHandler] last handed out files. Another one leaves them to it.
+const _queueRanAt = 'downloads_ran_at';
 
 /// Runs without the app, so it reads everything from the device each time.
 class _QueueHandler extends LogicalTaskHandler {
@@ -371,6 +320,8 @@ class _QueueHandler extends LogicalTaskHandler {
     String? ended,
   }) async {
     final active = {...context.activeSubTaskIds}..remove(ended);
+    final preferences = SharedPreferencesAsync();
+    await preferences.setInt(_queueRanAt, _now());
     final settings = await readDownloadSettings(const ScreenSettingsStore());
     final queue = await _openQueue();
     final server = (await const ConnectionStore().read())?.server.toString();
@@ -382,6 +333,7 @@ class _QueueHandler extends LogicalTaskHandler {
             count: settings.atOnce - active.length,
           );
     if (parts.isEmpty && active.isEmpty) {
+      await preferences.remove(_queueRanAt);
       await queue.sweep();
       return LogicalTaskResponse.complete(context.task);
     }
@@ -393,26 +345,161 @@ class _QueueHandler extends LogicalTaskHandler {
     );
   }
 
-  static DownloadTask _task(
-    String server,
-    DownloadPart part,
-    DownloadSettings settings,
-  ) => DownloadTask(
-    taskId: part.id,
-    url: '${part.address}',
-    filename: part.name,
-    directory: '$_folder/${part.folder}',
-    baseDirectory: BaseDirectory.applicationSupport,
-    group: _group,
-    headers: {'X-Profile-Id': part.profile, ...ComicRepository.formats},
-    // Which server the token has to belong to.
-    metaData: server,
-    requiresWiFi: settings.isWifiOnly,
-    // The first priority, so that Android counts it as asked for by a person.
-    priority: 0,
-    retries: 2,
-    options: TaskOptions(onTaskStart: addToken),
-  );
+  static int _now() => DateTime.now().millisecondsSinceEpoch;
+}
+
+DownloadTask _task(
+  String server,
+  DownloadPart part,
+  DownloadSettings settings,
+) => DownloadTask(
+  taskId: part.id,
+  url: '${part.address}',
+  filename: part.name,
+  directory: '$_folder/${part.folder}',
+  baseDirectory: BaseDirectory.applicationSupport,
+  group: _group,
+  headers: {'X-Profile-Id': part.profile, ...ComicRepository.formats},
+  // Which server the token has to belong to.
+  metaData: server,
+  requiresWiFi: settings.isWifiOnly,
+  // The first priority, so that Android counts it as asked for by a person.
+  priority: 0,
+  retries: 2,
+  options: TaskOptions(onTaskStart: addToken),
+);
+
+/// Looks for new chapters again and again, also when the app is closed, and
+/// downloads them (ADR-0097). Android starts it when a small request to the
+/// server ends, which waits for hours before it begins.
+class _LookHandler extends LogicalTaskHandler {
+  static const _pause = Duration(hours: 6);
+
+  /// Away from home the server can be back soon.
+  static const _shortPause = Duration(hours: 1);
+
+  static const _wait = 'look-';
+
+  /// The queue can download the same file, so its task needs another ID.
+  static const _own = '~';
+
+  @override
+  Future<LogicalTaskResponse> onStart(LogicalTaskContext context) async =>
+      await _respond(await const ConnectionStore().read(), pause: _pause);
+
+  @override
+  Future<LogicalTaskResponse> onSubTaskStatusUpdate(
+    LogicalTaskContext context,
+    TaskStatusUpdate update,
+  ) async {
+    // The app cancels everything here when it starts, and begins again.
+    if (!update.status.isFinalState || update.status == TaskStatus.canceled) {
+      return const LogicalTaskResponse();
+    }
+    final id = update.task.taskId;
+    final connection = await const ConnectionStore().read();
+    Duration? pause;
+    if (id.startsWith(_wait)) {
+      pause = await _look(connection) ? _pause : _shortPause;
+    } else if (problemOf(update) case final problem?) {
+      await (await _openQueue()).failed(
+        update.task.metaData,
+        id.replaceAll(_own, ''),
+        problem,
+        answer: update.responseBody ?? update.exception?.description,
+      );
+    }
+    return await _respond(
+      connection,
+      pause: pause,
+      active: {
+        for (final other in context.activeSubTaskIds)
+          if (other != id && !other.startsWith(_wait))
+            other.replaceAll(_own, ''),
+      },
+    );
+  }
+
+  /// Files that wait, and the next look after [pause].
+  Future<LogicalTaskResponse> _respond(
+    Connection? connection, {
+    Duration? pause,
+    Set<String> active = const {},
+  }) async {
+    if (connection == null) return const LogicalTaskResponse();
+    final server = connection.server.toString();
+    final settings = await readDownloadSettings(const ScreenSettingsStore());
+    final parts = await _queueRuns()
+        ? const <DownloadPart>[]
+        : await (await _openQueue()).next(
+            server,
+            active: active,
+            count: settings.atOnce - active.length,
+          );
+    return LogicalTaskResponse(
+      tasksToEnqueue: [
+        for (final part in parts)
+          LogicalSubTaskRequest(
+            _task(
+              server,
+              part,
+              settings,
+            ).copyWith(taskId: '${part.id}$_own', group: _looks, priority: 5),
+          ),
+        if (pause != null)
+          LogicalSubTaskRequest(
+            DataTask(
+              taskId: '$_wait${DateTime.now().microsecondsSinceEpoch}',
+              url: '$server/health',
+              group: _looks,
+            ),
+            delay: pause,
+          ),
+      ],
+    );
+  }
+
+  Future<bool> _queueRuns() async {
+    final ranAt = await SharedPreferencesAsync().getInt(_queueRanAt) ?? 0;
+    final ago = DateTime.now().millisecondsSinceEpoch - ranAt;
+    // Without a file for this long it was stopped.
+    return ago < const Duration(minutes: 10).inMilliseconds;
+  }
+
+  /// Whether the server answered.
+  Future<bool> _look(Connection? connection) async {
+    const store = ScreenSettingsStore();
+    final profile = connection?.profileId;
+    if (profile == null) return true;
+    if (!(await readDownloadSettings(store)).newChapters) return true;
+    final container = ProviderContainer(
+      overrides: [savedConnectionProvider.overrideWithValue(connection)],
+    );
+    try {
+      final queue = await _openQueue();
+      final comics = container.read(comicRepositoryProvider);
+      await NewChapters(store, container.read(libraryRepositoryProvider)).look(
+        connection!,
+        isInBackground: true,
+        add: (id) async {
+          final (:work, :rendition) = await comics.open(id);
+          await queue.add(
+            server: connection.server.toString(),
+            profile: profile,
+            work: work,
+            rendition: rendition,
+          );
+        },
+      );
+      return true;
+      // Whatever it was, the next look tries again.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (_) {
+      return false;
+    } finally {
+      container.dispose();
+    }
+  }
 }
 
 /// What went wrong. `null` when nothing did, or when someone cancelled it.
