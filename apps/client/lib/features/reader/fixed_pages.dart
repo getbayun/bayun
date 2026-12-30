@@ -166,7 +166,8 @@ class FixedPagesState extends State<FixedPages> {
           speed,
         ),
         position.context.vsync,
-        true,
+        // The buttons at the end work also while the page still moves.
+        false,
       ),
     );
   }
