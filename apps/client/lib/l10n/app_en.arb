@@ -1177,7 +1177,7 @@
   "@deleteAfterReading": {
     "description": "Setting with the buttons No, 1, 2, 3, 4 and 5."
   },
-  "deleteAfterReadingHint": "1 is the comic that you have just finished, 2 is the one before it. Earlier ones in the series that you have read are deleted too. Everything stays on the server.",
+  "deleteAfterReadingHint": "1 is the comic that you have just finished, 2 is the one before it. Earlier ones in the series that you have read are deleted too. What you haven't read stays here, and everything stays on the server.",
   "@deleteAfterReadingHint": {
     "description": "Explains the setting \"Delete after reading\". It deletes only copies on this device."
   },
