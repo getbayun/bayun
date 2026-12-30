@@ -318,6 +318,12 @@ class DeviceDownloads implements DownloadRepository {
     // nothing wakes it. A new one goes on from the files that are here, and at
     // most a few pages come again.
     await _cancelQueue();
+    // A look that was stopped that way would hold the queue for good.
+    final now = DateTime.now();
+    await FileDownloader().cancelTasksWithIds([
+      for (final task in await FileDownloader().allTasks(group: _looks))
+        if (!_isPlanned(task, now)) task.taskId,
+    ]);
     await (await _queue).retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
