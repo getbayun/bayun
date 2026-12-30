@@ -11,6 +11,7 @@ import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/open_database.dart';
 import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/download_settings.dart';
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:flutter/widgets.dart';
@@ -172,6 +173,22 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().enqueue(
       LogicalTask(protocol: _group, group: _group, priority: 0),
     );
+  }
+
+  @override
+  DeviceNetwork network() {
+    // Only Android waits for a network.
+    if (!Platform.isAndroid) return DeviceNetwork.wifi;
+    final name = _thisDevice(
+      (type) => type
+          .staticMethodId('network', '()Ljava/lang/String;')(
+            type,
+            JString.type,
+            [],
+          )
+          .toDartString(releaseOriginal: true),
+    );
+    return DeviceNetwork.values.byName(name);
   }
 
   @override
@@ -364,6 +381,16 @@ int _freeBytes() => using((arena) {
     [],
   );
 });
+
+/// Calls `ThisDevice` in `BayunApplication.kt`.
+T _thisDevice<T>(T Function(JClass type) call) {
+  final type = JClass.forName('com/getbayun/app/ThisDevice');
+  try {
+    return call(type);
+  } finally {
+    type.release();
+  }
+}
 
 /// In `BayunApplication.kt`.
 @visibleForTesting

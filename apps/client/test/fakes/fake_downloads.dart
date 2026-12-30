@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:api_client/models.dart';
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 
 /// Keeps downloads in memory. Nothing comes on its own.
@@ -61,6 +62,12 @@ class FakeDownloads implements DownloadRepository {
   @override
   Future<void> addNext(FullWork work, int count) =>
       _ask('add $count after ${work.id}');
+
+  /// What the device has now.
+  DeviceNetwork connected = DeviceNetwork.wifi;
+
+  @override
+  DeviceNetwork network() => connected;
 
   @override
   Future<void> restart() => _ask('restart');

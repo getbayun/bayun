@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads_device.dart'
     if (dart.library.js_interop) 'package:bayun/data/downloads_web.dart';
 import 'package:flutter/foundation.dart';
@@ -136,6 +137,8 @@ abstract interface class DownloadRepository {
 
   /// Goes on with what waits, for example after a start of the app.
   Future<void> start();
+
+  DeviceNetwork network();
 
   /// Begins the downloads that go on now again, with the current settings.
   Future<void> restart();

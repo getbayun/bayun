@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:api_client/models.dart';
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/features/library/texts.dart';
@@ -45,12 +46,21 @@ class DownloadButton extends ConsumerWidget {
         return null;
       }),
     );
+    // Only the first one asks, because the others wait anyway.
+    final isStuck =
+        mark?.$1 == DownloadState.waiting &&
+        mark!.isFirst &&
+        ref.watch(downloadWaitProvider) != null;
     final name = workName(l10n, work);
     final (icon, label) = switch (mark) {
       null => (Icons.download_outlined, l10n.download(name)),
       (DownloadState.ready, isFirst: _) => (
         Icons.download_done,
         l10n.downloadIsReady(name),
+      ),
+      (DownloadState.waiting, isFirst: true) when isStuck => (
+        Icons.wifi_off,
+        l10n.downloadIsWaiting(name),
       ),
       (DownloadState.waiting, isFirst: true) => (
         Icons.downloading,

@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
@@ -105,6 +106,7 @@ class DownloadsScreen extends ConsumerWidget {
             ),
           ),
         ),
+      if (isMoving) const _Wait(),
       if (queue.isNotEmpty) SectionHeading(l10n.downloadsQueue),
       for (final one in queue)
         _Queued(
@@ -134,6 +136,46 @@ class _Text extends StatelessWidget {
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
+}
+
+/// Why nothing is being downloaded now, although nobody paused it.
+class _Wait extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final wait = ref.watch(downloadWaitProvider);
+    if (wait == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.wifi_off),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(switch (wait) {
+                    DownloadWait.network => l10n.downloadsWaitForNetwork,
+                    _ => l10n.downloadsWaitForWifi,
+                  }),
+                ),
+              ),
+            ],
+          ),
+          if (wait == DownloadWait.wifiOnly)
+            TextButton(
+              onPressed: () => context.go(Routes.downloadSettings),
+              child: Text(l10n.changeWifiOnly),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A comic in the queue, with its buttons.
