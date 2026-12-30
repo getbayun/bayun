@@ -282,8 +282,8 @@ class DownloadQueue {
 
   Future<int> _position(Expression<int> which) async {
     final query = _database.selectOnly(_downloads)..addColumns([which]);
-    final row = await query.getSingle();
-    return row.read(which) ?? 0;
+    final position = (await query.getSingle()).read(which);
+    return position ?? 0;
   }
 
   /// The files that are here.
