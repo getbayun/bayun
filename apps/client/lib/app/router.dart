@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/pairing.dart';
 import 'package:bayun/data/server.dart';
@@ -8,6 +9,7 @@ import 'package:bayun/features/connect/connect_screen.dart';
 import 'package:bayun/features/connect/link_screen.dart';
 import 'package:bayun/features/connect/profiles_screen.dart';
 import 'package:bayun/features/devices/add_device_screen.dart';
+import 'package:bayun/features/downloads/downloads_screen.dart';
 import 'package:bayun/features/library/library_screen.dart';
 import 'package:bayun/features/library/series_screen.dart';
 import 'package:bayun/features/reader/reader_screen.dart';
@@ -44,7 +46,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     return redirect(address, connection.value, hasLink: link.value != null);
   }
 
-  final router = _createRouter(connection, go, link);
+  final router = _createRouter(
+    connection,
+    go,
+    link,
+    hasDownloads: ref.read(downloadRepositoryProvider) != null,
+  );
   ref
     ..onDispose(connection.dispose)
     ..onDispose(link.dispose)
@@ -90,8 +97,9 @@ String? redirect(Uri address, Connection? connection, {bool hasLink = false}) {
 GoRouter _createRouter(
   ValueNotifier<Connection?> connection,
   String? Function(Uri address) redirect,
-  ValueNotifier<PairingLink?> link,
-) {
+  ValueNotifier<PairingLink?> link, {
+  required bool hasDownloads,
+}) {
   final window = GlobalKey<NavigatorState>();
   // Without the navigation around it.
   GoRoute reader() => GoRoute(
@@ -128,7 +136,8 @@ GoRouter _createRouter(
         builder: (context, state) => const ProfilesScreen(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => _MainPlaces(shell),
+        builder: (context, state, shell) =>
+            _MainPlaces(shell, hasDownloads: hasDownloads),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -150,6 +159,16 @@ GoRouter _createRouter(
               ),
             ],
           ),
+          if (hasDownloads)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: Routes.downloads,
+                  builder: (context, state) => const DownloadsScreen(),
+                  routes: [reader()],
+                ),
+              ],
+            ),
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -184,9 +203,10 @@ GoRouter _createRouter(
 
 /// The main places with the navigation around them.
 class _MainPlaces extends ConsumerWidget {
-  const new(this.shell);
+  const new(this.shell, {required this.hasDownloads});
 
   final StatefulNavigationShell shell;
+  final bool hasDownloads;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -204,6 +224,12 @@ class _MainPlaces extends ConsumerWidget {
         icon: Icons.menu_book_outlined,
         selectedIcon: Icons.menu_book,
       ),
+      if (hasDownloads)
+        Place(
+          label: l10n.downloadsTitle,
+          icon: Icons.download_outlined,
+          selectedIcon: Icons.download,
+        ),
       Place(
         label: l10n.settingsTitle,
         icon: Icons.settings_outlined,

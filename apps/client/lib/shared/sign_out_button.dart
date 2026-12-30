@@ -20,6 +20,7 @@ class SignOutButton extends ConsumerStatefulWidget {
 class _SignOutButtonState extends ConsumerState<SignOutButton> {
   bool _isBusy = false;
   bool _losesReading = false;
+  bool _hasCopies = false;
   ServerProblem? _problem;
 
   Future<void> _signOut({bool anyway = false}) async {
@@ -28,12 +29,18 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> {
     final account = ref.read(accountRepositoryProvider);
     final connection = ref.read(connectionProvider)!;
     var losesReading = false;
+    var hasCopies = false;
     Object? problem;
     try {
       // The server already couldn't be told, so it isn't asked again.
       await (anyway && _problem != null
           ? account.forget(connection)
-          : account.signOut(losesUnsent: anyway));
+          : account.signOut(
+              losesUnsent: anyway && _losesReading,
+              deletesCopies: anyway,
+            ));
+    } on CopiesOnDevice {
+      hasCopies = true;
     } on UnsentReading catch (error) {
       losesReading = true;
       problem = error.problem;
@@ -46,6 +53,7 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> {
     if (!mounted) return;
     setState(() {
       _losesReading = losesReading;
+      _hasCopies = hasCopies;
       _problem = problem == null ? null : ServerProblem.of(problem);
     });
   }
@@ -66,7 +74,11 @@ class _SignOutButtonState extends ConsumerState<SignOutButton> {
           Text(l10n.signOutLosesReading),
           const SizedBox(height: 8),
         ],
-        if (_losesReading || _problem != null) ...[
+        if (_hasCopies) ...[
+          Semantics(liveRegion: true, child: Text(l10n.signOutDeletesCopies)),
+          const SizedBox(height: 8),
+        ],
+        if (_losesReading || _hasCopies || _problem != null) ...[
           FilledButton(
             onPressed: () => _signOut(anyway: true),
             child: Text(l10n.signOutAnyway),

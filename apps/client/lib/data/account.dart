@@ -43,9 +43,19 @@ class AccountRepository {
 
   /// Sends what waits, disconnects this device on the server and forgets the
   /// connection. Throws [UnsentReading] when some of the reading would be lost,
-  /// unless [losesUnsent].
-  Future<void> signOut({bool losesUnsent = false}) async {
+  /// unless [losesUnsent], and [CopiesOnDevice] when downloads would be
+  /// deleted, unless [deletesCopies].
+  Future<void> signOut({
+    bool losesUnsent = false,
+    bool deletesCopies = false,
+  }) async {
     final connection = _ref.read(connectionProvider)!;
+    final downloads = _ref.read(downloadRepositoryProvider);
+    if (!deletesCopies &&
+        downloads != null &&
+        await downloads.hasAny(connection.server.toString())) {
+      throw const CopiesOnDevice();
+    }
     if (!losesUnsent) {
       final progress = _ref.read(progressRepositoryProvider);
       await progress.send();
@@ -76,6 +86,11 @@ class AccountRepository {
       await _ref.read(connectionProvider.notifier).forget();
     }
   }
+}
+
+/// Signing out would delete comics from this device.
+class CopiesOnDevice implements Exception {
+  const new();
 }
 
 /// Some of the reading isn't on the server yet.

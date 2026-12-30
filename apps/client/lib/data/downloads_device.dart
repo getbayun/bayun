@@ -60,6 +60,13 @@ class DeviceDownloads implements DownloadRepository {
       await (await _queue).all(_server, _profile);
 
   @override
+  Future<bool> hasAny(String server) async =>
+      await (await _queue).hasAny(server);
+
+  @override
+  int? freeBytes() => Platform.isAndroid ? _freeBytes() : null;
+
+  @override
   Future<void> add(String work) => _change((queue) async {
     final (server, profile) = (_server, _profile);
     final opened = await _ref.read(comicRepositoryProvider).open(work);
@@ -69,6 +76,13 @@ class DeviceDownloads implements DownloadRepository {
       work: opened.work,
       rendition: opened.rendition,
     );
+    // Without the permission downloads work, but only the app shows them.
+    final permissions = FileDownloader().permissions;
+    const notifications = PermissionType.notifications;
+    if (await permissions.status(notifications) ==
+        PermissionStatus.undetermined) {
+      unawaited(permissions.request(notifications));
+    }
   });
 
   @override
@@ -267,6 +281,19 @@ Future<Task?> addToken(Task task) async {
     headers: {...task.headers, 'Authorization': 'Bearer $token'},
   );
 }
+
+/// Free space on the storage with the private folder of the app.
+int _freeBytes() => using((arena) {
+  final type = JClass.forName('android/os/StatFs')..releasedBy(arena);
+  final path = '/data'.toJString()..releasedBy(arena);
+  final storage = type.constructorId('(Ljava/lang/String;)V')(type, [path])
+    ..releasedBy(arena);
+  return type.instanceMethodId('getAvailableBytes', '()J')(
+    storage,
+    jlong.type,
+    [],
+  );
+});
 
 /// In `BayunApplication.kt`.
 @visibleForTesting

@@ -2,6 +2,8 @@
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/covers.dart';
+import 'package:bayun/data/downloads.dart';
+import 'package:bayun/features/library/download_button.dart';
 import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:design/design.dart';
@@ -39,6 +41,7 @@ class SliverWorkGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
+    final hasDownloads = ref.watch(downloadRepositoryProvider) != null;
     return SliverPadding(
       padding: coverGridPadding(end),
       sliver: SliverCoverGrid(
@@ -53,6 +56,7 @@ class SliverWorkGrid extends ConsumerWidget {
             detail: workText(l10n, work),
             progress: workProgress(work),
             onTap: () => context.go(addressOf(work)),
+            action: hasDownloads ? DownloadButton(work) : null,
           );
         },
       ),
