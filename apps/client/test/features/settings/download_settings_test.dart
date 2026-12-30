@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:bayun/data/download_settings.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/new_chapters.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -72,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     // What the system already has must not wait for Wi-Fi any more.
     expect(downloads.asked, ['restart']);
-    for (final (index, value) in ['5', '2', '3'].indexed) {
+    for (final (index, value) in ['5', '10', '2', '3'].indexed) {
       await tester.tap(
         find.descendant(
           of: find.byType(ConnectedButtons<int>).at(index),
@@ -84,18 +85,19 @@ void main() {
     expect(saved(), {
       'is_wifi_only': false,
       'at_once': 5,
-      'new_chapters': false,
+      'new_chapters': 10,
       'while_reading': 2,
       'delete_after': 3,
     });
-    expect(downloads.asked, ['restart']);
+    expect(downloads.asked, ['restart', 'plan a look']);
   });
 
   testWidgets('looks for new chapters once it is on', (tester) async {
     await start(tester);
     expect(find.text('Nothing comes by itself?'), findsNothing);
-    await tester.tap(find.byType(Switch).last);
+    await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
+    expect(saved(), containsPair('new_chapters', DownloadSettings.all));
     expect(downloads.asked, ['plan a look']);
     expect(find.textContaining('Last looked: '), findsOne);
     await tester.tap(find.text('Nothing comes by itself?'));
@@ -108,7 +110,7 @@ void main() {
   testWidgets('helps on its own when nothing runs in the background', (
     tester,
   ) async {
-    store.values['download_settings'] = '{"new_chapters": true}';
+    store.values['download_settings'] = '{"new_chapters": 5}';
     final before = DateTime.now().toUtc().subtract(const Duration(days: 3));
     store.values['new_chapters'] = jsonEncode(
       LastLook(
@@ -209,7 +211,7 @@ void main() {
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
-        store.values['download_settings'] = '{"new_chapters": true}';
+        store.values['download_settings'] = '{"new_chapters": 5}';
         await start(tester, text: 2, palette: palette, language: language);
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

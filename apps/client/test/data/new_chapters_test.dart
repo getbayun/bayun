@@ -2,6 +2,7 @@
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/download_settings.dart';
 import 'package:bayun/data/library.dart';
 import 'package:bayun/data/new_chapters.dart';
 import 'package:clock/clock.dart';
@@ -28,6 +29,7 @@ void main() {
     Duration later = Duration.zero,
     bool isInBackground = true,
     Connection? connection,
+    int limit = DownloadSettings.all,
     Future<void> Function(String work)? add,
   }) => withClock(
     Clock.fixed(start.add(later)),
@@ -38,6 +40,7 @@ void main() {
         ).look(
           connection ?? connectedToTavi,
           isInBackground: isInBackground,
+          limit: limit,
           add: add ?? (work) async => added.add(work),
         ),
   );
@@ -69,6 +72,17 @@ void main() {
     expect(await look(), 0);
   });
 
+  test('takes at most the limit from the beginning of a series', () async {
+    await look();
+    arrive('1', [
+      FakeLibrary.work('41', chapter: '11', isRead: true),
+      for (var i = 42; i < 47; i++) FakeLibrary.work('$i', chapter: '$i'),
+    ]);
+    expect(await look(limit: 3), 3);
+    expect(added, ['42', '43', '44']);
+    expect(await look(limit: 3), 0);
+  });
+
   test('leaves other series, read works and new series', () async {
     await look();
     arrive('3', [FakeLibrary.work('41', volume: '3')]);
@@ -88,6 +102,27 @@ void main() {
     expect(await look(), 1);
     expect(added, ['41']);
   });
+
+  test('sees a new work also when another one went away', () async {
+    await look();
+    server.library.works['1']!.removeLast();
+    server.library.works['1']!.add(FakeLibrary.work('41', chapter: '11'));
+    expect(await look(), 1);
+    expect(added, ['41']);
+  });
+
+  test(
+    'brings what came since the last look when a series was started after',
+    () async {
+      await look();
+      arrive('3', [FakeLibrary.work('41', volume: '3')]);
+      server.library.series.firstWhere(
+        (one) => one['id'] == '3',
+      )['read_count'] = 1;
+      expect(await look(), 1);
+      expect(added, ['41']);
+    },
+  );
 
   test('tries again after an error', () async {
     await look();

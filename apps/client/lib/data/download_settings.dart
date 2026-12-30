@@ -14,25 +14,24 @@ class DownloadSettings {
   const new({
     this.isWifiOnly = true,
     this.atOnce = 3,
-    this.newChapters = false,
+    this.newChapters = 0,
     this.whileReading = 0,
     this.deleteAfter = 0,
   });
 
   /// What an older or newer app saved can lack a value or have another one.
   factory fromJson(Map<String, Object?> json) {
-    bool isOn(String key, {required bool or}) => switch (json[key]) {
-      final bool value => value,
-      _ => or,
-    };
     int read(String key, List<int> choices, int or) => switch (json[key]) {
       final int value when choices.contains(value) => value,
       _ => or,
     };
     const start = DownloadSettings();
     return DownloadSettings(
-      isWifiOnly: isOn('is_wifi_only', or: start.isWifiOnly),
-      newChapters: isOn('new_chapters', or: start.newChapters),
+      isWifiOnly: switch (json['is_wifi_only']) {
+        final bool value => value,
+        _ => start.isWifiOnly,
+      },
+      newChapters: read('new_chapters', newChaptersChoices, start.newChapters),
       atOnce: read('at_once', atOnceChoices, start.atOnce),
       whileReading: read(
         'while_reading',
@@ -44,16 +43,21 @@ class DownloadSettings {
   }
 
   static const atOnceChoices = [1, 2, 3, 5, 10];
+  static const List<int> newChaptersChoices = [0, 3, 5, 10, all];
   static const whileReadingChoices = [0, 2, 3, 5, 10];
   static const deleteAfterChoices = [0, 1, 2, 3, 4, 5];
+
+  /// Stands for no limit.
+  static const all = -1;
 
   final bool isWifiOnly;
 
   /// How many pages are downloaded at the same time.
   final int atOnce;
 
-  /// Whether new ones come on their own, in the series that someone reads.
-  final bool newChapters;
+  /// How many new ones of each series that someone reads come on their own at
+  /// one time. With 0 none do, with [all] every one.
+  final int newChapters;
 
   /// How many of the next unread volumes come when one is opened.
   final int whileReading;
@@ -73,7 +77,7 @@ class DownloadSettings {
   DownloadSettings copyWith({
     bool? isWifiOnly,
     int? atOnce,
-    bool? newChapters,
+    int? newChapters,
     int? whileReading,
     int? deleteAfter,
   }) => DownloadSettings(

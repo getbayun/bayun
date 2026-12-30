@@ -25,7 +25,12 @@ class DownloadSettingsScreen extends ConsumerWidget {
     void change(DownloadSettings settings) =>
         unawaited(ref.read(downloadSettingsProvider.notifier).change(settings));
     Map<int, String> names(List<int> choices) => {
-      for (final value in choices) value: value == 0 ? l10n.no : '$value',
+      for (final value in choices)
+        value: switch (value) {
+          0 => l10n.no,
+          DownloadSettings.all => l10n.allNew,
+          _ => '$value',
+        },
     };
     return Scaffold(
       body: SafeArea(
@@ -62,15 +67,15 @@ class DownloadSettingsScreen extends ConsumerWidget {
                               change(now.copyWith(atOnce: value)),
                         ),
                         const SizedBox(height: 8),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(l10n.newChapters),
-                          subtitle: Text(l10n.newChaptersHint),
-                          value: now.newChapters,
+                        Choice(
+                          label: l10n.newChapters,
+                          values: names(DownloadSettings.newChaptersChoices),
+                          selected: now.newChapters,
+                          hint: l10n.newChaptersHint,
                           onChanged: (value) =>
                               change(now.copyWith(newChapters: value)),
                         ),
-                        if (now.newChapters) const _LastLook(),
+                        if (now.newChapters != 0) const _LastLook(),
                         Choice(
                           label: l10n.downloadWhileReading,
                           values: names(DownloadSettings.whileReadingChoices),

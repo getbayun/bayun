@@ -449,7 +449,8 @@ class _LookHandler extends _QueueHandler {
     const store = ScreenSettingsStore();
     final profile = connection?.profileId;
     if (profile == null) return;
-    if (!(await readDownloadSettings(store)).newChapters) return;
+    final limit = (await readDownloadSettings(store)).newChapters;
+    if (limit == 0) return;
     final container = ProviderContainer(
       overrides: [savedConnectionProvider.overrideWithValue(connection)],
     );
@@ -459,6 +460,7 @@ class _LookHandler extends _QueueHandler {
       await NewChapters(store, container.read(libraryRepositoryProvider)).look(
         connection!,
         isInBackground: true,
+        limit: limit,
         add: (id) async {
           final (:work, :rendition) = await comics.open(id);
           await queue.add(

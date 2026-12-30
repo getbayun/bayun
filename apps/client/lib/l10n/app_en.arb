@@ -1183,9 +1183,13 @@
   },
   "newChapters": "Download new chapters",
   "@newChapters": {
-    "description": "Switch in the settings for downloading."
+    "description": "Name of a choice in the settings for downloading, with \"No\", numbers and \"All\"."
   },
-  "newChaptersHint": "In the series that you read, volumes too. The app looks for them when you open it and about every 6 hours.",
+  "allNew": "All",
+  "@allNew": {
+    "description": "Choice under \"Download new chapters\": every new one, without a limit."
+  },
+  "newChaptersHint": "At most this many at one time from each series that you read, volumes too. The app looks for them when you open it and about every 6 hours.",
   "@newChaptersHint": {
     "description": "Explains the switch \"Download new chapters\"."
   },

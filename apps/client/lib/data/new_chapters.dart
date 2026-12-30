@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/connection.dart';
@@ -22,6 +23,7 @@ class LastLook {
     this.at,
     this.isStopped = false,
     this.counts = const {},
+    this.newest = const {},
   });
 
   factory fromJson(Map<String, Object?> json) => LastLook(
@@ -33,6 +35,7 @@ class LastLook {
     },
     isStopped: json['is_stopped']! as bool,
     counts: (json['counts']! as Map<String, Object?>).cast(),
+    newest: (json['newest']! as Map<String, Object?>).cast(),
   );
 
   /// The server and the profile. Another one starts from the beginning.
@@ -50,12 +53,17 @@ class LastLook {
   /// How many works each series had, by its ID.
   final Map<String, int> counts;
 
+  /// The highest ID of a work in each series that someone reads. The server
+  /// numbers the works as they come, so a new one has a higher ID.
+  final Map<String, int> newest;
+
   Map<String, Object?> toJson() => {
     'owner': owner,
     'tried_at': triedAt.toIso8601String(),
     'at': at?.toIso8601String(),
     'is_stopped': isStopped,
     'counts': counts,
+    'newest': newest,
   };
 }
 
@@ -87,11 +95,13 @@ class NewChapters {
       store.write(_key, '');
 
   /// Gives [add] the works that came to the series that [connection]'s profile
-  /// reads, and says how many. When it fails, they come the next time.
+  /// reads, and says how many. Only the first [limit] of each series in the
+  /// order of reading come. When it fails, they come the next time.
   Future<int> look(
     Connection connection, {
     required Future<void> Function(String work) add,
     required bool isInBackground,
+    int limit = DownloadSettings.all,
   }) async {
     final owner = '${connection.server} ${connection.profileId}';
     final saved = await read(_store);
@@ -101,7 +111,11 @@ class NewChapters {
         !isInBackground &&
         before != null &&
         (before.isStopped || now.difference(before.triedAt) > _patience);
-    Future<void> save({DateTime? at, Map<String, int>? counts}) => _store.write(
+    Future<void> save({
+      DateTime? at,
+      Map<String, int>? counts,
+      Map<String, int>? newest,
+    }) => _store.write(
       _key,
       jsonEncode(
         LastLook(
@@ -110,6 +124,7 @@ class NewChapters {
           at: at ?? before?.at,
           isStopped: isStopped,
           counts: counts ?? before?.counts ?? const {},
+          newest: newest ?? before?.newest ?? const {},
         ).toJson(),
       ),
     );
@@ -123,29 +138,41 @@ class NewChapters {
       cursor = part.next;
     } while (cursor != null);
     final counts = {for (final one in all) one.id: one.workCount};
-    // The first time only counts them.
+    final started = {
+      for (final next in await _library.next()) ?next.series?.id,
+    };
+    final newest = <String, int>{};
     var found = 0;
-    if (before?.at != null) {
-      final started = {
-        for (final next in await _library.next()) ?next.series?.id,
-      };
-      for (final one in all) {
-        final known = before!.counts[one.id];
-        if (known == null || one.workCount <= known) continue;
-        if (one.readCount == 0 && !started.contains(one.id)) continue;
-        for (final work in await _latest(one.id, one.workCount - known)) {
-          await add(work);
-          found++;
-        }
+    for (final one in all) {
+      if (one.readCount == 0 && !started.contains(one.id)) continue;
+      final works = await _works(one.id);
+      final ids = [for (final work in works) _number(work)]..sort();
+      final highest = before?.newest[one.id];
+      newest[one.id] = max(highest ?? 0, ids.lastOrNull ?? 0);
+      // The first time nothing is new.
+      if (before?.at == null) continue;
+      // Without a highest ID nobody read the series the last time.
+      final came = one.workCount - (before!.counts[one.id] ?? one.workCount);
+      final latest = ids.skip(max(0, ids.length - max(0, came))).toSet();
+      bool isNew(int id) =>
+          highest != null ? id > highest : latest.contains(id);
+      final unread = works.where(
+        (work) => isNew(_number(work)) && !(work.progress?.isRead ?? false),
+      );
+      final count = limit == DownloadSettings.all ? unread.length : limit;
+      for (final work in unread.take(count)) {
+        await add(work.id);
+        found++;
       }
     }
-    await save(at: now, counts: counts);
+    await save(at: now, counts: counts, newest: newest);
     return found;
   }
 
-  /// The IDs of the [count] works that the server added last, without the read
-  /// ones, in the order of reading.
-  Future<List<String>> _latest(String series, int count) async {
+  static int _number(Work work) => int.tryParse(work.id) ?? 0;
+
+  /// In the order of reading.
+  Future<List<Work>> _works(String series) async {
     final works = <Work>[];
     String? cursor;
     do {
@@ -157,15 +184,7 @@ class NewChapters {
       works.addAll(part.items);
       cursor = part.next;
     } while (cursor != null);
-    // The server numbers them as they come.
-    int number(Work work) => int.tryParse(work.id) ?? 0;
-    final last = ([
-      ...works,
-    ]..sort((a, b) => number(b) - number(a))).take(count).toSet();
-    return [
-      for (final work in works)
-        if (last.contains(work) && !(work.progress?.isRead ?? false)) work.id,
-    ];
+    return works;
   }
 }
 
@@ -180,24 +199,26 @@ final FutureProvider<LastLook?> lastLookProvider =
 final lookingForNewProvider = Provider<void>((ref) {
   if (ref.watch(connectionProvider)?.profileId == null) return;
   final downloads = ref.watch(downloadRepositoryProvider);
-  final isOn = ref.watch(
+  final limit = ref.watch(
     downloadSettingsProvider.select((settings) => settings.value?.newChapters),
   );
-  if (downloads == null || isOn == null) return;
+  if (downloads == null || limit == null) return;
   final store = ref.watch(screenSettingsStoreProvider);
   final library = ref.watch(libraryRepositoryProvider);
   final connection = ref.watch(connectionProvider)!;
   Future<void> look() async {
-    if (!isOn) {
+    if (limit == 0) {
       await downloads.planLook(isOn: false);
       return await NewChapters.forget(store);
     }
     await downloads.planLook(isOn: true);
     try {
-      await NewChapters(
-        store,
-        library,
-      ).look(connection, add: downloads.add, isInBackground: false);
+      await NewChapters(store, library).look(
+        connection,
+        add: downloads.add,
+        isInBackground: false,
+        limit: limit,
+      );
     } finally {
       if (ref.mounted) ref.invalidate(lastLookProvider);
     }
