@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:api_client/models.dart';
@@ -252,7 +253,7 @@ class DeviceDownloads implements DownloadRepository {
 
   @override
   Future<void> restart() async {
-    await FileDownloader().cancelAll(group: _group);
+    await _cancelQueue();
     await start();
   }
 
@@ -261,7 +262,7 @@ class DeviceDownloads implements DownloadRepository {
     final queue = await _queue;
     // Without its rows nothing can start the queue again meanwhile.
     await queue.clear(server);
-    await FileDownloader().cancelAll(group: _group);
+    await _cancelQueue();
     // A file that came between the two.
     await queue.sweep();
     _tell();
@@ -271,6 +272,12 @@ class DeviceDownloads implements DownloadRepository {
     await what(await _queue);
     _tell();
     await start();
+  }
+
+  /// Without a pause. That comes only from the button in the notification.
+  Future<void> _cancelQueue() async {
+    await SharedPreferencesAsync().setInt(_cancelledAt, _QueueHandler._now());
+    await FileDownloader().cancelAll(group: _group);
   }
 
   void _tell() {
@@ -284,7 +291,8 @@ class DeviceDownloads implements DownloadRepository {
     FileDownloader().configureNotificationForGroup(
       _group,
       // Android lets a download run as long as it needs only when it is shown.
-      running: const TaskNotification('Bayun', ''),
+      running: const TaskNotification('Bayun', '{progress}'),
+      progressBar: true,
     );
     FileDownloader().registerCallbacks(
       group: _group,
@@ -309,7 +317,13 @@ class DeviceDownloads implements DownloadRepository {
     // After a forced stop the package still counts the task as running, but
     // nothing wakes it. A new one goes on from the files that are here, and at
     // most a few pages come again.
-    await FileDownloader().cancelAll(group: _group);
+    await _cancelQueue();
+    // A look that was stopped that way would hold the queue for good.
+    final now = DateTime.now();
+    await FileDownloader().cancelTasksWithIds([
+      for (final task in await FileDownloader().allTasks(group: _looks))
+        if (!_isPlanned(task, now)) task.taskId,
+    ]);
     await (await _queue).retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
@@ -330,6 +344,9 @@ const _looksAhead = 28;
 
 /// When [_QueueHandler] last handed out files. Another one leaves them to it.
 const _queueRanAt = 'downloads_ran_at';
+
+/// When the app itself last cancelled the queue, to start it again.
+const _cancelledAt = 'downloads_cancelled_at';
 
 /// Runs without the app, so it reads everything from the device each time.
 class _QueueHandler extends LogicalTaskHandler {
@@ -358,6 +375,17 @@ class _QueueHandler extends LogicalTaskHandler {
     return await _next(context, ended: update.task.taskId);
   }
 
+  /// The button in the notification, which our text calls "Pause".
+  @override
+  Future<LogicalTaskResponse> onCancel(LogicalTaskContext context) async {
+    final at = await SharedPreferencesAsync().getInt(_cancelledAt) ?? 0;
+    final server = (await const ConnectionStore().read())?.server.toString();
+    if (server != null && _now() - at > 10000) {
+      await (await _openQueue()).pauseServer(server);
+    }
+    return await super.onCancel(context);
+  }
+
   Future<LogicalTaskResponse> _next(
     LogicalTaskContext context, {
     String? ended,
@@ -380,11 +408,19 @@ class _QueueHandler extends LogicalTaskHandler {
       await queue.sweep();
       return LogicalTaskResponse.complete(context.task);
     }
+    // Pages only. The thumbnails come after them and are small.
+    if (ended?.contains('.page-') ?? false) {
+      context.state['done'] = (context.state['done'] as int? ?? 0) + 1;
+    }
+    final done = context.state['done'] as int? ?? 0;
+    final left = await queue.pagesLeft(server!);
     return LogicalTaskResponse(
+      // With 1 the package takes the whole queue for finished.
+      progress: done + left == 0 ? null : min(done / (done + left), 0.99),
       tasksToEnqueue: [
         for (final part in parts)
           LogicalSubTaskRequest(
-            _task(server!, part, settings, priority: _priority),
+            _task(server, part, settings, priority: _priority),
           ),
       ],
     );
@@ -437,6 +473,14 @@ class _LookHandler extends _QueueHandler {
       _isLooking = false;
     }
   }
+
+  /// Nobody sees a look, so only the app cancels it.
+  @override
+  Future<LogicalTaskResponse> onCancel(LogicalTaskContext context) async =>
+      const LogicalTaskResponse(
+        cancelAllSubTasks: true,
+        status: TaskStatus.canceled,
+      );
 
   Future<bool> _queueRuns() async {
     final ranAt = await SharedPreferencesAsync().getInt(_queueRanAt) ?? 0;

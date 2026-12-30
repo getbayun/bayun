@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- background_downloader has only this button. The app then pauses the queue, and nothing is lost. -->
+    <string name="bg_downloader_cancel">Wstrzymaj</string>
+    <string name="bg_downloader_notification_channel_name">Pobieranie</string>
+</resources>

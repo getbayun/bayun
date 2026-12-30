@@ -195,6 +195,19 @@ void main() {
     expect((await next(count: 1)).single.address.path, contains('/12/'));
   });
 
+  test('counts the pages that still come, until a pause', () async {
+    await add('12');
+    final before = await queue.pagesLeft(server);
+    expect(before, greaterThan(1));
+    arrive((await next(count: 1)).single);
+    expect(await queue.pagesLeft(server), before - 1);
+    await queue.pauseServer('http://other');
+    expect(await next(), isNotEmpty);
+    await queue.pauseServer(server);
+    expect(await next(), isEmpty);
+    expect(await queue.pagesLeft(server), 0);
+  });
+
   test('a page that the server refuses for good stops nothing', () async {
     await add('12');
     for (final part in await next()) {
