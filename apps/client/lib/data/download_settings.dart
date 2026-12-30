@@ -14,6 +14,7 @@ class DownloadSettings {
   const new({
     this.isWifiOnly = true,
     this.atOnce = 3,
+    this.newChapters = 0,
     this.whileReading = 0,
     this.deleteAfter = 0,
   });
@@ -30,6 +31,7 @@ class DownloadSettings {
         final bool value => value,
         _ => start.isWifiOnly,
       },
+      newChapters: read('new_chapters', newChaptersChoices, start.newChapters),
       atOnce: read('at_once', atOnceChoices, start.atOnce),
       whileReading: read(
         'while_reading',
@@ -41,13 +43,21 @@ class DownloadSettings {
   }
 
   static const atOnceChoices = [1, 2, 3, 5, 10];
+  static const List<int> newChaptersChoices = [0, 3, 5, 10, all];
   static const whileReadingChoices = [0, 2, 3, 5, 10];
   static const deleteAfterChoices = [0, 1, 2, 3, 4, 5];
+
+  /// Stands for no limit.
+  static const all = -1;
 
   final bool isWifiOnly;
 
   /// How many pages are downloaded at the same time.
   final int atOnce;
+
+  /// How many new ones of each series that someone reads come on their own at
+  /// one time. With 0 none do, with [all] every one.
+  final int newChapters;
 
   /// How many of the next unread volumes come when one is opened.
   final int whileReading;
@@ -59,6 +69,7 @@ class DownloadSettings {
   Map<String, Object?> toJson() => {
     'is_wifi_only': isWifiOnly,
     'at_once': atOnce,
+    'new_chapters': newChapters,
     'while_reading': whileReading,
     'delete_after': deleteAfter,
   };
@@ -66,11 +77,13 @@ class DownloadSettings {
   DownloadSettings copyWith({
     bool? isWifiOnly,
     int? atOnce,
+    int? newChapters,
     int? whileReading,
     int? deleteAfter,
   }) => DownloadSettings(
     isWifiOnly: isWifiOnly ?? this.isWifiOnly,
     atOnce: atOnce ?? this.atOnce,
+    newChapters: newChapters ?? this.newChapters,
     whileReading: whileReading ?? this.whileReading,
     deleteAfter: deleteAfter ?? this.deleteAfter,
   );

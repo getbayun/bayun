@@ -138,6 +138,16 @@ abstract interface class DownloadRepository {
   /// Goes on with what waits, for example after a start of the app.
   Future<void> start();
 
+  /// Plans the next look for new chapters in the background, or cancels it.
+  Future<void> planLook({required bool isOn});
+
+  /// Who made this device, as its page on dontkillmyapp.com is called. `null`
+  /// when the site has none.
+  String? get maker;
+
+  /// Opens the page of this app in the settings of the system.
+  void openSystemSettings();
+
   DeviceNetwork network();
 
   /// Begins the downloads that go on now again, with the current settings.
