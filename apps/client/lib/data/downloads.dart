@@ -79,6 +79,20 @@ class Download {
       (state == DownloadState.ready && thumbnails == DownloadState.waiting);
 }
 
+/// A comic whose pages are all on this device.
+abstract interface class DownloadedCopy {
+  FullWork get work;
+
+  /// With the last place and settings that this device knows.
+  FullRendition get rendition;
+
+  /// The file of a page, counted from 0. `null` when it isn't here.
+  Future<Uint8List?> page(int number);
+
+  /// The file of a thumbnail. Empty when the server can't make it.
+  Future<Uint8List?> thumbnail(int number);
+}
+
 /// Comics on this device (ADR-0097). Nothing here changes a file on the server.
 abstract interface class DownloadRepository {
   /// Of the current profile: the queue in its order, then the ready ones.
@@ -92,6 +106,13 @@ abstract interface class DownloadRepository {
 
   /// How much space the device has left. `null` when it doesn't say.
   int? freeBytes();
+
+  /// What the current profile can read of [work] without the server.
+  Future<DownloadedCopy?> copy(String work);
+
+  /// Keeps the place and the settings in [rendition] for the next time without
+  /// the server.
+  Future<void> remember(FullRendition rendition);
 
   /// Adds the rendition of [work] that the reader would open to the end of the
   /// queue.

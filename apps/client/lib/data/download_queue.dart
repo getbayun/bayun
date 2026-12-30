@@ -8,6 +8,7 @@ import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart';
+import 'package:drift/extensions/json1.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show FileImage;
 
@@ -28,6 +29,38 @@ class DownloadPart {
 
   /// Names the task that downloads it.
   String get id => '$folder.$name';
+}
+
+class _Copy implements DownloadedCopy {
+  const new(this._folder, this.work, this.rendition);
+
+  final Directory _folder;
+
+  @override
+  final FullWork work;
+
+  @override
+  final FullRendition rendition;
+
+  @override
+  Future<Uint8List?> page(int number) async {
+    final file = await _read(DownloadQueue.pageName(number));
+    // An empty one stands for a page that the server can't read.
+    return file == null || file.isEmpty ? null : file;
+  }
+
+  @override
+  Future<Uint8List?> thumbnail(int number) =>
+      _read(DownloadQueue.thumbnailName(number));
+
+  Future<Uint8List?> _read(String name) async {
+    try {
+      return await File('${_folder.path}/$name').readAsBytes();
+    } on FileSystemException {
+      // Not here yet, or someone deleted the copy while it was open.
+      return null;
+    }
+  }
 }
 
 /// The downloads in the database and their files. The app and the work in the
@@ -122,7 +155,7 @@ class DownloadQueue {
         final problem? => DownloadProblem.values.byName(problem),
         null => null,
       },
-      work: FullWork.fromJson(jsonDecode(row.workJson) as Map<String, Object?>),
+      work: _work(row),
       rendition: rendition,
       pagesReady: count('page-'),
       thumbnails: thumbnails,
@@ -234,6 +267,36 @@ class DownloadQueue {
       ),
     );
   }
+
+  Future<DownloadedCopy?> copy(
+    String server,
+    String profile,
+    String work,
+  ) async {
+    final query = _database.select(_downloads)
+      ..where(
+        (row) =>
+            _isOwn(row, server, profile, null) &
+            row.state.equals(DownloadState.ready.name) &
+            row.workJson.jsonExtract<String>(r'$.id').equals(work),
+      )
+      ..orderBy([(row) => OrderingTerm.desc(row.id)])
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    return row == null
+        ? null
+        : _Copy(folderOf(row.folder), _work(row), _rendition(row));
+  }
+
+  Future<void> remember(
+    String server,
+    String profile,
+    FullRendition rendition,
+  ) => _set(
+    (row) =>
+        _isOwn(row, server, profile, null) & row.rendition.equals(rendition.id),
+    DownloadsCompanion(renditionJson: Value(jsonEncode(rendition.toJson()))),
+  );
 
   Future<bool> hasAny(String server) async {
     final query = _database.select(_downloads)
@@ -408,6 +471,9 @@ class DownloadQueue {
       row.server.equals(server) &
       row.profile.equals(profile) &
       (id == null ? const Constant(true) : row.id.equals(id));
+
+  static FullWork _work(DownloadRow row) =>
+      FullWork.fromJson(jsonDecode(row.workJson) as Map<String, Object?>);
 
   static FullRendition _rendition(DownloadRow row) => FullRendition.fromJson(
     jsonDecode(row.renditionJson) as Map<String, Object?>,

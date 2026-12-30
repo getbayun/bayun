@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:api_client/models.dart';
 import 'package:background_downloader/background_downloader.dart';
+import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/downloads.dart';
@@ -61,6 +62,19 @@ void main() {
       await folder.delete(recursive: true);
     });
   });
+
+  /// Puts the pages of the first download in its folder. [empty] is one that the
+  /// server can't read.
+  Future<void> finish(String id, {int? empty}) async {
+    final parts = await queue.next(server, active: {}, count: 100);
+    for (final part in parts.where((part) => part.folder.endsWith('-$id'))) {
+      if (!part.name.startsWith('page-')) continue;
+      final file = File('${folder.path}/${part.folder}/${part.name}');
+      await file.create(recursive: true);
+      if (part.name != 'page-$empty') await file.writeAsBytes([1, 2, 3]);
+    }
+    await queue.next(server, active: {}, count: 1);
+  }
 
   Future<void> add(String id, {String profile = tavi}) => queue.add(
     server: server,
@@ -279,6 +293,45 @@ void main() {
     expect(await all(), isEmpty);
     expect(await all(mira), isEmpty);
     expect(await queue.all('https://other.example.org', tavi), hasLength(1));
+  });
+
+  test('gives a copy to read once all pages are here', () async {
+    await add('1');
+    await add('2', profile: mira);
+    expect(await queue.copy(server, tavi, '1'), isNull);
+    await finish('1');
+    final copy = (await queue.copy(server, tavi, '1'))!;
+    expect(copy.work.title, 'Volume 1');
+    expect(await copy.page(2), isNotEmpty);
+    expect(await copy.page(3), isNull);
+    expect(await copy.thumbnail(0), isNull);
+    // The other profile can't read it, and it has another comic.
+    expect(await queue.copy(server, mira, '1'), isNull);
+    expect(await queue.copy(server, tavi, '2'), isNull);
+    expect(await queue.copy('https://other.example.org', tavi, '1'), isNull);
+  });
+
+  test('a page that the server can not read is not in the copy', () async {
+    await add('1');
+    await finish('1', empty: 1);
+    final copy = (await queue.copy(server, tavi, '1'))!;
+    expect(await copy.page(0), isNotEmpty);
+    expect(await copy.page(1), isNull);
+  });
+
+  test('remembers the place for the next time', () async {
+    await add('1');
+    await finish('1');
+    final before = rendition('1');
+    final place = ReadingProgress.fromJson({
+      ...before.progress.toJson(),
+      'position': {'type': 'page', 'index': 1},
+      'updated_at': '2026-12-30T12:00:00.000Z',
+    });
+    await queue.remember(server, tavi, before.withPlace(place, null));
+    final copy = (await queue.copy(server, tavi, '1'))!;
+    expect(copy.rendition.progress.position?.index, 1);
+    expect(copy.rendition.pages, hasLength(3));
   });
 
   test('knows why a file did not come', () {

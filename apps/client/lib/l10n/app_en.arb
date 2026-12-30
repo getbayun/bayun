@@ -1144,5 +1144,9 @@
         "type": "String"
       }
     }
+  },
+  "openDownloads": "Open downloads",
+  "@openDownloads": {
+    "description": "Button under a message that the server can't be reached. Leads to the comics on this device."
   }
 }

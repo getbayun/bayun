@@ -330,7 +330,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   Future<void> _choosePage() async {
     final page = await showPageGrid(
       context,
-      thumbnails: ref.read(pageThumbnailsProvider(_reading.rendition.id)),
+      thumbnails: ref.read(pageThumbnailsProvider(_reading.opened)),
       pageCount: _reading.pageCount,
       current: _screens[_screenOf(_reading.page)],
       isRightToLeft: _reading.isRightToLeft,
@@ -426,8 +426,10 @@ class _ReaderState extends ConsumerState<_Reader> {
         ? l10n.pageOf(first + 1, pageCount)
         : l10n.pagesOf(first + 1, last + 1, pageCount);
     final comics = ref.watch(comicRepositoryProvider);
+    ImageProvider imageOf(int page, Size within) =>
+        comics.page(rendition.id, page, within, copy: _reading.copy);
     // Also without the menu, so that they stay while the comic is open.
-    final thumbnails = ref.watch(pageThumbnailsProvider(rendition.id));
+    final thumbnails = ref.watch(pageThumbnailsProvider(_reading.opened));
     final place = _place;
     final title = place?.title ?? work.title;
     final detail = place == null
@@ -521,8 +523,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                               key: _strip,
                               count: pageCount,
                               page: page,
-                              imageOf: (page, within) =>
-                                  comics.page(rendition.id, page, within),
+                              imageOf: imageOf,
                               ratioOf: _reading.ratioOf,
                               hasEdgeColors: hasEdgeColors,
                               end: end,
@@ -534,8 +535,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                               key: _pages,
                               screens: _screens,
                               screen: screen,
-                              imageOf: (page, within) =>
-                                  comics.page(rendition.id, page, within),
+                              imageOf: imageOf,
                               isRightToLeft: _reading.isRightToLeft,
                               canZoomOut: canZoomOut,
                               hasEdgeColors: hasEdgeColors,

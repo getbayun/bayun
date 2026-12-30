@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:api_client/models.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
@@ -67,6 +68,20 @@ class DeviceDownloads implements DownloadRepository {
   @override
   Future<bool> hasAny(String server) async =>
       await (await _queue).hasAny(server);
+
+  @override
+  Future<DownloadedCopy?> copy(String work) async =>
+      await (await _queue).copy(_server, _profile, work);
+
+  @override
+  Future<void> remember(FullRendition rendition) async {
+    // The reader can close because someone signs out.
+    final connection = _ref.read(connectionProvider);
+    final profile = connection?.profileId;
+    if (profile == null) return;
+    final server = connection!.server.toString();
+    await (await _queue).remember(server, profile, rendition);
+  }
 
   @override
   int? freeBytes() => Platform.isAndroid ? _freeBytes() : null;
