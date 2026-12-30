@@ -289,8 +289,10 @@ class DownloadQueue {
   /// The files that are here.
   Future<Set<String>> _names(String folder) async {
     final place = folderOf(folder);
-    if (!place.existsSync()) return const {};
-    return {await for (final file in place.list()) file.uri.pathSegments.last};
+    return {
+      if (place.existsSync())
+        await for (final file in place.list()) file.uri.pathSegments.last,
+    };
   }
 
   Future<int> _size(String folder) async {

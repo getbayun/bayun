@@ -108,8 +108,12 @@ class DeviceDownloads implements DownloadRepository {
 
   @override
   Future<void> clear(String server) async {
+    final queue = await _queue;
+    // Without its rows nothing can start the queue again meanwhile.
+    await queue.clear(server);
     await FileDownloader().cancelAll(group: _group);
-    await (await _queue).clear(server);
+    // A file that came between the two.
+    await queue.sweep();
     _tell();
   }
 
@@ -238,7 +242,9 @@ DownloadProblem? problemOf(TaskStatusUpdate update) => switch (update.status) {
         when update.responseBody?.contains('/problems/') ?? false =>
       DownloadProblem.signedOut,
     TaskHttpException(httpResponseCode: 502 || 503 || 504) ||
-    TaskConnectionException() => DownloadProblem.unreachable,
+    TaskConnectionException() ||
+    // On Android also a connection that broke.
+    TaskFileSystemException() => DownloadProblem.unreachable,
     _ => DownloadProblem.unknown,
   },
   _ => null,

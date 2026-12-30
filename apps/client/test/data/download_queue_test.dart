@@ -249,6 +249,10 @@ void main() {
       problem(TaskFileSystemException('Insufficient space to store it')),
       DownloadProblem.noSpace,
     );
+    expect(
+      problem(TaskFileSystemException('unexpected end of stream')),
+      DownloadProblem.unreachable,
+    );
     const refusal = '{"type":"https://getbayun.com/problems/unauthorized"}';
     expect(
       problem(TaskHttpException('', 401), body: refusal),
