@@ -69,7 +69,9 @@ class LibraryScreen extends ConsumerWidget {
           if (next.isNotEmpty) SliverToBoxAdapter(child: _Next(next, end: end)),
           SliverLoad(
             items: series,
-            onRetry: () => ref.invalidate(provider),
+            onRetry: () => ref
+              ..invalidate(provider)
+              ..invalidate(nextWorksProvider),
             builder: (list) => SliverMainAxisGroup(
               slivers: [
                 if (list.items.isNotEmpty) ...[

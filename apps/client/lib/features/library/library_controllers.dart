@@ -3,6 +3,8 @@
 import 'package:api_client/models.dart';
 import 'package:bayun/data/library.dart';
 import 'package:bayun/data/progress.dart';
+import 'package:bayun/data/server.dart';
+import 'package:bayun/data/server_back.dart';
 import 'package:bayun/features/library/long_list.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,10 +165,19 @@ final FutureProviderFamily<SeriesDetails, String> oneSeriesProvider =
     }, retry: _never);
 
 final FutureProvider<List<NextWork>> nextWorksProvider =
-    FutureProvider.autoDispose((ref) {
+    FutureProvider.autoDispose((ref) async {
       ref.listen(closedWorkProvider, (_, _) => ref.invalidateSelf());
       // Someone comes back, perhaps after reading on another device.
       final lifecycle = AppLifecycleListener(onShow: ref.invalidateSelf);
       ref.onDispose(lifecycle.dispose);
-      return ref.watch(libraryRepositoryProvider).next();
+      try {
+        return await ref.watch(libraryRepositoryProvider).next();
+      } catch (error) {
+        // Nothing on the screen says that it is missing, so nobody would try.
+        if (ref.mounted &&
+            ServerProblem.of(error) == ServerProblem.unreachable) {
+          ref.listen(serverBackProvider, (_, _) => ref.invalidateSelf());
+        }
+        rethrow;
+      }
     }, retry: _never);

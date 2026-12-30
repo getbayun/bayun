@@ -48,7 +48,9 @@ class SeriesScreen extends ConsumerWidget {
               slivers: (end, onLayout) => [
                 SliverLoad(
                   items: ref.watch(oneSeriesProvider(id)),
-                  onRetry: () => ref.invalidate(oneSeriesProvider(id)),
+                  onRetry: () => ref
+                    ..invalidate(oneSeriesProvider(id))
+                    ..invalidate(provider),
                   builder: (series) => SliverMainAxisGroup(
                     slivers: [
                       SliverToBoxAdapter(child: _About(series, end: end)),
