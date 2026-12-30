@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import 'dart:async';
+
+import 'package:api_client/models.dart';
+import 'package:bayun/data/downloads.dart';
+
+/// Keeps downloads in memory. Nothing comes on its own.
+class FakeDownloads implements DownloadRepository {
+  final _changes = StreamController<void>.broadcast();
+
+  /// The queue in its order, then the ready ones.
+  List<Download> list = [];
+
+  /// What the person asked for, such as `pause 1`.
+  final asked = <String>[];
+
+  /// Thrown by the next [add].
+  Exception? problem;
+
+  void change(List<Download> next) {
+    list = next;
+    _changes.add(null);
+  }
+
+  Future<void> _ask(String what) async => asked.add(what);
+
+  @override
+  Future<List<Download>> all() async => list;
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<bool> hasAny(String server) async => list.isNotEmpty;
+
+  @override
+  int? freeBytes() => 61000000000;
+
+  @override
+  Future<void> add(String work) async {
+    if (problem case final problem?) throw problem;
+    asked.add('add $work');
+    change([...list, fakeDownload(list.length + 1, work: work)]);
+  }
+
+  @override
+  Future<void> pauseAll() => _ask('pause all');
+
+  @override
+  Future<void> resumeAll() => _ask('resume all');
+
+  @override
+  Future<void> pause(int id) => _ask('pause $id');
+
+  @override
+  Future<void> resume(int id) => _ask('resume $id');
+
+  @override
+  Future<void> moveToFront(int id) => _ask('front $id');
+
+  @override
+  Future<void> remove(int id) => _ask('remove $id');
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> clear(String server) async => change([]);
+}
+
+/// A volume of Senvar with 40 pages.
+Download fakeDownload(
+  int id, {
+  String? work,
+  DownloadState state = DownloadState.waiting,
+  DownloadState thumbnails = DownloadState.waiting,
+  DownloadProblem? problem,
+  int pagesReady = 0,
+  int thumbnailsReady = 0,
+  int? bytes,
+}) => Download(
+  id: id,
+  state: state,
+  problem: problem,
+  work: FullWork(
+    id: work ?? '1$id',
+    title: 'Senvar',
+    editions: const [],
+    firstPublished: null,
+    series: [
+      PlaceInSeries(
+        seriesId: '1',
+        title: 'Senvar',
+        number: '$id',
+        numberUnit: NumberUnit.volume,
+        next: null,
+      ),
+    ],
+  ),
+  rendition: FullRendition.fromJson({
+    'id': work ?? '1$id',
+    'kind': 'comic',
+    'format': 'cbz',
+    'capabilities': ['pages'],
+    'cover': null,
+    'page_settings': null,
+    'right_to_left': false,
+    'progress': {
+      'fraction': 0,
+      'is_read': false,
+      'last_finished_at': null,
+      'position': null,
+      'times_read': 0,
+      'updated_at': null,
+    },
+    'pages': [
+      for (var i = 0; i < 40; i++) {'width': 200, 'height': 300},
+    ],
+  }),
+  pagesReady: pagesReady,
+  thumbnails: thumbnails,
+  thumbnailsReady: thumbnailsReady,
+  bytes: bytes,
+);

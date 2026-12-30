@@ -71,7 +71,12 @@ class DownloadButton extends ConsumerWidget {
     };
     return IconButton.filledTonal(
       tooltip: label,
-      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      // The extra small one of Material 3. It still takes 48 dp for a finger.
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(32),
+        fixedSize: const Size.square(32),
+      ),
       onPressed: () =>
           mark == null ? _add(context, ref) : context.go(Routes.downloads),
       icon: Icon(icon, size: 20),

@@ -29,7 +29,8 @@ final connectedToTavi = Connection(
 );
 
 /// Starts the whole app. Without [connection] it isn't connected. A screen that
-/// waits for pictures doesn't settle on its own.
+/// waits for pictures doesn't settle on its own. Without [downloads] it is like
+/// in a browser.
 Future<void> startApp(
   WidgetTester tester, {
   Connection? connection,
@@ -45,6 +46,7 @@ Future<void> startApp(
   FakeScreenSettingsStore? screenSettings,
   bool settles = true,
   WaitingStore? waiting,
+  DownloadRepository? downloads,
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
@@ -66,8 +68,7 @@ Future<void> startApp(
           screenSettings ?? FakeScreenSettingsStore(),
         ),
         waitingStoreProvider.overrideWithValue(waiting ?? MemoryWaitingStore()),
-        // The package works only on a device.
-        downloadRepositoryProvider.overrideWithValue(null),
+        downloadRepositoryProvider.overrideWithValue(downloads),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),

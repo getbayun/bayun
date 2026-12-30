@@ -119,7 +119,8 @@ abstract interface class DownloadRepository {
 /// `null` in a browser, which has no downloads.
 final downloadRepositoryProvider = Provider<DownloadRepository?>(openDownloads);
 
-/// The downloads of the current profile, as [DownloadRepository.all] gives them.
+/// The downloads of the current profile, in the order of
+/// [DownloadRepository.all].
 /// Empty in a browser.
 final AsyncNotifierProvider<DownloadsController, List<Download>>
 downloadsProvider = AsyncNotifierProvider.autoDispose(DownloadsController.new);
