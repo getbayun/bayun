@@ -311,7 +311,7 @@ void main() {
   test('goes on when files come while it looks for the next ones', () async {
     final slow = QueueWorker(
       queue: _SlowQueue(database, Directory('${folder.path}/downloads')),
-      client: worker.client,
+      newClient: worker.newClient,
       unfinished: worker.unfinished,
       connection: worker.connection,
       settings: worker.settings,
