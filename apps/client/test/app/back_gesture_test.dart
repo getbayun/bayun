@@ -9,6 +9,7 @@ import 'package:bayun/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_downloads.dart';
 import '../fakes/fake_server.dart';
@@ -42,8 +43,8 @@ void main() {
     }
   }
 
-  /// Slides a finger from the edge, as Android tells about it.
-  Future<void> swipeBack(WidgetTester tester, {bool stays = false}) async {
+  /// Slides a finger from the edge, as Android tells about it, and holds it.
+  Future<void> holdBack(WidgetTester tester) async {
     Map<String, Object> at(double progress) => {
       'touchOffset': [progress * 100, 300.0],
       'progress': progress,
@@ -51,6 +52,10 @@ void main() {
     };
     await send(tester, 'startBackGesture', at(0));
     await send(tester, 'updateBackGestureProgress', at(0.5));
+  }
+
+  Future<void> swipeBack(WidgetTester tester, {bool stays = false}) async {
+    await holdBack(tester);
     await send(tester, stays ? 'cancelBackGesture' : 'commitBackGesture');
     await settle(tester);
   }
@@ -75,6 +80,33 @@ void main() {
     await swipeBack(tester);
     expect(shown(LibraryScreen), findsOne);
     expect(router.state.uri.path, Routes.library);
+  });
+
+  testWidgets('covers the screen below while the finger is held', (
+    tester,
+  ) async {
+    final router = await start(tester);
+    router.go(Routes.series('1'));
+    await settle(tester);
+    await holdBack(tester);
+    final moving = find.ancestor(
+      of: find.byType(SeriesScreen),
+      matching: find.byType(ClipRRect),
+    );
+    final surface = Theme.of(
+      tester.element(find.byType(SeriesScreen)),
+    ).colorScheme.surface;
+    expect(
+      find.descendant(
+        of: moving.first,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == surface,
+        ),
+      ),
+      findsOne,
+    );
+    await send(tester, 'cancelBackGesture');
+    await settle(tester);
   });
 
   testWidgets('leaves the places that are not shown alone', (tester) async {
