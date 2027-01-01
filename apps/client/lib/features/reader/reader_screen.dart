@@ -186,6 +186,11 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   Reading get _reading => widget.reading;
 
+  /// Where a turn leads before the next frame shows it. A second key can come
+  /// sooner.
+  int? _askedPage;
+  int get _page => _askedPage ?? _reading.page;
+
   @override
   void initState() {
     super.initState();
@@ -201,6 +206,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   @override
   void didUpdateWidget(_Reader oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _askedPage = null;
     if (_reading.rendition != oldWidget.reading.rendition) _wide.clear();
     if (widget.settings.isFullScreen != oldWidget.settings.isFullScreen) {
       _wantsFullScreen = widget.settings.isFullScreen;
@@ -235,7 +241,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   }
 
   /// Counts what stands after the last page as one more.
-  int get _screen => _isAtEnd ? _screens.length : _screenOf(_reading.page);
+  int get _screen => _isAtEnd ? _screens.length : _screenOf(_page);
 
   int _screenOf(int page) =>
       _screens.indexWhere((screen) => screen.last >= page);
@@ -312,14 +318,19 @@ class _ReaderState extends ConsumerState<_Reader> {
     _setEnd(isAtEnd: screen == _screens.length);
     if (_isAtEnd) return;
     final pages = _screens[screen.clamp(0, _screens.length - 1)];
-    if (pages.contains(_reading.page)) return;
+    if (pages.contains(_page)) return;
     if (++_turnsAfterJump >= _turnsToStay) _jumpedFrom = null;
-    widget.onPage(pages.first, last: pages.last);
+    _askFor(pages.first, last: pages.last);
+  }
+
+  void _askFor(int page, {required int last}) {
+    _askedPage = page;
+    widget.onPage(page, last: last);
   }
 
   void _goTo(int page) {
     _setEnd(isAtEnd: false);
-    widget.onPage(page, last: _screens[_screenOf(page)].last);
+    _askFor(page, last: _screens[_screenOf(page)].last);
   }
 
   /// Goes to a page that can be far away, and remembers the way back.
