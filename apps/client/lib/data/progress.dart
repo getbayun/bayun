@@ -12,6 +12,7 @@ import 'package:bayun/data/server.dart';
 import 'package:bayun/data/server_clock.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -63,10 +64,75 @@ final progressRepositoryProvider = Provider<ProgressRepository>((ref) {
     onClosed: (work) {
       if (ref.mounted) ref.read(closedWorkProvider.notifier).report(work);
     },
+    onStuck: () {
+      if (ref.mounted) unawaited(ref.read(planSendingProvider)(isOn: true));
+    },
   );
   ref.onDispose(repository.dispose);
   return repository;
 });
+
+/// What the server should know already, but doesn't.
+@immutable
+class Unsent {
+  const new({
+    this.works = const {},
+    this.series = const {},
+    this.settings = const {},
+    this.hasProgress = false,
+  });
+
+  /// The works with progress that waits, by their ID. The value is the page,
+  /// counted from 0, or `null` when the server knows it and only misses a
+  /// session.
+  final Map<String, int?> works;
+
+  /// The IDs of the series of [works].
+  final Set<String> series;
+  final Set<SettingsOwner> settings;
+
+  /// Also when it isn't known of which work.
+  final bool hasProgress;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Unsent &&
+      mapEquals(other.works, works) &&
+      setEquals(other.series, series) &&
+      setEquals(other.settings, settings) &&
+      other.hasProgress == hasProgress;
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(works.keys),
+    Object.hashAllUnordered(settings),
+    hasProgress,
+  );
+}
+
+/// What has waited for the server so long that a person should know.
+final NotifierProvider<UnsentNotifier, Unsent> unsentProvider =
+    NotifierProvider.autoDispose(UnsentNotifier.new);
+
+class UnsentNotifier extends Notifier<Unsent> {
+  @override
+  Unsent build() {
+    if (ref.watch(connectionProvider)?.profileId == null) return const Unsent();
+    final progress = ref.watch(progressRepositoryProvider);
+    Future<void> look() async {
+      final now = await progress.unsent();
+      if (ref.mounted) state = now;
+    }
+
+    final timer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(look()),
+    );
+    ref.onDispose(timer.cancel);
+    unawaited(look());
+    return const Unsent();
+  }
+}
 
 /// Plans sending for when the app is closed, or takes the plan back. Tests put
 /// a fake one here.
@@ -74,8 +140,7 @@ final planSendingProvider =
     Provider<Future<void> Function({required bool isOn})>((ref) => planSending);
 
 /// Sends what waits when the app starts, when someone comes back to it and when
-/// the profile changes. What can't be sent when the app is hidden waits for the
-/// system.
+/// the profile changes. What can't be sent waits for the system.
 final sendingProvider = Provider<void>((ref) {
   if (ref.watch(connectionProvider)?.profileId == null) return;
   final progress = ref.watch(progressRepositoryProvider);
@@ -112,6 +177,8 @@ Future<void> sendWaiting(
   final container = ProviderContainer(
     overrides: [
       savedConnectionProvider.overrideWithValue(connection),
+      // The next tries are planned already, and this is one of them.
+      planSendingProvider.overrideWithValue(({required isOn}) async {}),
       ...overrides,
     ],
   );
@@ -138,6 +205,7 @@ class ProgressRepository {
     required this._clock,
     required this._owner,
     required this.onClosed,
+    required this.onStuck,
   });
 
   final BayunApi _api;
@@ -145,6 +213,17 @@ class ProgressRepository {
   final ServerClock _clock;
   final WaitingOwner _owner;
   final void Function(ClosedWork work) onClosed;
+
+  /// The server doesn't take what waits. Called once until it does. Someone can
+  /// close the app so fast that nothing runs any more, so hiding is too late.
+  final void Function() onStuck;
+  bool _isStuck = false;
+
+  void _stuck() {
+    if (_isStuck || _isDisposed) return;
+    _isStuck = true;
+    onStuck();
+  }
 
   final _closed = <ClosedWork>[];
 
@@ -161,6 +240,16 @@ class ProgressRepository {
   Object? get problem => _problem;
   Object? _problem;
 
+  /// Since when nothing could be sent.
+  DateTime? _failingSince;
+
+  /// Shorter waits are normal while someone reads.
+  static const _normalWait = Duration(minutes: 1);
+
+  static const _sinceKey = '${WaitingReport.ownPrefix}since';
+  static const _workKey = '${WaitingReport.ownPrefix}work';
+  static const _seriesKey = '${WaitingReport.ownPrefix}series';
+
   /// How long someone stays on a page before the place is worth sending.
   static const pause = Duration(milliseconds: 1500);
 
@@ -171,13 +260,13 @@ class ProgressRepository {
   /// The place in a rendition that waits for the server.
   Future<Report?> waiting(String rendition) async {
     final place = await _latest(rendition);
-    return place == null ? null : _report(place.body);
+    return place == null ? null : _report(place.forServer);
   }
 
   /// What someone chose for [owner] and the server doesn't know yet.
   Future<PageSettings?> waitingSettings(SettingsOwner owner) async {
     final settings = await _latest(_keyOf(owner));
-    return settings == null ? null : PageSettings.fromJson(settings.body);
+    return settings == null ? null : PageSettings.fromJson(settings.forServer);
   }
 
   void keepSettings(SettingsOwner owner, PageSettings settings) =>
@@ -222,8 +311,62 @@ class ProgressRepository {
     }
   }
 
-  /// Remembers that someone is on [page], counted from 0.
-  void savePlace(String rendition, int page, {required bool isLast}) {
+  /// What the server still doesn't have after more than a minute.
+  Future<Unsent> unsent() async {
+    if (_problem == null) return const Unsent();
+    await _written;
+    final List<WaitingReport> all;
+    try {
+      all = await _store.all(_owner);
+      // Without the database there is nothing to show.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (error, stack) {
+      _reportError(error, stack);
+      return const Unsent();
+    }
+    final limit = clock.now().subtract(_normalWait);
+    bool isLong(WaitingReport one) => switch (one.body[_sinceKey]) {
+      final String since => DateTime.parse(since).isBefore(limit),
+      // From an earlier version of the app.
+      _ => true,
+    };
+    final isFailingLong = _failingSince?.isBefore(limit) ?? false;
+    if (!isFailingLong && !all.any(isLong)) return const Unsent();
+    final works = <String, int?>{};
+    final series = <String>{};
+    final settings = <SettingsOwner>{};
+    var hasProgress = false;
+    for (final one in all) {
+      final WaitingReport(:kind, :rendition, :body) = one;
+      if (kind == WaitingKind.settings) {
+        settings.add(_ownerOf(rendition));
+        continue;
+      }
+      hasProgress = true;
+      if (body[_workKey] case final String work) {
+        works[work] = kind == WaitingKind.session
+            ? works[work]
+            : Report.fromJson(one.forServer).position.index;
+      }
+      if (body[_seriesKey] case final List<Object?> ids) {
+        series.addAll(ids.cast());
+      }
+    }
+    return Unsent(
+      works: works,
+      series: series,
+      settings: settings,
+      hasProgress: hasProgress,
+    );
+  }
+
+  /// Remembers that someone is on [page] of [work], counted from 0.
+  void savePlace(
+    String rendition,
+    int page, {
+    required bool isLast,
+    FullWork? work,
+  }) {
     final report = Report(
       position: _position(page),
       readAt: clock.now().toUtc(),
@@ -232,6 +375,7 @@ class ProgressRepository {
       isLast ? WaitingKind.finished : WaitingKind.place,
       rendition,
       report.toJson(),
+      work,
     );
     // After a failure the next attempt already has its time.
     if (_failures == 0) _sendAfter(pause);
@@ -243,6 +387,7 @@ class ProgressRepository {
     required DateTime endedAt,
     required int firstPage,
     required int lastPage,
+    FullWork? work,
   }) => _add(
     WaitingKind.session,
     rendition,
@@ -253,15 +398,29 @@ class ProgressRepository {
       startPosition: _position(firstPage),
       endPosition: _position(lastPage),
     ).toJson(),
+    work,
   );
 
   /// One after another, so that the store keeps their order.
-  void _add(WaitingKind kind, String rendition, Map<String, Object?> body) {
+  void _add(
+    WaitingKind kind,
+    String rendition,
+    Map<String, Object?> body, [
+    FullWork? work,
+  ]) {
+    final entry = {
+      ...body,
+      _sinceKey: clock.now().toUtc().toIso8601String(),
+      if (work != null) ...{
+        _workKey: work.id,
+        _seriesKey: [for (final place in work.series) place.seriesId],
+      },
+    };
     final before = _written;
     _written = () async {
       await before;
       try {
-        await _store.add(_owner, kind, rendition, body);
+        await _store.add(_owner, kind, rendition, entry);
         // A full disk must not stop the reading.
         // ignore: avoid_catches_without_on_clauses
       } catch (error, stack) {
@@ -284,10 +443,14 @@ class ProgressRepository {
   }
 
   Future<void> _sendAll() async {
+    // Without a network a VPN can hold a request for long.
+    final slow = Timer(const Duration(seconds: 2), _stuck);
     try {
       while (await _sendNext()) {}
       _failures = 0;
+      _isStuck = false;
       _problem = null;
+      _failingSince = null;
       _closed
         ..forEach(onClosed)
         ..clear();
@@ -296,9 +459,13 @@ class ProgressRepository {
     } catch (error) {
       _failures++;
       _problem = error;
+      _stuck();
+      _failingSince ??= clock.now();
       if (!_isDisposed) {
         _sendAfter(Duration(seconds: min(5 << min(_failures, 4), 60)));
       }
+    } finally {
+      slow.cancel();
     }
   }
 
@@ -312,16 +479,16 @@ class ProgressRepository {
       () => switch (next.kind) {
         WaitingKind.session => _api.reading.saveSession(
           id: next.rendition,
-          body: _session(next.body),
+          body: _session(next.forServer),
         ),
         WaitingKind.place || WaitingKind.finished => _api.reading.saveProgress(
           id: next.rendition,
-          body: _report(next.body),
+          body: _report(next.forServer),
         ),
         WaitingKind.settings => savePageSettings(
           _api,
           _ownerOf(next.rendition),
-          PageSettings.fromJson(next.body),
+          PageSettings.fromJson(next.forServer),
         ),
       },
     );

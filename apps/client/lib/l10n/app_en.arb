@@ -1227,6 +1227,18 @@
   "@helpForDeviceHint": {
     "description": "Under the button \"Help for your device\"."
   },
+  "unsentProgress": "Your progress is saved on this device. It will be sent once the server can be reached.",
+  "@unsentProgress": {
+    "description": "On the screen of a series and over the downloads, when progress waits for the server."
+  },
+  "unsentSettings": "Your reader settings are saved on this device. They will be sent once the server can be reached.",
+  "@unsentSettings": {
+    "description": "In place of unsentProgress, when only settings of the reader wait."
+  },
+  "notSentYet": "Not sent yet",
+  "@notSentYet": {
+    "description": "Read by a screen reader on the icon next to the page of a volume, when the server doesn't know the page."
+  },
   "downloadsWaitForWifi": "No Wi-Fi. Downloads are waiting and go on by themselves once it is back.",
   "@downloadsWaitForWifi": {
     "description": "Over the queue of downloads, when only Wi-Fi is allowed and the device has none."

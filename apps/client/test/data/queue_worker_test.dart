@@ -17,11 +17,28 @@ import 'package:http/testing.dart';
 
 import 'download_queue_test.dart' show rendition, server, tavi, work;
 
+/// Takes longer to say what is next than a file needs to come.
+class _SlowQueue extends DownloadQueue {
+  const new(super._database, super._folder);
+
+  @override
+  Future<List<DownloadPart>> next(
+    String server, {
+    required Set<String> active,
+    required int count,
+  }) async {
+    final parts = await super.next(server, active: active, count: count);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    return parts;
+  }
+}
+
 void main() {
   // Every test has its own database.
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late Directory folder;
+  late AppDatabase database;
   late DownloadQueue queue;
   late List<http.Request> requests;
   late List<CurrentDownload> rounds;
@@ -32,7 +49,7 @@ void main() {
 
   setUp(() async {
     folder = await Directory.systemTemp.createTemp('bayun');
-    final database = AppDatabase(NativeDatabase.memory());
+    database = AppDatabase(NativeDatabase.memory());
     queue = DownloadQueue(database, Directory('${folder.path}/downloads'));
     addTearDown(() async {
       await database.close();
@@ -82,6 +99,13 @@ void main() {
   );
 
   Future<List<Download>> all() => queue.all(server, tavi);
+
+  /// Waits for something that the worker does meanwhile.
+  Future<void> until(Future<bool> Function() isSo) async {
+    while (!await isSo()) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
 
   Iterable<String> paths() => requests.map((request) => request.url.path);
 
@@ -249,7 +273,7 @@ void main() {
         : Completer<http.Response>().future;
     await add('1');
     final end = worker.run();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await until(() async => (await all()).single.pagesReady == 1);
     await queue.pause(server, tavi);
     expect(await end, QueueEnd.paused);
     expect(rounds.last.done, 1);
@@ -263,7 +287,7 @@ void main() {
     await add('1');
     await add('2');
     final end = worker.run();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await until(() async => requests.isNotEmpty);
     await queue.remove((await all()).first.id);
     expect(await end, QueueEnd.finished);
     expect((await all()).single.state, DownloadState.ready);
@@ -276,14 +300,32 @@ void main() {
         : Future.syncValue(http.Response('image', 200));
     await add('1');
     final end = worker.run();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect((await all()).single.state, DownloadState.ready);
+    await until(() async => (await all()).single.state == DownloadState.ready);
     await add('2');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect((await all()).last.state, DownloadState.ready);
+    await until(() async => (await all()).last.state == DownloadState.ready);
     isSlow = false;
     worker.stop();
     expect(await end, QueueEnd.stopped);
+  });
+
+  test('goes on when files come while it looks for the next ones', () async {
+    final slow = QueueWorker(
+      queue: _SlowQueue(database, Directory('${folder.path}/downloads')),
+      client: worker.client,
+      unfinished: worker.unfinished,
+      connection: worker.connection,
+      settings: worker.settings,
+      freeBytes: worker.freeBytes,
+      onRound: worker.onRound,
+      lookEvery: worker.lookEvery,
+    );
+    answer = (_) => Future.delayed(
+      const Duration(milliseconds: 20),
+      () => http.Response('image', 200),
+    );
+    await add('1');
+    expect(await slow.run(), QueueEnd.finished);
+    expect((await all()).single.thumbnails, DownloadState.ready);
   });
 
   test('stops without a change in the queue', () async {

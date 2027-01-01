@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:bayun/data/cover_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -132,6 +133,7 @@ class ConnectionNotifier extends Notifier<Connection?> {
   Future<void> forget() async {
     await ref.read(connectionStoreProvider).clear();
     state = null;
+    await ref.read(coverFilesProvider)?.clear();
   }
 
   Future<void> _save(Connection connection) async {
