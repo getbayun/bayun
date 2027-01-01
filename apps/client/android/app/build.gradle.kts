@@ -59,3 +59,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The version that background_downloader has. Here only for its settings in BayunApplication.
+    implementation("androidx.work:work-runtime:2.11.0")
+}
