@@ -93,9 +93,9 @@ void main() {
       of: find.byType(SeriesScreen),
       matching: find.byType(ClipRRect),
     );
-    final surface = Theme.of(
-      tester.element(find.byType(SeriesScreen)),
-    ).colorScheme.surface;
+    final surface = Theme.of(tester.element(find.byType(SeriesScreen)))
+        .colorScheme
+        .surface;
     expect(
       find.descendant(
         of: moving.first,
