@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/sending_plan_device.dart'
     if (dart.library.js_interop) 'package:bayun/data/sending_plan_web.dart';
 import 'package:bayun/data/server.dart';
@@ -117,7 +118,8 @@ Future<void> sendWaiting(
   }
 }
 
-/// Sends places and sessions, and tries again when the server can't be reached.
+/// Sends places, sessions and settings of comics, and tries again when the
+/// server can't be reached.
 /// Everything goes to [WaitingStore] first (ADR-0098).
 class ProgressRepository {
   new(
@@ -158,11 +160,38 @@ class ProgressRepository {
 
   /// The place in a rendition that waits for the server.
   Future<Report?> waiting(String rendition) async {
+    final place = await _latest(rendition);
+    return place == null ? null : _report(place.body);
+  }
+
+  /// What someone chose for [owner] and the server doesn't know yet.
+  Future<PageSettings?> waitingSettings(SettingsOwner owner) async {
+    final settings = await _latest(_keyOf(owner));
+    return settings == null ? null : PageSettings.fromJson(settings.body);
+  }
+
+  void keepSettings(SettingsOwner owner, PageSettings settings) =>
+      _add(WaitingKind.settings, _keyOf(owner), settings.toJson());
+
+  Future<void> forgetSettings(SettingsOwner owner) async {
+    if (await _latest(_keyOf(owner)) case final settings?) {
+      await _store.remove(settings.id);
+    }
+  }
+
+  static String _keyOf(SettingsOwner owner) =>
+      '${owner.place.name}/${owner.id}';
+
+  static SettingsOwner _ownerOf(String key) {
+    final [place, id] = key.split('/');
+    return (place: SettingsPlace.values.byName(place), id: id);
+  }
+
+  Future<WaitingReport?> _latest(String key) async {
     await _written;
     try {
-      final place = await _store.place(_owner, rendition);
-      return place == null ? null : _report(place.body);
-      // Without the database a comic still opens, at the place on the server.
+      return await _store.place(_owner, key);
+      // Without the database a comic still opens, as the server knows it.
       // ignore: avoid_catches_without_on_clauses
     } catch (error, stack) {
       _reportError(error, stack);
@@ -270,15 +299,21 @@ class ProgressRepository {
     if (next == null) return false;
     if (!_clock.isKnown) await _api.server.health().timeout(_patience);
     await _unlessRefused(
-      () => next.kind == WaitingKind.session
-          ? _api.reading.saveSession(
-              id: next.rendition,
-              body: _session(next.body),
-            )
-          : _api.reading.saveProgress(
-              id: next.rendition,
-              body: _report(next.body),
-            ),
+      () => switch (next.kind) {
+        WaitingKind.session => _api.reading.saveSession(
+          id: next.rendition,
+          body: _session(next.body),
+        ),
+        WaitingKind.place || WaitingKind.finished => _api.reading.saveProgress(
+          id: next.rendition,
+          body: _report(next.body),
+        ),
+        WaitingKind.settings => savePageSettings(
+          _api,
+          _ownerOf(next.rendition),
+          PageSettings.fromJson(next.body),
+        ),
+      },
     );
     await _store.remove(next.id);
     return true;

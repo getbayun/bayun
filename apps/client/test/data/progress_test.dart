@@ -7,6 +7,7 @@ import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -163,6 +164,36 @@ void main() {
         await progress.send();
         expect(sentPages(), [7]);
         expect(await progress.waiting('12'), isNull);
+      });
+
+      test('of the settings of a series only the last choice waits', () async {
+        const series = (place: SettingsPlace.series, id: '1');
+        const last = PageSettings(
+          mode: ReadingMode.rightToLeft,
+          firstPageAlone: null,
+        );
+        server.isOnline = false;
+        progress
+          ..keepSettings(
+            series,
+            const PageSettings(
+              mode: ReadingMode.verticalStrip,
+              firstPageAlone: true,
+            ),
+          )
+          ..keepSettings(series, last)
+          ..savePlace('12', 4, isLast: false);
+        await progress.send();
+        expect(
+          (await progress.waitingSettings(series))!.toJson(),
+          last.toJson(),
+        );
+
+        server.isOnline = true;
+        await progress.send();
+        expect(server.library.settings, {'series/1': last.toJson()});
+        expect(sentPages(), [4]);
+        expect(await progress.hasWaiting(), isFalse);
       });
 
       test('a proxy can not make the app forget', () async {
