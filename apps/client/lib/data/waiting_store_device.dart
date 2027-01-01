@@ -54,6 +54,14 @@ class DatabaseWaitingStore implements WaitingStore {
   );
 
   @override
+  Future<List<WaitingReport>> all(WaitingOwner owner) async {
+    final query = _database.select(_waiting)
+      ..where((row) => _isOwn(row, owner))
+      ..orderBy([(row) => OrderingTerm.asc(row.id)]);
+    return [for (final row in await query.get()) _report(row)];
+  }
+
+  @override
   Future<WaitingReport?> place(WaitingOwner owner, String rendition) => _one(
     _database.select(_waiting)
       ..where(
@@ -95,13 +103,13 @@ class DatabaseWaitingStore implements WaitingStore {
     SimpleSelectStatement<$WaitingTable, WaitingRow> query,
   ) async {
     final row = await (query..limit(1)).getSingleOrNull();
-    return row == null
-        ? null
-        : WaitingReport(
-            id: row.id,
-            kind: WaitingKind.values.byName(row.kind),
-            rendition: row.rendition,
-            body: jsonDecode(row.body) as Map<String, Object?>,
-          );
+    return row == null ? null : _report(row);
   }
+
+  static WaitingReport _report(WaitingRow row) => WaitingReport(
+    id: row.id,
+    kind: WaitingKind.values.byName(row.kind),
+    rendition: row.rendition,
+    body: jsonDecode(row.body) as Map<String, Object?>,
+  );
 }

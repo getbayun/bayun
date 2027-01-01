@@ -15,6 +15,7 @@ import 'package:bayun/shared/own_mode_buttons.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
+import 'package:bayun/shared/unsent_note.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,6 +175,7 @@ class _About extends StatelessWidget {
                 '$firstYear–$lastYear',
             ].join(' · '),
           ),
+          UnsentNote(series: series.id),
         ],
       ),
     );

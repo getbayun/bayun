@@ -189,6 +189,7 @@ class ReaderController extends AsyncNotifier<Reading> {
       rendition.id,
       reading.page,
       isLast: reading.pageCount == 1,
+      work: work,
     );
     // The server has just answered, so it can take what waited.
     if (waiting != null || chosen != null) unawaited(progress.send());
@@ -255,10 +256,12 @@ class ReaderController extends AsyncNotifier<Reading> {
     final before = state.value;
     if (before == null || !before.isSupported || page == before.page) return;
     final id = before.rendition.id;
-    if (_sitting!.moveTo(last) case final ended?) _save(_progress, id, ended);
+    if (_sitting!.moveTo(last) case final ended?) {
+      _save(_progress, before, ended);
+    }
     final isLast = last == before.pageCount - 1;
     _isFinished |= isLast;
-    _progress.savePlace(id, last, isLast: isLast);
+    _progress.savePlace(id, last, isLast: isLast, work: before.work);
     state = AsyncData(before._withPage(page));
   }
 
@@ -348,7 +351,7 @@ class ReaderController extends AsyncNotifier<Reading> {
     final reading = state.value;
     if (reading == null || !reading.isSupported) return;
     if (_sitting!.end() case final ended?) {
-      _save(_progress, reading.rendition.id, ended);
+      _save(_progress, reading, ended);
     }
     _remember(_downloads, reading);
     unawaited(_progress.send());
@@ -359,19 +362,19 @@ class ReaderController extends AsyncNotifier<Reading> {
     DownloadRepository? downloads,
     Reading reading,
   ) {
-    final Reading(:work, :rendition) = reading;
     _remember(downloads, reading);
-    if (_sitting?.end() case final ended?) _save(progress, rendition.id, ended);
-    progress.close(ClosedWork(work, isFinished: _isFinished));
+    if (_sitting?.end() case final ended?) _save(progress, reading, ended);
+    progress.close(ClosedWork(reading.work, isFinished: _isFinished));
   }
 
-  static void _save(ProgressRepository to, String rendition, Sat sat) =>
+  static void _save(ProgressRepository to, Reading reading, Sat sat) =>
       to.saveSession(
-        rendition,
+        reading.rendition.id,
         startedAt: sat.startedAt,
         endedAt: sat.endedAt,
         firstPage: sat.firstPage,
         lastPage: sat.lastPage,
+        work: reading.work,
       );
 }
 
