@@ -276,8 +276,17 @@ class DeviceDownloads implements DownloadRepository {
 
   /// Without a pause. That comes only from the button in the notification.
   Future<void> _cancelQueue() async {
-    await SharedPreferencesAsync().setInt(_cancelledAt, _QueueHandler._now());
-    await FileDownloader().cancelAll(group: _group);
+    final tasks = await FileDownloader().allTasks(group: _group);
+    final preferences = SharedPreferencesAsync();
+    await preferences.setStringList(_cancelled, [
+      for (final task in tasks)
+        if (task is LogicalTask) task.taskId,
+      // Those before may not have ended yet.
+      ...?(await preferences.getStringList(_cancelled))?.take(5),
+    ]);
+    await FileDownloader().cancelTasksWithIds([
+      for (final task in tasks) task.taskId,
+    ]);
   }
 
   void _tell() {
@@ -345,8 +354,8 @@ const _looksAhead = 28;
 /// When [_QueueHandler] last handed out files. Another one leaves them to it.
 const _queueRanAt = 'downloads_ran_at';
 
-/// When the app itself last cancelled the queue, to start it again.
-const _cancelledAt = 'downloads_cancelled_at';
+/// The queue tasks that the app itself cancelled last, to start new ones.
+const _cancelled = 'downloads_cancelled';
 
 /// Runs without the app, so it reads everything from the device each time.
 class _QueueHandler extends LogicalTaskHandler {
@@ -378,9 +387,10 @@ class _QueueHandler extends LogicalTaskHandler {
   /// The button in the notification, which our text calls "Pause".
   @override
   Future<LogicalTaskResponse> onCancel(LogicalTaskContext context) async {
-    final at = await SharedPreferencesAsync().getInt(_cancelledAt) ?? 0;
+    final cancelled = await SharedPreferencesAsync().getStringList(_cancelled);
     final server = (await const ConnectionStore().read())?.server.toString();
-    if (server != null && _now() - at > 10000) {
+    if (server != null &&
+        !(cancelled?.contains(context.task.taskId) ?? false)) {
       await (await _openQueue()).pauseServer(server);
     }
     return await super.onCancel(context);
@@ -420,7 +430,16 @@ class _QueueHandler extends LogicalTaskHandler {
       tasksToEnqueue: [
         for (final part in parts)
           LogicalSubTaskRequest(
-            _task(server, part, settings, priority: _priority),
+            _task(
+              server,
+              part,
+              settings,
+              // With priority 0 Android wants a notification from every file
+              // within 10 seconds, or it says that the app doesn't respond.
+              // After many quick pages the package is late with them, and a
+              // thumbnail can take longer than that.
+              priority: part.name.startsWith('small-') ? 5 : _priority,
+            ),
           ),
       ],
     );
