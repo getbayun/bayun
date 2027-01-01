@@ -6,7 +6,7 @@ import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-const unsentIcon = Icons.cloud_upload_outlined;
+const IconData unsentIcon = Icons.cloud_upload_outlined;
 
 /// Such as "Page 12 of 180". [page] is counted from 0.
 String placeText(AppLocalizations l10n, int page, int pageCount) =>
