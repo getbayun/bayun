@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:api_client/models.dart';
 import 'package:bayun/data/covers.dart';
+import 'package:bayun/data/new_chapters.dart';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list_view.dart';
 import 'package:bayun/features/library/parts.dart';
@@ -52,6 +53,14 @@ class LibraryScreen extends ConsumerWidget {
         label: l10n.goToLetter,
         onWanted: ref.read(provider.notifier).want,
         onRetry: ref.read(provider.notifier).tryAgain,
+        onRefresh: () {
+          ref
+            ..invalidate(provider)
+            ..invalidate(singleWorksProvider(search))
+            ..invalidate(nextWorksProvider)
+            ..invalidate(lookingForNewProvider);
+          return settled(ref.read(provider.future));
+        },
         slivers: (end, onLayout) => [
           SliverToBoxAdapter(
             child: Padding(

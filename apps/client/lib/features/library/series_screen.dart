@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:api_client/models.dart';
+import 'package:bayun/data/new_chapters.dart';
 import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list.dart';
@@ -45,6 +46,13 @@ class SeriesScreen extends ConsumerWidget {
               label: l10n.goToNumber,
               onWanted: ref.read(provider.notifier).want,
               onRetry: ref.read(provider.notifier).tryAgain,
+              onRefresh: () {
+                ref
+                  ..invalidate(oneSeriesProvider(id))
+                  ..invalidate(provider)
+                  ..invalidate(lookingForNewProvider);
+                return settled(ref.read(provider.future));
+              },
               slivers: (end, onLayout) => [
                 SliverLoad(
                   items: ref.watch(oneSeriesProvider(id)),
