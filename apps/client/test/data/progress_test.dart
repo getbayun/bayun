@@ -310,7 +310,28 @@ void main() {
     server.isOnline = false;
     progress.savePlace('12', 5, isLast: false);
     await hide();
-    expect(plans, [false, true]);
+    expect(plans, [false, true, true]);
+  });
+
+  test('plans sending before the app hides when the server is away', () async {
+    server.isOnline = false;
+    final container = app(MemoryWaitingStore())..read(sendingProvider);
+    final progress = container.read(progressRepositoryProvider);
+    await progress.send();
+    expect(plans, isEmpty);
+
+    progress.savePlace('12', 4, isLast: false);
+    await progress.send();
+    expect(plans, [true]);
+    await progress.send();
+    expect(plans, [true]);
+
+    server.isOnline = true;
+    await progress.send();
+    server.isOnline = false;
+    progress.savePlace('12', 5, isLast: false);
+    await progress.send();
+    expect(plans, [true, true]);
   });
 
   test('sends without the app', () async {

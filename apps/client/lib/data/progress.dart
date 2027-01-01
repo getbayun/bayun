@@ -63,6 +63,9 @@ final progressRepositoryProvider = Provider<ProgressRepository>((ref) {
     onClosed: (work) {
       if (ref.mounted) ref.read(closedWorkProvider.notifier).report(work);
     },
+    onStuck: () {
+      if (ref.mounted) unawaited(ref.read(planSendingProvider)(isOn: true));
+    },
   );
   ref.onDispose(repository.dispose);
   return repository;
@@ -74,8 +77,7 @@ final planSendingProvider =
     Provider<Future<void> Function({required bool isOn})>((ref) => planSending);
 
 /// Sends what waits when the app starts, when someone comes back to it and when
-/// the profile changes. What can't be sent when the app is hidden waits for the
-/// system.
+/// the profile changes. What can't be sent waits for the system.
 final sendingProvider = Provider<void>((ref) {
   if (ref.watch(connectionProvider)?.profileId == null) return;
   final progress = ref.watch(progressRepositoryProvider);
@@ -112,6 +114,8 @@ Future<void> sendWaiting(
   final container = ProviderContainer(
     overrides: [
       savedConnectionProvider.overrideWithValue(connection),
+      // The next tries are planned already, and this is one of them.
+      planSendingProvider.overrideWithValue(({required isOn}) async {}),
       ...overrides,
     ],
   );
@@ -138,6 +142,7 @@ class ProgressRepository {
     required this._clock,
     required this._owner,
     required this.onClosed,
+    required this.onStuck,
   });
 
   final BayunApi _api;
@@ -145,6 +150,17 @@ class ProgressRepository {
   final ServerClock _clock;
   final WaitingOwner _owner;
   final void Function(ClosedWork work) onClosed;
+
+  /// The server doesn't take what waits. Called once until it does. Someone can
+  /// close the app so fast that nothing runs any more, so hiding is too late.
+  final void Function() onStuck;
+  bool _isStuck = false;
+
+  void _stuck() {
+    if (_isStuck || _isDisposed) return;
+    _isStuck = true;
+    onStuck();
+  }
 
   final _closed = <ClosedWork>[];
 
@@ -284,9 +300,12 @@ class ProgressRepository {
   }
 
   Future<void> _sendAll() async {
+    // Without a network a VPN can hold a request for long.
+    final slow = Timer(const Duration(seconds: 2), _stuck);
     try {
       while (await _sendNext()) {}
       _failures = 0;
+      _isStuck = false;
       _problem = null;
       _closed
         ..forEach(onClosed)
@@ -296,9 +315,12 @@ class ProgressRepository {
     } catch (error) {
       _failures++;
       _problem = error;
+      _stuck();
       if (!_isDisposed) {
         _sendAfter(Duration(seconds: min(5 << min(_failures, 4), 60)));
       }
+    } finally {
+      slow.cancel();
     }
   }
 
