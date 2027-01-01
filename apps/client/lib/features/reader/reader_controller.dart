@@ -82,6 +82,26 @@ class Reading {
     );
   }
 
+  /// What applies when the series or the work sets [own] itself.
+  AppliedSettings _appliedWith(PageSettings own) {
+    final now = settings!;
+    final PageSettings(:mode, :firstPageAlone) = own;
+    final source = settingsOwner.place == SettingsPlace.series
+        ? SettingSource.series
+        : SettingSource.work;
+    return AppliedSettings(
+      mode: mode ?? now.mode,
+      modeSource: mode == null ? now.modeSource : source,
+      firstPageAlone: firstPageAlone ?? now.firstPageAlone,
+      firstPageAloneSource: firstPageAlone == null
+          ? now.firstPageAloneSource
+          : source,
+      seriesId: now.seriesId,
+      workId: now.workId,
+      libraryId: now.libraryId,
+    );
+  }
+
   static bool _isOwn(SettingSource source) =>
       source == SettingSource.series || source == SettingSource.work;
 
@@ -127,7 +147,7 @@ class ReaderController extends AsyncNotifier<Reading> {
   /// Whether someone came to the last page.
   bool _isFinished = false;
 
-  /// What the server said last.
+  /// What the server said last, or what waits for it.
   AppliedSettings? _savedSettings;
   final _settingsQueue = SaveQueue();
 
@@ -147,14 +167,20 @@ class ReaderController extends AsyncNotifier<Reading> {
         ? await comics.open(_work)
         : await comics.openCopy(copy);
     final waiting = await progress.waiting(rendition.id);
-    final reading = Reading(
+    var reading = Reading(
       work: work,
       rendition: rendition,
       copy: copy,
       settings: _savedSettings = rendition.pageSettings,
       page: _firstPage(rendition, waiting),
     );
-    if (!ref.mounted || !reading.isSupported) return reading;
+    if (!reading.isSupported) return reading;
+    final chosen = await progress.waitingSettings(reading.settingsOwner);
+    if (chosen != null) {
+      _savedSettings = reading._appliedWith(chosen);
+      reading = reading._withSettings(_savedSettings);
+    }
+    if (!ref.mounted) return reading;
     opened = reading;
     _sitting = Sitting(reading.page);
     _isFinished = reading.pageCount == 1;
@@ -165,7 +191,7 @@ class ReaderController extends AsyncNotifier<Reading> {
       isLast: reading.pageCount == 1,
     );
     // The server has just answered, so it can take what waited.
-    if (waiting != null) unawaited(progress.send());
+    if (waiting != null || chosen != null) unawaited(progress.send());
     return reading;
   }
 
@@ -239,33 +265,20 @@ class ReaderController extends AsyncNotifier<Reading> {
   /// Changes the settings of the series, or of the work when it has no series.
   Future<void> chooseSettings({ReadingMode? mode, bool? firstPageAlone}) {
     final reading = state.requireValue;
-    final now = reading.settings!;
     final owner = reading.settingsOwner;
     final own = reading.ownSettings;
-    final source = owner.place == SettingsPlace.series
-        ? SettingSource.series
-        : SettingSource.work;
-    // The pages follow at once, before the server answers.
-    state = AsyncData(
-      reading._withSettings(
-        AppliedSettings(
-          mode: mode ?? now.mode,
-          modeSource: mode == null ? now.modeSource : source,
-          firstPageAlone: firstPageAlone ?? now.firstPageAlone,
-          firstPageAloneSource: firstPageAlone == null
-              ? now.firstPageAloneSource
-              : source,
-          seriesId: now.seriesId,
-          workId: now.workId,
-          libraryId: now.libraryId,
-        ),
-      ),
-    );
     final next = PageSettings(
       mode: mode ?? own.mode,
       firstPageAlone: firstPageAlone ?? own.firstPageAlone,
     );
-    return _changeSettings((repository) => repository.save(owner, next));
+    final applied = reading._appliedWith(next);
+    // The pages follow at once, before the server answers.
+    state = AsyncData(reading._withSettings(applied));
+    return _changeSettings((repository) async {
+      final isSaved = await repository.saveOrKeep(owner, next);
+      if (!isSaved) _savedSettings = applied;
+      return isSaved;
+    });
   }
 
   /// Gives the own settings of the series to its whole library.
@@ -288,26 +301,29 @@ class ReaderController extends AsyncNotifier<Reading> {
       );
       // The library comes first, so that nothing gets lost when this fails.
       await repository.save(owner, noPageSettings);
+      return true;
     });
   }
 
   /// Removes the own settings of the series.
   Future<void> useLibrarySettings() {
     final owner = state.requireValue.settingsOwner;
-    return _changeSettings(
-      (repository) => repository.save(owner, noPageSettings),
-    );
+    return _changeSettings((repository) async {
+      await repository.save(owner, noPageSettings);
+      return true;
+    });
   }
 
+  /// [save] says whether the server has it now.
   Future<void> _changeSettings(
-    Future<void> Function(PageSettingsRepository repository) save,
+    Future<bool> Function(PageSettingsRepository repository) save,
   ) async {
     // Closing the reader doesn't stop it.
     final link = ref.keepAlive();
     final repository = ref.read(pageSettingsRepositoryProvider);
     final Reading(:rendition, :settings, :settingsOwner) = state.requireValue;
     final (:isLast, :problem) = await _settingsQueue.add(() async {
-      await save(repository);
+      if (!await save(repository)) return;
       _savedSettings = await repository.applied(rendition.id);
     });
     if (ref.mounted) {

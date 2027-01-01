@@ -13,6 +13,17 @@ enum WaitingKind {
   finished,
 
   session,
+
+  /// How a series or a work is read. Only the latest one waits. What it belongs
+  /// to stands in place of the rendition.
+  settings;
+
+  /// Of which kind an earlier one doesn't have to wait any more.
+  WaitingKind? get replaces => switch (this) {
+    place || finished => place,
+    session => null,
+    settings => settings,
+  };
 }
 
 /// The profile that something waits for. A profile has its number only on its
@@ -81,11 +92,11 @@ class MemoryWaitingStore implements WaitingStore {
     String rendition,
     Map<String, Object?> body,
   ) async {
-    if (kind != WaitingKind.session) {
+    if (kind.replaces case final old?) {
       _waiting.removeWhere(
         (one) =>
             one.owner == owner &&
-            one.report.kind == WaitingKind.place &&
+            one.report.kind == old &&
             one.report.rendition == rendition,
       );
     }
