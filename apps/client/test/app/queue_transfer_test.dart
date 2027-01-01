@@ -29,6 +29,8 @@ void main() {
     final notice = describeDownload(polish, now(isReady: false));
     expect(notice.title, 'Senvar');
     expect(notice.text, '12 z 40 stron');
+    expect(notice.pausedText, 'Wstrzymane · 12 z 40 stron');
+    expect('${notice.link}', '/downloads');
     expect(notice.pause, 'Wstrzymaj');
     expect(notice.cancel, 'Anuluj');
     expect(

@@ -21,16 +21,24 @@ class QueueNotice {
   const new({
     required this.title,
     required this.text,
+    required this.pausedText,
     required this.pause,
     required this.cancel,
+    required this.link,
   });
 
   final String title;
   final String text;
 
+  /// In place of [text] after Pause.
+  final String pausedText;
+
   /// The names of the buttons.
   final String pause;
   final String cancel;
+
+  /// What a tap opens in the app.
+  final Uri link;
 }
 
 /// Downloads the queue inside a transfer of `purr`, also when the app is
@@ -43,6 +51,7 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
       final temporary = await getTemporaryDirectory();
       final queue = await openQueue();
       final unfinished = Directory('${temporary.path}/downloads');
+      CurrentDownload? last;
       final worker = QueueWorker(
         queue: queue,
         client: client,
@@ -51,6 +60,7 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
         settings: () => readDownloadSettings(const ScreenSettingsStore()),
         freeBytes: deviceFreeBytes,
         onRound: (now) async {
+          last = now;
           await preferences.setInt(
             transferRanAt,
             DateTime.now().millisecondsSinceEpoch,
@@ -72,7 +82,12 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
         }
         return switch (end) {
           QueueEnd.finished => const TransferResult.finished(),
-          QueueEnd.paused || QueueEnd.stopped => const TransferResult.paused(),
+          // It isn't done, so the notification stays.
+          QueueEnd.paused => TransferResult.paused(switch (last) {
+            final last? => _pausedNotice(describe(last)),
+            _ => null,
+          }),
+          QueueEnd.stopped => const TransferResult.paused(),
           QueueEnd.disconnected => const TransferResult.failed(),
         };
       } finally {
@@ -95,5 +110,12 @@ TransferNotice _notice(CurrentDownload now, QueueNotice notice) =>
         // A comic that can be read already isn't a download to cancel.
         if (!now.isReady) TransferAction(_cancel, notice.cancel),
       ],
+      link: notice.link,
       android: AndroidNotice(shortText: '${now.done}/${now.count}'),
     );
+
+TransferNotice _pausedNotice(QueueNotice notice) => TransferNotice(
+  title: notice.title,
+  text: notice.pausedText,
+  link: notice.link,
+);

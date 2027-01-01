@@ -7,6 +7,7 @@ import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/queue_transfer.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/routes.dart';
 import 'package:bayun/shared/number_name.dart';
 import 'package:flutter/widgets.dart';
 
@@ -25,15 +26,19 @@ void downloadInBackground() =>
 
 /// What the notification says while [now] is being downloaded.
 @visibleForTesting
-QueueNotice describeDownload(AppLocalizations l10n, CurrentDownload now) =>
-    QueueNotice(
-      title: workName(l10n, now.work),
-      text: now.isReady
-          ? l10n.thumbnailsDownloaded(now.done, now.count)
-          : l10n.pagesDownloaded(now.done, now.count),
-      pause: l10n.pauseDownloads,
-      cancel: l10n.cancel,
-    );
+QueueNotice describeDownload(AppLocalizations l10n, CurrentDownload now) {
+  final text = now.isReady
+      ? l10n.thumbnailsDownloaded(now.done, now.count)
+      : l10n.pagesDownloaded(now.done, now.count);
+  return QueueNotice(
+    title: workName(l10n, now.work),
+    text: text,
+    pausedText: '${l10n.downloadPaused} · $text',
+    pause: l10n.pauseDownloads,
+    cancel: l10n.cancel,
+    link: Uri(path: Routes.downloads),
+  );
+}
 
 /// There is no screen, so no widget knows the language.
 AppLocalizations _l10n() => lookupAppLocalizations(

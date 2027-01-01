@@ -188,6 +188,7 @@ void main() {
     await pumpEventQueue();
     worker.pauseAll();
     expect(await end, QueueEnd.paused);
+    expect(await queue.hasPaused(server), true);
     for (final one in await all()) {
       expect(one.state, DownloadState.paused);
     }
@@ -201,6 +202,7 @@ void main() {
     worker.stop();
     expect(await end, QueueEnd.stopped);
     expect((await all()).single.state, DownloadState.waiting);
+    expect(await queue.hasPaused(server), false);
   });
 
   test('cancels one comic and goes on with the next', () async {

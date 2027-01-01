@@ -186,7 +186,14 @@ class DeviceDownloads implements DownloadRepository {
     final connection = _ref.read(connectionProvider);
     if (connection == null) return;
     final queue = await _queue;
-    if (!await queue.hasWaiting(connection.server.toString())) return;
+    final server = connection.server.toString();
+    if (!await queue.hasWaiting(server)) {
+      // Nobody can go on with a pause after the last of its comics is gone.
+      if (await _transfer != null && !await queue.hasPaused(server)) {
+        await _endPause();
+      }
+      return;
+    }
     if (await _transfer case final transfer?) {
       return await _startTransfer(transfer);
     }
@@ -215,6 +222,12 @@ class DeviceDownloads implements DownloadRepository {
       android: AndroidOptions(channelName: transfer.channelName()),
       isWifiOnly: settings.isWifiOnly,
     );
+  }
+
+  /// Takes the notification of a paused transfer away.
+  Future<void> _endPause() async {
+    final state = await Purr.state();
+    if (state?.status == TransferStatus.paused) await Purr.stop(_group);
   }
 
   void _follow(TransferState state) {

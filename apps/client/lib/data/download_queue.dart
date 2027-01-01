@@ -333,6 +333,20 @@ class DownloadQueue {
       (await _waiting(server)).isNotEmpty ||
       (await _waitingForThumbnails(server)).isNotEmpty;
 
+  Future<bool> hasPaused(String server) async {
+    final row =
+        await (_database.select(_downloads)
+              ..where(
+                (row) =>
+                    row.server.equals(server) &
+                    (row.state.equals(DownloadState.paused.name) |
+                        row.thumbnails.equals(DownloadState.paused.name)),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Tries the thumbnails again that didn't come the last time.
   Future<void> retryThumbnails() => _change(
     (row) => const Constant(true),
