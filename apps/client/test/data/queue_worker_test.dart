@@ -88,6 +88,7 @@ void main() {
       onRound: (now) async => rounds.add(now),
       pauseBefore: (_, _) => Duration.zero,
       lookEvery: const Duration(milliseconds: 5),
+      timeToAnswer: const Duration(milliseconds: 5),
     );
   });
 
@@ -202,6 +203,40 @@ void main() {
     expect(requests, hasLength(8));
     expect((await all()).single.state, DownloadState.ready);
   });
+
+  test(
+    'a file that still comes goes on after a change of the network',
+    () async {
+      final files = <String>[];
+      final patient = QueueWorker(
+        queue: queue,
+        newClient: () => MockClient.streaming((sent, _) async {
+          files.add(sent.url.path);
+          return http.StreamedResponse(
+            Stream.periodic(
+              const Duration(milliseconds: 10),
+              (_) => [1],
+            ).take(40),
+            200,
+          );
+        }),
+        unfinished: worker.unfinished,
+        connection: worker.connection,
+        settings: worker.settings,
+        freeBytes: worker.freeBytes,
+        onRound: worker.onRound,
+        lookEvery: worker.lookEvery,
+        timeToAnswer: const Duration(milliseconds: 200),
+      );
+      await add('1');
+      final end = patient.run();
+      await until(() async => files.length == 2);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      patient.changeNetwork();
+      expect(await end, QueueEnd.finished);
+      expect(files.toSet(), hasLength(files.length));
+    },
+  );
 
   test('goes on without a page that the server can not read', () async {
     answer = (request) async => request.url.path.endsWith('/pages/1')
