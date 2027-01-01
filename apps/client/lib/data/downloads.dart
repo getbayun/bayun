@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 enum DownloadState {
   /// In the queue. The first ones are being downloaded.
   waiting,
+
+  /// The whole queue is paused, or a problem has stopped it.
   paused,
   failed,
 
@@ -123,13 +125,14 @@ abstract interface class DownloadRepository {
   /// hasn't read.
   Future<void> addNext(FullWork work, int count);
 
-  /// Stops everything that waits.
+  /// Pauses the whole queue, of every profile. What comes to it later waits
+  /// too, until [resumeAll].
   Future<void> pauseAll();
   Future<void> resumeAll();
+  Future<bool> isPaused();
 
-  /// Also tries a failed one again.
-  Future<void> resume(int id);
-  Future<void> pause(int id);
+  /// Tries one again that a problem has stopped.
+  Future<void> retry(int id);
   Future<void> moveToFront(int id);
 
   /// Cancels it or deletes the copy on this device.

@@ -49,8 +49,8 @@ Future<DownloadQueue> openQueue() async {
 }
 
 /// One task of the downloader stands for the whole queue. [_QueueHandler] hands
-/// out the files, also when the app is closed. Pausing, cancelling and the
-/// order are only changes in the database.
+/// out the files, also when the app is closed. Cancelling and the order are
+/// only changes in the database, and a pause is a file that both see.
 class DeviceDownloads implements DownloadRepository {
   new(this._ref);
 
@@ -149,19 +149,16 @@ class DeviceDownloads implements DownloadRepository {
   }
 
   @override
-  Future<void> pauseAll() => _change((queue) => queue.pause(_server, _profile));
+  Future<void> pauseAll() => _change((queue) => queue.pauseAll());
 
   @override
-  Future<void> resumeAll() =>
-      _change((queue) => queue.resume(_server, _profile));
+  Future<void> resumeAll() => _change((queue) => queue.resumeAll(_server));
 
   @override
-  Future<void> pause(int id) =>
-      _change((queue) => queue.pause(_server, _profile, id: id));
+  Future<bool> isPaused() async => (await _queue).isPaused;
 
   @override
-  Future<void> resume(int id) =>
-      _change((queue) => queue.resume(_server, _profile, id: id));
+  Future<void> retry(int id) => _change((queue) => queue.retry(id));
 
   @override
   Future<void> moveToFront(int id) => _change((queue) => queue.moveToFront(id));
@@ -402,10 +399,8 @@ class DeviceDownloads implements DownloadRepository {
     // A look that was stopped that way would hold the queue for good.
     await _cancelLooks();
     final queue = await _queue;
-    final server = _ref.read(connectionProvider)?.server.toString();
-    // They would start the queue again that a person has paused.
-    final isPaused = server != null && await queue.hasPaused(server);
-    if (!isPaused) await queue.retryThumbnails();
+    await queue.adoptOldPauses();
+    await queue.retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
       doTrackTasks: false,
@@ -469,10 +464,8 @@ class _QueueHandler extends LogicalTaskHandler {
   @override
   Future<LogicalTaskResponse> onCancel(LogicalTaskContext context) async {
     final cancelled = await SharedPreferencesAsync().getStringList(_cancelled);
-    final server = (await const ConnectionStore().read())?.server.toString();
-    if (server != null &&
-        !(cancelled?.contains(context.task.taskId) ?? false)) {
-      await (await openQueue()).pauseServer(server);
+    if (!(cancelled?.contains(context.task.taskId) ?? false)) {
+      await (await openQueue()).pauseAll();
     }
     return await super.onCancel(context);
   }

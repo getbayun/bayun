@@ -9,7 +9,7 @@ import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/download_queue.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/downloads_device.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,14 +52,16 @@ void main() {
 
   late Directory folder;
   late DownloadQueue queue;
+  late AppDatabase database;
 
   setUp(() async {
-    folder = await Directory.systemTemp.createTemp('bayun');
-    final database = AppDatabase(NativeDatabase.memory());
+    final place = await Directory.systemTemp.createTemp('bayun');
+    folder = await Directory('${place.path}/downloads').create();
+    database = AppDatabase(NativeDatabase.memory());
     queue = DownloadQueue(database, folder);
     addTearDown(() async {
       await database.close();
-      await folder.delete(recursive: true);
+      await place.delete(recursive: true);
     });
   });
 
@@ -162,9 +164,9 @@ void main() {
     // As the next start of the app does.
     await queue.retryThumbnails();
     expect((await next(count: 1)).single.name, 'small-0');
-    await queue.pause(server, tavi);
+    await queue.pauseAll();
     expect(await next(), isEmpty);
-    await queue.resume(server, tavi);
+    await queue.resumeAll(server);
     expect(await next(), hasLength(3));
   });
 
@@ -183,16 +185,43 @@ void main() {
     expect((await next(count: 1)).single.address.path, contains('/14/'));
   });
 
-  test('pauses one or all, and goes on', () async {
+  test('a pause holds all profiles and what comes later', () async {
     await add('12');
+    await add('12', profile: mira);
+    final part = (await next(count: 1)).single;
+    await queue.failed(server, part.id, DownloadProblem.unreachable);
+    await queue.pauseAll();
     await add('13');
-    final first = (await all()).first.id;
-    await queue.pause(server, tavi, id: first);
-    expect((await next(count: 1)).single.address.path, contains('/13/'));
-    await queue.pause(server, tavi);
+    await queue.retry((await all()).first.id);
     expect(await next(), isEmpty);
-    await queue.resume(server, tavi);
+    expect(await queue.hasWaiting(server), isFalse);
+    for (final one in [...await all(), ...await queue.all(server, mira)]) {
+      expect(one.isMoving, isFalse);
+    }
+    await queue.sweep();
+    expect(queue.isPaused, isTrue);
+    await queue.resumeAll(server);
     expect((await next(count: 1)).single.address.path, contains('/12/'));
+  });
+
+  test('signing out ends the pause', () async {
+    await add('12');
+    await queue.pauseAll();
+    await queue.clear(server);
+    expect(queue.isPaused, isFalse);
+  });
+
+  test('takes over the pause of an earlier version', () async {
+    await add('12');
+    await queue.adoptOldPauses();
+    expect(queue.isPaused, isFalse);
+    await database
+        .update(database.downloads)
+        .write(DownloadsCompanion(state: Value(DownloadState.paused.name)));
+    await queue.adoptOldPauses();
+    expect(queue.isPaused, isTrue);
+    await queue.resumeAll(server);
+    expect(await next(), isNotEmpty);
   });
 
   test('counts the pages that still come, until a pause', () async {
@@ -201,9 +230,7 @@ void main() {
     expect(before, greaterThan(1));
     arrive((await next(count: 1)).single);
     expect(await queue.pagesLeft(server), before - 1);
-    await queue.pauseServer('http://other');
-    expect(await next(), isNotEmpty);
-    await queue.pauseServer(server);
+    await queue.pauseAll();
     expect(await next(), isEmpty);
     expect(await queue.pagesLeft(server), 0);
   });
@@ -237,9 +264,9 @@ void main() {
     expect((await next(count: 1)).single.address.path, contains('/13/'));
 
     // Only a person who asks for this one tries it again.
-    await queue.resume(server, tavi);
+    await queue.resumeAll(server);
     expect((await all()).first.state, DownloadState.failed);
-    await queue.resume(server, tavi, id: failed.id);
+    await queue.retry(failed.id);
     expect((await all()).first.state, DownloadState.waiting);
     expect((await all()).first.problem, isNull);
   });

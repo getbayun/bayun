@@ -149,7 +149,6 @@ void main() {
     downloads.list = mixed();
     await start(tester, size: const Size(800, 1200));
     for (final name in [
-      'Pause: Senvar, Volume 1',
       'Move to the front: Senvar, Volume 2',
       'Cancel: Senvar, Volume 2',
       'Try again: Senvar, Volume 3',
@@ -158,14 +157,9 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.text('Pause'));
-    expect(downloads.asked, [
-      'pause 1',
-      'front 2',
-      'remove 2',
-      'resume 3',
-      'pause all',
-    ]);
+    expect(downloads.asked, ['front 2', 'remove 2', 'retry 3', 'pause all']);
     expect(find.byTooltip('Move to the front: Senvar, Volume 1'), findsNothing);
+    expect(find.byTooltip(RegExp('Pause')), findsNothing);
   });
 
   testWidgets('resumes what is paused', (tester) async {
@@ -196,7 +190,7 @@ void main() {
     await tester.tap(
       find.byTooltip('Get the thumbnails again: Senvar, Volume 1'),
     );
-    expect(downloads.asked, ['resume 1']);
+    expect(downloads.asked, ['retry 1']);
   });
 
   testWidgets('deletes a copy only after a question', (tester) async {
@@ -243,6 +237,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(addressOf(tester), '/downloads');
+  });
+
+  testWidgets('says that the queue is paused, and resumes it', (tester) async {
+    downloads.hasPause = true;
+    await start(tester, address: '/series/1');
+    await tester.tap(find.byTooltip('Download: Volume 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Downloads are paused.'), findsOneWidget);
+    await tester.tap(find.text('Resume'));
+    expect(downloads.asked, ['add 11', 'resume all']);
   });
 
   testWidgets('says why a download could not start', (tester) async {

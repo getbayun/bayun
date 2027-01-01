@@ -89,11 +89,13 @@ class FakeDownloads implements DownloadRepository {
   @override
   Future<void> resumeAll() => _ask('resume all');
 
-  @override
-  Future<void> pause(int id) => _ask('pause $id');
+  bool hasPause = false;
 
   @override
-  Future<void> resume(int id) => _ask('resume $id');
+  Future<bool> isPaused() async => hasPause;
+
+  @override
+  Future<void> retry(int id) => _ask('retry $id');
 
   @override
   Future<void> moveToFront(int id) => _ask('front $id');
