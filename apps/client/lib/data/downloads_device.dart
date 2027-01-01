@@ -237,8 +237,11 @@ class DeviceDownloads implements DownloadRepository {
 
   void _follow(TransferState state) {
     _tell();
-    // Something could have come to the queue just when it ended.
-    if (state.status == TransferStatus.finished) unawaited(start());
+    // Something could have come to the queue, or gone on, just when it ended.
+    final hasEnded =
+        state.status == TransferStatus.finished ||
+        state.status == TransferStatus.paused;
+    if (hasEnded) unawaited(start());
   }
 
   /// Those that run. The planned ones stay.

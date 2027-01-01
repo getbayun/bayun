@@ -70,6 +70,7 @@ void main() {
       freeBytes: () => free,
       onRound: (now) async => rounds.add(now),
       pauseBefore: (_, _) => Duration.zero,
+      lookEvery: const Duration(milliseconds: 5),
     );
   });
 
@@ -225,6 +226,32 @@ void main() {
     };
     expect(await worker.run(), QueueEnd.finished);
     expect(await queue.hasPaused(server), false);
+  });
+
+  test('hears of a pause in the app', () async {
+    answer = (request) => request.url.path.endsWith('/pages/0')
+        ? Future.syncValue(http.Response('image', 200))
+        : Completer<http.Response>().future;
+    await add('1');
+    final end = worker.run();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await queue.pause(server, tavi);
+    expect(await end, QueueEnd.paused);
+    expect(rounds.last.done, 1);
+    expect((await all()).single.state, DownloadState.paused);
+  });
+
+  test('leaves a comic that the app deletes, and goes on', () async {
+    answer = (request) => request.url.path.contains('/renditions/1/')
+        ? Completer<http.Response>().future
+        : Future.syncValue(http.Response('image', 200));
+    await add('1');
+    await add('2');
+    final end = worker.run();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await queue.remove((await all()).first.id);
+    expect(await end, QueueEnd.finished);
+    expect((await all()).single.state, DownloadState.ready);
   });
 
   test('stops without a change in the queue', () async {

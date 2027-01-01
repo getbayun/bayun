@@ -16,7 +16,7 @@ enum QueueEnd {
   /// Nothing waits any more.
   finished,
 
-  /// Someone pressed Pause.
+  /// Someone paused it, with the button or in the app.
   paused,
 
   /// [QueueWorker.stop] came first.
@@ -39,6 +39,7 @@ class QueueWorker {
     required this.freeBytes,
     required this.onRound,
     this.pauseBefore = _pauseBefore,
+    this.lookEvery = const Duration(seconds: 1),
   });
 
   final DownloadQueue queue;
@@ -65,6 +66,9 @@ class QueueWorker {
       ? Duration(seconds: tried == 1 ? 15 : 60)
       : Duration(seconds: 2 * tried);
 
+  /// How often to look at what the app has changed in the queue.
+  final Duration lookEvery;
+
   static const _tries = 3;
   static const int _spaceToLeave = 500 * 1000 * 1000;
 
@@ -77,6 +81,7 @@ class QueueWorker {
   final _aborts = <String, Completer<void>>{};
   var _wake = Completer<void>();
   var _isCancelled = false;
+  CurrentDownload? _last;
   QueueEnd? _end;
 
   /// Leaves what isn't whole. [run] ends soon.
@@ -115,43 +120,70 @@ class QueueWorker {
       }
       server = now!.server.toString();
       if (_isCancelled) await _cancel(server);
+      await _leaveOthers(await queue.waitingFolders(server));
       final parts = await queue.next(
         server,
         active: _running.keys.toSet(),
         count: (await settings()).atOnce - _running.length,
       );
       if (_end != null) break;
-      if (parts.isEmpty && _running.isEmpty) return QueueEnd.finished;
-      if (await queue.current(server) case final current?) {
-        await onRound(current);
-      }
+      if (parts.isEmpty && _running.isEmpty) break;
+      if (await queue.current(server) case final current?) await _tell(current);
       for (final part in parts) {
         _start(part, server, now.token!);
       }
-      await Future.any([..._running.values, _wake.future]);
+      await Future.any([
+        ..._running.values,
+        _wake.future,
+        Future<void>.delayed(lookEvery),
+      ]);
     }
     await Future.wait(_running.values.toList());
-    if (_end == QueueEnd.paused && server != null) {
-      // Files that came just now can be the last ones of a comic.
-      await queue.next(server, active: {}, count: 1);
-      final current = await queue.current(server);
-      if (current == null) return QueueEnd.finished;
-      await onRound(current);
-      await queue.pauseServer(server);
+    final end = _end ?? QueueEnd.finished;
+    if (end != QueueEnd.finished && end != QueueEnd.paused) return end;
+    if (end == QueueEnd.paused) await queue.pauseServer(server!);
+    if (server != null) await queue.completePaused(server);
+    final last = _last;
+    final paused = last == null ? null : await queue.paused(last.id);
+    if (paused == null) return QueueEnd.finished;
+    await _tell(paused);
+    return QueueEnd.paused;
+  }
+
+  Future<void> _tell(CurrentDownload now) async {
+    final last = _last;
+    if (last != null &&
+        (last.id, last.isReady, last.done) == (now.id, now.isReady, now.done)) {
+      return;
     }
-    return _end!;
+    _last = now;
+    await onRound(now);
+  }
+
+  /// Ends the files of comics that the app has paused or deleted meanwhile.
+  Future<void> _leaveOthers(Set<String> waiting) async {
+    for (final folder in _aborts.keys.toList()) {
+      if (waiting.contains(folder)) continue;
+      await _leave(folder);
+    }
+  }
+
+  /// Completes when nothing of it is being downloaded.
+  Future<void> _leave(String folder) async {
+    final abort = _aborts.remove(folder);
+    if (abort != null && !abort.isCompleted) abort.complete();
+    await Future.wait([
+      for (final MapEntry(:key, :value) in _running.entries.toList())
+        if (key.startsWith('$folder.')) value,
+    ]);
   }
 
   Future<void> _cancel(String server) async {
     _isCancelled = false;
     final current = await queue.current(server);
     if (current == null || current.isReady) return;
-    _aborts.remove(current.folder)?.complete();
     // A file that comes later would bring the folder back.
-    await Future.wait([
-      for (final MapEntry(:key, :value) in _running.entries.toList())
-        if (key.startsWith('${current.folder}.')) value,
-    ]);
+    await _leave(current.folder);
     await queue.remove(current.id);
   }
 
