@@ -568,7 +568,7 @@ DownloadProblem? problemOf(TaskStatusUpdate update) => switch (update.status) {
 /// it with the queue (ADR-0097).
 @pragma('vm:entry-point')
 Future<Task?> addToken(Task task) async {
-  _attachPlugins();
+  attachPlugins();
   final connection = await const ConnectionStore().read();
   final token = connection?.token;
   // The device can be connected to another server by now, which must not get
@@ -631,9 +631,9 @@ T _thisDevice<T>(T Function(JClass type) call) {
 @visibleForTesting
 const backgroundPlugins = 'com/getbayun/app/BackgroundPlugins';
 
-/// The downloader calls [addToken] in an engine without plugins, but the token
-/// is in one of them.
-void _attachPlugins() {
+/// The downloader calls [addToken] and the code that sends progress in an
+/// engine without plugins, but both need some of them.
+void attachPlugins() {
   if (!Platform.isAndroid) return;
   final bridge = JClass.forName(backgroundPlugins);
   final attach = bridge.staticMethodId('attach', '(J)V');

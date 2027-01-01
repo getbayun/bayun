@@ -4,6 +4,7 @@ import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/updates.dart';
@@ -69,6 +70,7 @@ Future<void> startApp(
         ),
         waitingStoreProvider.overrideWithValue(waiting ?? MemoryWaitingStore()),
         downloadRepositoryProvider.overrideWithValue(downloads),
+        planSendingProvider.overrideWithValue(({required isOn}) async {}),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),
         ownServerProvider.overrideWithValue(ownServer),

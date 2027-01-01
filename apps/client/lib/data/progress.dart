@@ -5,12 +5,15 @@ import 'dart:math';
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/sending_plan_device.dart'
+    if (dart.library.js_interop) 'package:bayun/data/sending_plan_web.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/server_clock.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 /// A work that someone has just stopped reading.
 @immutable
@@ -64,17 +67,55 @@ final progressRepositoryProvider = Provider<ProgressRepository>((ref) {
   return repository;
 });
 
+/// Plans sending for when the app is closed, or takes the plan back. Tests put
+/// a fake one here.
+final planSendingProvider =
+    Provider<Future<void> Function({required bool isOn})>((ref) => planSending);
+
 /// Sends what waits when the app starts, when someone comes back to it and when
-/// the profile changes.
+/// the profile changes. What can't be sent when the app is hidden waits for the
+/// system.
 final sendingProvider = Provider<void>((ref) {
   if (ref.watch(connectionProvider)?.profileId == null) return;
   final progress = ref.watch(progressRepositoryProvider);
   final listener = AppLifecycleListener(
     onResume: () => unawaited(progress.send()),
+    onHide: () async {
+      final plan = ref.read(planSendingProvider);
+      // The reader saves its session at this moment too.
+      await null;
+      // Mostly this sends everything, and there is nothing to plan. The system
+      // can end the app soon, so a slow server isn't worth waiting for.
+      await progress.send().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
+      await plan(isOn: await progress.hasWaiting());
+    },
   );
   ref.onDispose(listener.dispose);
   unawaited(progress.send());
 });
+
+/// Sends what waits for the profile of [connection], without the app.
+Future<void> sendWaiting(
+  Connection? connection, {
+  List<Override> overrides = const [],
+}) async {
+  if (connection?.profileId == null) return;
+  final container = ProviderContainer(
+    overrides: [
+      savedConnectionProvider.overrideWithValue(connection),
+      ...overrides,
+    ],
+  );
+  try {
+    final progress = container.read(progressRepositoryProvider);
+    if (await progress.hasWaiting()) await progress.send();
+  } finally {
+    container.dispose();
+  }
+}
 
 /// Sends places and sessions, and tries again when the server can't be reached.
 /// Everything goes to [WaitingStore] first (ADR-0098).
@@ -126,6 +167,19 @@ class ProgressRepository {
     } catch (error, stack) {
       _reportError(error, stack);
       return null;
+    }
+  }
+
+  /// Whether the server doesn't know everything yet.
+  Future<bool> hasWaiting() async {
+    await _written;
+    try {
+      return await _store.next(_owner) != null;
+      // Without the database there is nothing to send.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (error, stack) {
+      _reportError(error, stack);
+      return false;
     }
   }
 

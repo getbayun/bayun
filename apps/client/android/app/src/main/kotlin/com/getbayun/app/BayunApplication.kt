@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.Keep
+import com.github.dart_lang.jni_flutter.JniFlutterPlugin
 import com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
@@ -54,8 +55,8 @@ object ThisDevice {
 }
 
 /**
- * Gives the token to downloads in the background. background_downloader calls Dart before every
- * download in an engine without plugins, so that code adds those that it needs (ADR-0097).
+ * Gives the token to work in the background. background_downloader calls Dart before every task in
+ * an engine without plugins, so that code adds those that it needs (ADR-0097, ADR-0098).
  */
 @Keep
 object BackgroundPlugins {
@@ -66,5 +67,7 @@ object BackgroundPlugins {
         val plugins = FlutterEngine.engineForId(engineId)?.plugins ?: return
         if (!plugins.has(FlutterSecureStoragePlugin::class.java)) plugins.add(FlutterSecureStoragePlugin())
         if (!plugins.has(SharedPreferencesPlugin::class.java)) plugins.add(SharedPreferencesPlugin())
+        // The folder of the database comes from it.
+        if (!plugins.has(JniFlutterPlugin::class.java)) plugins.add(JniFlutterPlugin())
     }
 }
