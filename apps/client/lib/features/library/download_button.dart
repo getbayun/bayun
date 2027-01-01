@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
 import 'package:api_client/models.dart';
 import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
@@ -22,7 +24,20 @@ class DownloadButton extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     try {
-      await ref.read(downloadRepositoryProvider)!.add(work.id);
+      final downloads = ref.read(downloadRepositoryProvider)!;
+      await downloads.add(work.id);
+      if (!await downloads.isPaused()) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.downloadsArePaused),
+          // With a button it would stay until someone closes it.
+          persist: false,
+          action: SnackBarAction(
+            label: l10n.resumeDownloads,
+            onPressed: () => unawaited(downloads.resumeAll()),
+          ),
+        ),
+      );
       // ServerProblem explains errors of every kind.
       // ignore: avoid_catches_without_on_clauses
     } catch (error) {
