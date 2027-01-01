@@ -7,6 +7,7 @@ import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
 import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/page_settings.dart';
 import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -14,7 +15,7 @@ import 'package:bayun/data/waiting_store_device.dart';
 import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +32,9 @@ void main() {
   setUp(() => server = FakeServer());
 
   /// Starts the app as far as its data.
+  final plans = <bool>[];
+  setUp(plans.clear);
+
   ProviderContainer app(WaitingStore store, {Connection? connection}) =>
       ProviderContainer.test(
         overrides: [
@@ -41,6 +45,9 @@ void main() {
           ),
           downloadRepositoryProvider.overrideWithValue(null),
           waitingStoreProvider.overrideWithValue(store),
+          planSendingProvider.overrideWithValue(
+            ({required isOn}) async => plans.add(isOn),
+          ),
         ],
       );
 
@@ -159,6 +166,36 @@ void main() {
         expect(await progress.waiting('12'), isNull);
       });
 
+      test('of the settings of a series only the last choice waits', () async {
+        const series = (place: SettingsPlace.series, id: '1');
+        const last = PageSettings(
+          mode: ReadingMode.rightToLeft,
+          firstPageAlone: null,
+        );
+        server.isOnline = false;
+        progress
+          ..keepSettings(
+            series,
+            const PageSettings(
+              mode: ReadingMode.verticalStrip,
+              firstPageAlone: true,
+            ),
+          )
+          ..keepSettings(series, last)
+          ..savePlace('12', 4, isLast: false);
+        await progress.send();
+        expect(
+          (await progress.waitingSettings(series))!.toJson(),
+          last.toJson(),
+        );
+
+        server.isOnline = true;
+        await progress.send();
+        expect(server.library.settings, {'series/1': last.toJson()});
+        expect(sentPages(), [4]);
+        expect(await progress.hasWaiting(), isFalse);
+      });
+
       test('a proxy can not make the app forget', () async {
         server.proxyError = 404;
         progress.savePlace('12', 3, isLast: false);
@@ -249,6 +286,63 @@ void main() {
       });
     });
   }
+
+  test('plans sending only when something waits as the app hides', () async {
+    final container = app(MemoryWaitingStore())..read(sendingProvider);
+    Future<void> hide() async {
+      [
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ].forEach(
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged,
+      );
+      await pumpEventQueue();
+    }
+
+    final progress = container.read(progressRepositoryProvider);
+    await progress.send();
+    progress.savePlace('12', 4, isLast: false);
+    await hide();
+    expect(plans, [false]);
+    expect(sentPages(), [4]);
+
+    server.isOnline = false;
+    progress.savePlace('12', 5, isLast: false);
+    await hide();
+    expect(plans, [false, true]);
+  });
+
+  test('sends without the app', () async {
+    final store = MemoryWaitingStore();
+    server.isOnline = false;
+    final container = app(store);
+    final progress = container.read(progressRepositoryProvider)
+      ..savePlace('12', 4, isLast: false);
+    saveSession(progress, '12');
+    await progress.send();
+
+    Future<void> run(Connection? connection) => sendWaiting(
+      connection,
+      overrides: [
+        httpClientProvider.overrideWithValue(server.client),
+        connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
+        waitingStoreProvider.overrideWithValue(store),
+      ],
+    );
+    await run(connectedToTavi);
+    // It tries once more.
+    await pumpEventQueue();
+    expect(await progress.hasWaiting(), isTrue);
+
+    server.isOnline = true;
+    await run(null);
+    expect(await progress.hasWaiting(), isTrue);
+    await run(connectedToTavi);
+    expect(await progress.hasWaiting(), isFalse);
+    expect(sentPages(), [4]);
+    expect(server.library.sessions, hasLength(1));
+  });
 
   test('a broken database stops neither reading nor signing out', () async {
     final errors = <FlutterErrorDetails>[];

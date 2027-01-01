@@ -24,11 +24,11 @@ class DatabaseWaitingStore implements WaitingStore {
     String rendition,
     Map<String, Object?> body,
   ) => _database.transaction(() async {
-    if (kind != WaitingKind.session) {
+    if (kind.replaces case final old?) {
       await (_database.delete(_waiting)..where(
             (row) =>
                 _isOwn(row, owner) &
-                row.kind.equals(WaitingKind.place.name) &
+                row.kind.equals(old.name) &
                 row.rendition.equals(rendition),
           ))
           .go();

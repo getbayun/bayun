@@ -111,6 +111,42 @@ void main() {
     expect(page(tester), 14);
   });
 
+  testWidgets('settings chosen without the server stay and come to it later', (
+    tester,
+  ) async {
+    bool isRightToLeft() =>
+        tester.widget<FixedPages>(find.byType(FixedPages)).isRightToLeft;
+    Future<void> choose(String mode) async {
+      await tester.tap(find.byTooltip('Reader settings'));
+      await settle(tester);
+      await tester.ensureVisible(find.text(mode));
+      await tester.tap(find.text(mode));
+      await settle(tester);
+    }
+
+    final waiting = MemoryWaitingStore();
+    server.isOnline = false;
+    await start(tester, waiting: waiting);
+    expect(isRightToLeft(), isFalse);
+    await choose('Right to left');
+    expect(isRightToLeft(), isTrue);
+    expect(find.textContaining('server'), findsNothing);
+
+    // Also in another opening, and once it was sent.
+    await start(tester, waiting: waiting);
+    expect(isRightToLeft(), isTrue);
+    server.isOnline = true;
+    await start(tester, waiting: waiting);
+    expect(isRightToLeft(), isTrue);
+    expect(server.library.settings['series/1']!['mode'], 'right_to_left');
+
+    // What is saved later wins over what waited.
+    await choose('Left to right');
+    await settle(tester);
+    expect(server.library.settings['series/1']!['mode'], 'left_to_right');
+    expect(await waiting.hasAny('${server.address}'), isFalse);
+  });
+
   testWidgets('with a network the place comes from the server', (tester) async {
     server.library.put(Uri.parse('/api/v1/renditions/12/progress'), {
       'position': {'type': 'page', 'index': 9},

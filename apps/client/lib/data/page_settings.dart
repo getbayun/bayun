@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import 'package:api_client/api_client.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/data/server.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,14 +16,23 @@ typedef SettingsOwner = ({SettingsPlace place, String id});
 const noPageSettings = PageSettings(mode: null, firstPageAlone: null);
 
 final pageSettingsRepositoryProvider = Provider<PageSettingsRepository>(
-  (ref) => PageSettingsRepository(ref.watch(apiProvider)),
+  (ref) => PageSettingsRepository(
+    ref.watch(apiProvider),
+    ref.watch(progressRepositoryProvider),
+  ),
 );
 
 /// How the profile reads its comics, saved on the server.
 class PageSettingsRepository {
-  const new(this._api);
+  const new(this._api, this._waiting);
 
   final BayunApi _api;
+
+  /// Has the changes that couldn't be saved yet.
+  final ProgressRepository _waiting;
+
+  /// A request that got lost must not hold the next change.
+  static const _patience = Duration(seconds: 15);
 
   Future<PageSettings> read(SettingsOwner owner) async {
     final reading = _api.reading;
@@ -39,20 +49,25 @@ class PageSettingsRepository {
   }
 
   /// Replaces both settings. `null` removes the choice.
-  Future<void> save(SettingsOwner owner, PageSettings settings) {
-    final reading = _api.reading;
-    final id = owner.id;
-    return switch (owner.place) {
-      SettingsPlace.library => reading.saveLibrarySettings(
-        id: id,
-        body: settings,
-      ),
-      SettingsPlace.series => reading.saveSeriesSettings(
-        id: id,
-        body: settings,
-      ),
-      SettingsPlace.work => reading.saveWorkSettings(id: id, body: settings),
-    };
+  Future<void> save(SettingsOwner owner, PageSettings settings) async {
+    await savePageSettings(_api, owner, settings).timeout(_patience);
+    // An older change must not come after this one.
+    await _waiting.forgetSettings(owner);
+  }
+
+  /// Like [save], but without the server the change waits on the device
+  /// (ADR-0098). Says whether the server has it.
+  Future<bool> saveOrKeep(SettingsOwner owner, PageSettings settings) async {
+    // First, because the system can end the app before the server answers.
+    _waiting.keepSettings(owner, settings);
+    try {
+      await save(owner, settings);
+      return true;
+    } catch (error) {
+      if (ServerProblem.of(error) == ServerProblem.unreachable) return false;
+      await _waiting.forgetSettings(owner);
+      rethrow;
+    }
   }
 
   /// What applies to a rendition, and where it comes from.
@@ -69,6 +84,23 @@ class PageSettingsRepository {
     } while (cursor != null);
     return all;
   }
+}
+
+Future<void> savePageSettings(
+  BayunApi api,
+  SettingsOwner owner,
+  PageSettings settings,
+) {
+  final reading = api.reading;
+  final id = owner.id;
+  return switch (owner.place) {
+    SettingsPlace.library => reading.saveLibrarySettings(
+      id: id,
+      body: settings,
+    ),
+    SettingsPlace.series => reading.saveSeriesSettings(id: id, body: settings),
+    SettingsPlace.work => reading.saveWorkSettings(id: id, body: settings),
+  };
 }
 
 /// The libraries that the profile can read.

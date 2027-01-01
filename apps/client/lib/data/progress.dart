@@ -5,12 +5,16 @@ import 'dart:math';
 
 import 'package:api_client/api_client.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/page_settings.dart';
+import 'package:bayun/data/sending_plan_device.dart'
+    if (dart.library.js_interop) 'package:bayun/data/sending_plan_web.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/server_clock.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 /// A work that someone has just stopped reading.
 @immutable
@@ -64,19 +68,58 @@ final progressRepositoryProvider = Provider<ProgressRepository>((ref) {
   return repository;
 });
 
+/// Plans sending for when the app is closed, or takes the plan back. Tests put
+/// a fake one here.
+final planSendingProvider =
+    Provider<Future<void> Function({required bool isOn})>((ref) => planSending);
+
 /// Sends what waits when the app starts, when someone comes back to it and when
-/// the profile changes.
+/// the profile changes. What can't be sent when the app is hidden waits for the
+/// system.
 final sendingProvider = Provider<void>((ref) {
   if (ref.watch(connectionProvider)?.profileId == null) return;
   final progress = ref.watch(progressRepositoryProvider);
   final listener = AppLifecycleListener(
     onResume: () => unawaited(progress.send()),
+    onHide: () async {
+      final plan = ref.read(planSendingProvider);
+      // The reader saves its session at this moment too.
+      await null;
+      // Mostly this sends everything, and there is nothing to plan. The system
+      // can end the app soon, so a slow server isn't worth waiting for.
+      await progress.send().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
+      await plan(isOn: await progress.hasWaiting());
+    },
   );
   ref.onDispose(listener.dispose);
   unawaited(progress.send());
 });
 
-/// Sends places and sessions, and tries again when the server can't be reached.
+/// Sends what waits for the profile of [connection], without the app.
+Future<void> sendWaiting(
+  Connection? connection, {
+  List<Override> overrides = const [],
+}) async {
+  if (connection?.profileId == null) return;
+  final container = ProviderContainer(
+    overrides: [
+      savedConnectionProvider.overrideWithValue(connection),
+      ...overrides,
+    ],
+  );
+  try {
+    final progress = container.read(progressRepositoryProvider);
+    if (await progress.hasWaiting()) await progress.send();
+  } finally {
+    container.dispose();
+  }
+}
+
+/// Sends places, sessions and settings of comics, and tries again when the
+/// server can't be reached.
 /// Everything goes to [WaitingStore] first (ADR-0098).
 class ProgressRepository {
   new(
@@ -117,15 +160,55 @@ class ProgressRepository {
 
   /// The place in a rendition that waits for the server.
   Future<Report?> waiting(String rendition) async {
+    final place = await _latest(rendition);
+    return place == null ? null : _report(place.body);
+  }
+
+  /// What someone chose for [owner] and the server doesn't know yet.
+  Future<PageSettings?> waitingSettings(SettingsOwner owner) async {
+    final settings = await _latest(_keyOf(owner));
+    return settings == null ? null : PageSettings.fromJson(settings.body);
+  }
+
+  void keepSettings(SettingsOwner owner, PageSettings settings) =>
+      _add(WaitingKind.settings, _keyOf(owner), settings.toJson());
+
+  Future<void> forgetSettings(SettingsOwner owner) async {
+    if (await _latest(_keyOf(owner)) case final settings?) {
+      await _store.remove(settings.id);
+    }
+  }
+
+  static String _keyOf(SettingsOwner owner) =>
+      '${owner.place.name}/${owner.id}';
+
+  static SettingsOwner _ownerOf(String key) {
+    final [place, id] = key.split('/');
+    return (place: SettingsPlace.values.byName(place), id: id);
+  }
+
+  Future<WaitingReport?> _latest(String key) async {
     await _written;
     try {
-      final place = await _store.place(_owner, rendition);
-      return place == null ? null : _report(place.body);
-      // Without the database a comic still opens, at the place on the server.
+      return await _store.place(_owner, key);
+      // Without the database a comic still opens, as the server knows it.
       // ignore: avoid_catches_without_on_clauses
     } catch (error, stack) {
       _reportError(error, stack);
       return null;
+    }
+  }
+
+  /// Whether the server doesn't know everything yet.
+  Future<bool> hasWaiting() async {
+    await _written;
+    try {
+      return await _store.next(_owner) != null;
+      // Without the database there is nothing to send.
+      // ignore: avoid_catches_without_on_clauses
+    } catch (error, stack) {
+      _reportError(error, stack);
+      return false;
     }
   }
 
@@ -216,15 +299,21 @@ class ProgressRepository {
     if (next == null) return false;
     if (!_clock.isKnown) await _api.server.health().timeout(_patience);
     await _unlessRefused(
-      () => next.kind == WaitingKind.session
-          ? _api.reading.saveSession(
-              id: next.rendition,
-              body: _session(next.body),
-            )
-          : _api.reading.saveProgress(
-              id: next.rendition,
-              body: _report(next.body),
-            ),
+      () => switch (next.kind) {
+        WaitingKind.session => _api.reading.saveSession(
+          id: next.rendition,
+          body: _session(next.body),
+        ),
+        WaitingKind.place || WaitingKind.finished => _api.reading.saveProgress(
+          id: next.rendition,
+          body: _report(next.body),
+        ),
+        WaitingKind.settings => savePageSettings(
+          _api,
+          _ownerOf(next.rendition),
+          PageSettings.fromJson(next.body),
+        ),
+      },
     );
     await _store.remove(next.id);
     return true;
