@@ -15,6 +15,7 @@ import 'package:flutter/widgets.dart';
 const QueueTransfer queueTransfer = (
   run: downloadInBackground,
   channelName: _channelName,
+  taps: tappedNotices,
 );
 
 String _channelName() => _l10n().downloadsTitle;

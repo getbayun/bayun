@@ -217,6 +217,16 @@ void main() {
     }
   });
 
+  test('a pause after the last file leaves nothing paused', () async {
+    await add('1');
+    answer = (request) async {
+      if (requests.length == 6) scheduleMicrotask(worker.pauseAll);
+      return http.Response('image', 200);
+    };
+    expect(await worker.run(), QueueEnd.finished);
+    expect(await queue.hasPaused(server), false);
+  });
+
   test('stops without a change in the queue', () async {
     answer = (_) => Completer<http.Response>().future;
     await add('1');

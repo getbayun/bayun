@@ -68,10 +68,8 @@ class QueueWorker {
   static const _tries = 3;
   static const int _spaceToLeave = 500 * 1000 * 1000;
 
-  /// How long the server can be silent. It makes thumbnails one at a time, and
-  /// asking again would only give it more work.
+  /// How long the server can be silent. It can need a while for a thumbnail.
   static const _patience = Duration(seconds: 60);
-  static const _patienceForThumbnails = Duration(minutes: 5);
 
   final _running = <String, Future<void>>{};
 
@@ -134,6 +132,11 @@ class QueueWorker {
     }
     await Future.wait(_running.values.toList());
     if (_end == QueueEnd.paused && server != null) {
+      // Files that came just now can be the last ones of a comic.
+      await queue.next(server, active: {}, count: 1);
+      final current = await queue.current(server);
+      if (current == null) return QueueEnd.finished;
+      await onRound(current);
       await queue.pauseServer(server);
     }
     return _end!;
@@ -194,7 +197,6 @@ class QueueWorker {
     Future<void> abort,
   ) async {
     final over = Completer<void>();
-    final patience = part.isThumbnail ? _patienceForThumbnails : _patience;
     final file = File('${unfinished.path}/${part.id}');
     try {
       final request =
@@ -208,8 +210,8 @@ class QueueWorker {
               'X-Profile-Id': part.profile,
               ...ComicRepository.formats,
             });
-      final response = await client.send(request).timeout(patience);
-      final bytes = response.stream.timeout(patience);
+      final response = await client.send(request).timeout(_patience);
+      final bytes = response.stream.timeout(_patience);
       if (response.statusCode != HttpStatus.ok) {
         final answer = await http.ByteStream(bytes).bytesToString();
         return _failureOf(response.statusCode, answer);

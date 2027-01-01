@@ -158,9 +158,14 @@ abstract interface class DownloadRepository {
 }
 
 /// Downloads the queue in the background, where `purr` can do that (ADR-0101).
-/// `run` is a function at the top level, and `channelName` is the name of its
-/// notifications in the settings of the system.
-typedef QueueTransfer = ({void Function() run, String Function() channelName});
+/// `run` is a function at the top level, `channelName` is the name of its
+/// notifications in the settings of the system, and `taps` are the addresses in
+/// the app that they open.
+typedef QueueTransfer = ({
+  void Function() run,
+  String Function() channelName,
+  Stream<Uri> Function() taps,
+});
 
 /// `main` sets it, because the texts aren't known here.
 final queueTransferProvider = Provider<QueueTransfer?>((ref) => null);

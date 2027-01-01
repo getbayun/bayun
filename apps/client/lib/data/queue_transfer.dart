@@ -97,6 +97,9 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
       }
     });
 
+/// What the notifications that someone taps should open.
+Stream<Uri> tappedNotices() => Purr.taps;
+
 const _pause = 'pause';
 const _cancel = 'cancel';
 

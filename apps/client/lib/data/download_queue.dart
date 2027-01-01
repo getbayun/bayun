@@ -27,8 +27,6 @@ class DownloadPart {
   final Uri address;
   final String profile;
 
-  bool get isThumbnail => name.startsWith('small-');
-
   /// Names the task that downloads it.
   String get id => '$folder.$name';
 }
