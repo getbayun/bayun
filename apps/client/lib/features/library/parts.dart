@@ -40,6 +40,10 @@ class SliverLoad<T> extends StatelessWidget {
   };
 }
 
+/// Ends with [loading], also when it fails. [SliverLoad] says what went wrong.
+Future<void> settled(Future<Object?> loading) =>
+    loading.then((_) {}, onError: (_) {});
+
 /// The list that [SliverLoad] shows, or `null` when it shows something else.
 LongList<T, P>? shownList<T, P>(AsyncValue<LongList<T, P>> items) =>
     items is AsyncData<LongList<T, P>> ? items.value : null;

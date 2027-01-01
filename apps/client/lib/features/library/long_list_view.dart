@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bayun/features/library/long_list.dart';
+import 'package:bayun/features/library/pull_to_refresh.dart';
 import 'package:bayun/routes.dart';
 import 'package:bayun/shared/load_problem.dart';
 import 'package:design/design.dart';
@@ -27,6 +28,7 @@ class LongListView extends StatefulWidget {
     required this.label,
     required this.onWanted,
     required this.onRetry,
+    required this.onRefresh,
     required this.slivers,
     this.beginning,
     super.key,
@@ -49,6 +51,9 @@ class LongListView extends StatefulWidget {
 
   /// Tries again after an error.
   final VoidCallback onRetry;
+
+  /// Loads everything again after someone pulls it down.
+  final Future<void> Function() onRefresh;
 
   /// Builds everything that scrolls. `end` is the space to leave at the end of
   /// every row, and every grid with items of the list has to report its layout.
@@ -286,14 +291,19 @@ class _LongListViewState extends State<LongListView> {
             // The strip stands where a scroll bar would.
             behavior: ScrollConfiguration.of(context)
                 .copyWith(scrollbars: !hasStrip),
-            child: CustomScrollView(
-              controller: _scroll,
-              slivers: widget.slivers(
-                hasStrip ? IndexStrip.width : _margin,
-                (first, count, layout) => _grids[first] = (
-                  first: first,
-                  count: count,
-                  layout: layout,
+            child: PullToRefresh(
+              onRefresh: widget.onRefresh,
+              child: CustomScrollView(
+                controller: _scroll,
+                // A short list can be pulled down too.
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: widget.slivers(
+                  hasStrip ? IndexStrip.width : _margin,
+                  (first, count, layout) => _grids[first] = (
+                    first: first,
+                    count: count,
+                    layout: layout,
+                  ),
                 ),
               ),
             ),
