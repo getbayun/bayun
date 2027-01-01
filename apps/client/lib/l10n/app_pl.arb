@@ -235,6 +235,9 @@
   "openSystemSettings": "Otwórz ustawienia systemu",
   "helpForDevice": "Pomoc dla Twojego urządzenia",
   "helpForDeviceHint": "dontkillmyapp.com, po angielsku",
+  "unsentProgress": "Postęp jest zapisany na tym urządzeniu. Wyśle się po połączeniu z serwerem.",
+  "unsentSettings": "Ustawienia czytnika są zapisane na tym urządzeniu. Wyślą się po połączeniu z serwerem.",
+  "notSentYet": "Jeszcze niewysłane",
   "downloadsWaitForWifi": "Brak Wi-Fi. Pobieranie czeka i samo ruszy dalej po połączeniu.",
   "downloadsWaitForNetwork": "Brak sieci. Pobieranie czeka i samo ruszy dalej po połączeniu.",
   "changeWifiOnly": "Zmień ustawienia"

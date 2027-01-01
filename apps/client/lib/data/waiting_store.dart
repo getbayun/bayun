@@ -44,7 +44,18 @@ class WaitingReport {
   final int id;
   final WaitingKind kind;
   final String rendition;
+
+  /// What the server gets, and next to it entries of the app itself, whose
+  /// names start with [ownPrefix].
   final Map<String, Object?> body;
+
+  static const ownPrefix = 'waiting_';
+
+  /// [body] without the entries of the app, because models refuse others.
+  Map<String, Object?> get forServer => {
+    for (final MapEntry(:key, :value) in body.entries)
+      if (!key.startsWith(ownPrefix)) key: value,
+  };
 }
 
 /// Keeps what waits for the server, in the order in which it happened
@@ -60,6 +71,9 @@ abstract interface class WaitingStore {
 
   /// What has waited for the longest time.
   Future<WaitingReport?> next(WaitingOwner owner);
+
+  /// Everything that waits, the oldest first.
+  Future<List<WaitingReport>> all(WaitingOwner owner);
 
   /// The latest place in a rendition.
   Future<WaitingReport?> place(WaitingOwner owner, String rendition);
@@ -112,6 +126,12 @@ class MemoryWaitingStore implements WaitingStore {
   @override
   Future<WaitingReport?> next(WaitingOwner owner) async =>
       _waiting.where((one) => one.owner == owner).firstOrNull?.report;
+
+  @override
+  Future<List<WaitingReport>> all(WaitingOwner owner) async => [
+    for (final one in _waiting)
+      if (one.owner == owner) one.report,
+  ];
 
   @override
   Future<WaitingReport?> place(WaitingOwner owner, String rendition) async =>

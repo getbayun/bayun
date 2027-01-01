@@ -7,6 +7,7 @@ import 'package:api_client/models.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/waiting_store.dart';
 import 'package:bayun/features/reader/fixed_pages.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,6 +146,86 @@ void main() {
     await settle(tester);
     expect(server.library.settings['series/1']!['mode'], 'left_to_right');
     expect(await waiting.hasAny('${server.address}'), isFalse);
+  });
+
+  testWidgets('what waits for longer than a minute is shown until it is sent', (
+    tester,
+  ) async {
+    const note = 'Your progress is saved on this device. ';
+    const settingsNote = 'Your reader settings are saved on this device. ';
+    var now = DateTime(2027);
+    await withClock(Clock(() => now), () async {
+      final waiting = MemoryWaitingStore();
+      server.isOnline = false;
+      await start(tester, waiting: waiting);
+      await forward(tester);
+      await forward(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(addressOf(tester), '/downloads');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.textContaining(note), findsNothing);
+
+      now = now.add(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.textContaining(note), findsOneWidget);
+      await tester.tap(find.byType(ExpansionTile));
+      await settle(tester);
+      expect(find.text('Page 14 of 40'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Not sent yet')), findsOneWidget);
+
+      // It also knows after the app was closed.
+      await start(tester, waiting: waiting, address: '/downloads');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.textContaining(note), findsOneWidget);
+
+      server.isOnline = true;
+      await start(tester, waiting: waiting, address: '/downloads');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.textContaining(note), findsNothing);
+
+      // Only settings wait.
+      server.isOnline = false;
+      final profile = connectedToTavi.profileId!;
+      await waiting.add(
+        (server: '${server.address}', profile: profile),
+        WaitingKind.settings,
+        'series/1',
+        {'mode': 'right_to_left'},
+      );
+      await start(tester, waiting: waiting, address: '/downloads');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.textContaining(note), findsNothing);
+      expect(find.textContaining(settingsNote), findsOneWidget);
+    });
+  });
+
+  testWidgets('a series shows which of its volumes wait', (tester) async {
+    final waiting = MemoryWaitingStore();
+    await waiting.add(
+      (server: '${server.address}', profile: connectedToTavi.profileId!),
+      WaitingKind.place,
+      '12',
+      {
+        ...Report(
+          position: const Position(index: 20, type: PositionKind.page),
+          readAt: DateTime.utc(2026),
+        ).toJson(),
+        'waiting_work': '12',
+        'waiting_series': ['1'],
+      },
+    );
+    server.unreachable.add('/api/v1/renditions/12/progress');
+    await start(tester, waiting: waiting, address: '/series/1');
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(find.textContaining('saved on this device'), findsOneWidget);
+    expect(find.textContaining('Page 21 of'), findsOneWidget);
   });
 
   testWidgets('with a network the place comes from the server', (tester) async {

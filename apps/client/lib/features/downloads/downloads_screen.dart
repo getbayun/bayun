@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:bayun/data/download_wait.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/routes.dart';
 import 'package:bayun/shared/load_problem.dart';
@@ -11,6 +12,7 @@ import 'package:bayun/shared/number_name.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
+import 'package:bayun/shared/unsent_note.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -47,6 +49,10 @@ class DownloadsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: UnsentNote(),
               ),
               ...switch (downloads) {
                 AsyncData(value: []) => [_Text(l10n.downloadsEmpty)],
@@ -289,15 +295,16 @@ class _Queued extends StatelessWidget {
 }
 
 /// The ready comics of a series. Its volumes appear after a tap.
-class _Series extends StatelessWidget {
+class _Series extends ConsumerWidget {
   const new(this.downloads, this.repository, {super.key});
 
   final List<Download> downloads;
   final DownloadRepository repository;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final unsent = ref.watch(unsentProvider).works;
     final bytes = downloads.fold(0, (sum, one) => sum + (one.bytes ?? 0));
     return _Card(
       child: ExpansionTile(
@@ -321,11 +328,21 @@ class _Series extends StatelessWidget {
           for (final one in downloads)
             ListTile(
               title: Text(_name(l10n, one) ?? one.work.title),
-              subtitle: Text(
-                [
-                  _size(l10n, one.bytes ?? 0),
-                  ?_thumbnails(l10n, [one]),
-                ].join('\n'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      _size(l10n, one.bytes ?? 0),
+                      ?_thumbnails(l10n, [one]),
+                    ].join('\n'),
+                  ),
+                  if (unsent.containsKey(one.work.id))
+                    UnsentPlace(
+                      page: unsent[one.work.id],
+                      pageCount: one.rendition.pages.length,
+                    ),
+                ],
               ),
               onTap: () => context.go(Routes.readDownload(one.work.id)),
               trailing: Row(
