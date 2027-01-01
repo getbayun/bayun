@@ -11,17 +11,21 @@ import 'package:flutter/painting.dart';
 
 /// A picture that needs the token of this device. The address alone says which
 /// one it is.
-// shortcut: Android keeps pictures only in memory and gets them again after a
-// restart, a browser keeps them. Pages of downloaded comics are files.
+// shortcut: Android keeps pages only in memory and gets them again after a
+// restart, a browser keeps them. Pages of downloaded comics and covers are
+// files.
 @immutable
 class ServerImage extends ImageProvider<ServerImage> {
-  const new(this.address, this._get, {this.within});
+  const new(this.address, this._get, {this.within, this.forget});
 
   final Uri address;
 
   /// It is decoded only as large as it fits in here, or whole without it.
   final Size? within;
   final Future<Uint8List> Function(Uri address) _get;
+
+  /// Called when the picture can't be shown, so that a broken file goes away.
+  final Future<void> Function(Uri address)? forget;
 
   @override
   Future<ServerImage> obtainKey(ImageConfiguration configuration) =>
@@ -62,6 +66,7 @@ class ServerImage extends ImageProvider<ServerImage> {
       return await decode(await _get(address));
       // Whatever it was, the next look at this picture has to try again.
     } catch (_) {
+      forget?.call(address).ignore();
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
       rethrow;
     }
