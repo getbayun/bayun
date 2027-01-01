@@ -249,6 +249,9 @@ class UpdateRepository {
         .install(path, size: release.size, sha256: release.sha256);
   }
 
+  /// Stops waiting for Android, which then ends [install] with a problem.
+  Future<void> cancelInstall() => _ref.read(appInstallerProvider)!.cancel();
+
   static Release? _newer(String latest, InstalledApp app) {
     final json = jsonDecode(latest) as Map<String, Object?>;
     final release = Release.fromJson(json, app.processors);

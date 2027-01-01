@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
@@ -141,6 +142,34 @@ void main() {
     expect(updates.downloads, hasLength(1));
     updates.downloaded.complete();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('has a way out when Android does not answer', (tester) async {
+    updates.downloaded.complete();
+    updates.installer.answer = Completer();
+    await start(tester, release: newRelease());
+    final install = find.byType(FilledButton);
+    await tester.ensureVisible(install);
+    await tester.tap(install);
+    // The busy button never stops moving.
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Android is installing the new version'), findsOneWidget);
+
+    final cancel = find.text('Cancel');
+    await tester.ensureVisible(cancel);
+    await tester.pump();
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.textContaining("isn't installed"), findsOneWidget);
+
+    updates.installer.answer = null;
+    await tester.ensureVisible(install);
+    await tester.tap(install);
+    await tester.pumpAndSettle();
+    expect(updates.installer.installs, hasLength(2));
   });
 
   testWidgets('asks for a newer server first', (tester) async {
