@@ -208,7 +208,7 @@
   },
   "cancel": "Cancel",
   "@cancel": {
-    "description": "Button that leaves a link unused."
+    "description": "Button that leaves a link unused, or stops installing a new version."
   },
   "problemWrongCode": "This link no longer works. It works once and for 10 minutes. Create a new one.",
   "@problemWrongCode": {

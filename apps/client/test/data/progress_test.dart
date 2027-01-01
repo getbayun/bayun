@@ -322,8 +322,13 @@ void main() {
     saveSession(progress, '12');
     await progress.send();
 
-    Future<void> run(Connection? connection) => sendWaiting(
+    Future<void> run(
+      Connection? connection, {
+      Duration patience = Duration.zero,
+    }) => sendWaiting(
       connection,
+      pause: const Duration(milliseconds: 50),
+      patience: patience,
       overrides: [
         httpClientProvider.overrideWithValue(server.client),
         connectionStoreProvider.overrideWithValue(FakeConnectionStore()),
@@ -342,6 +347,17 @@ void main() {
     expect(await progress.hasWaiting(), isFalse);
     expect(sentPages(), [4]);
     expect(server.library.sessions, hasLength(1));
+
+    // The network is here, but the VPN to the server needs a moment.
+    server.isOnline = false;
+    saveSession(progress, '12');
+    await progress.send();
+    final sending = run(connectedToTavi, patience: const Duration(seconds: 10));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(await progress.hasWaiting(), isTrue);
+    server.isOnline = true;
+    await sending;
+    expect(await progress.hasWaiting(), isFalse);
   });
 
   test('a broken database stops neither reading nor signing out', () async {

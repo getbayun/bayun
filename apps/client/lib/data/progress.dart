@@ -98,10 +98,15 @@ final sendingProvider = Provider<void>((ref) {
   unawaited(progress.send());
 });
 
-/// Sends what waits for the profile of [connection], without the app.
+/// Sends what waits for the profile of [connection], without the app. When the
+/// network has just returned, a VPN to the server can still be connecting. So
+/// it tries again after every [pause], and starts no new try after [patience].
 Future<void> sendWaiting(
   Connection? connection, {
   List<Override> overrides = const [],
+  Duration pause = const Duration(seconds: 5),
+  // The system gives a minute. The last try can take 15 seconds of it.
+  Duration patience = const Duration(seconds: 35),
 }) async {
   if (connection?.profileId == null) return;
   final container = ProviderContainer(
@@ -112,7 +117,12 @@ Future<void> sendWaiting(
   );
   try {
     final progress = container.read(progressRepositoryProvider);
-    if (await progress.hasWaiting()) await progress.send();
+    final time = Stopwatch()..start();
+    while (await progress.hasWaiting()) {
+      await progress.send();
+      if (progress.problem == null || time.elapsed + pause > patience) break;
+      await Future<void>.delayed(pause);
+    }
   } finally {
     container.dispose();
   }

@@ -53,6 +53,9 @@ class FakeInstaller implements AppInstaller {
 
   InstallProblem? problem;
 
+  /// Android says nothing until this completes.
+  Completer<void>? answer;
+
   @override
   Future<InstalledApp> installed() async =>
       InstalledApp(version: '0.1.0', versionCode: 2001, processors: processors);
@@ -64,10 +67,15 @@ class FakeInstaller implements AppInstaller {
     required String sha256,
   }) async {
     installs.add((path, size, sha256));
+    await answer?.future;
     if (problem case final problem?) {
       throw InstallException(problem, '3: ABORTED');
     }
   }
+
+  @override
+  Future<void> cancel() async =>
+      answer!.completeError(const InstallException(InstallProblem.cancelled));
 }
 
 /// Keeps everything in memory.

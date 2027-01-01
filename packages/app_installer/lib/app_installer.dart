@@ -99,4 +99,8 @@ class AppInstaller {
       throw InstallException(problem ?? InstallProblem.unknown, error.message);
     }
   }
+
+  /// Gives up when Android doesn't answer. [install] then ends with
+  /// [InstallProblem.cancelled].
+  Future<void> cancel() => _channel.invokeMethod<void>('cancel');
 }

@@ -10,10 +10,13 @@ import 'package:bayun/data/waiting_store_device.dart';
 /// Names the tasks for the downloader.
 const _group = 'progress';
 
-/// The first one starts as soon as there is any network. The others are for a
-/// server that answers only at home.
+/// The first one starts as soon as there is any network, and the next ones are
+/// for a VPN that needs longer. The others are for a server that answers only
+/// at home.
 const _tries = <Duration>[
   Duration.zero,
+  Duration(minutes: 5),
+  Duration(minutes: 20),
   Duration(hours: 1),
   Duration(hours: 6),
   Duration(hours: 12),

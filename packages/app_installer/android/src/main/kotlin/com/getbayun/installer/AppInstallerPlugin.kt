@@ -2,6 +2,7 @@
 
 package com.getbayun.installer
 
+import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -20,9 +21,14 @@ class AppInstallerPlugin :
     private val main = Handler(Looper.getMainLooper())
     private lateinit var context: Context
     private lateinit var channel: MethodChannel
+    private lateinit var installer: Installer
+    private val screen = Screen()
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
+        // The engine starts before its activity is shown, so this doesn't miss anything.
+        (context as Application).registerActivityLifecycleCallbacks(screen)
+        installer = Installer(context, screen)
         channel = MethodChannel(binding.binaryMessenger, "com.getbayun/installer")
         channel.setMethodCallHandler(this)
     }
@@ -30,6 +36,7 @@ class AppInstallerPlugin :
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
         worker.shutdown()
+        (context as Application).unregisterActivityLifecycleCallbacks(screen)
     }
 
     override fun onMethodCall(
@@ -39,6 +46,10 @@ class AppInstallerPlugin :
         when (call.method) {
             "installed" -> result.success(installed())
             "install" -> install(call, result)
+            "cancel" -> {
+                installer.cancel()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -68,7 +79,7 @@ class AppInstallerPlugin :
         val sha256 = call.argument<String>("sha256")!!
         // Copying tens of megabytes would stop the screen.
         worker.execute {
-            Installer(context).install(apk, size, sha256) { problem ->
+            installer.install(apk, size, sha256) { problem ->
                 main.post {
                     if (problem == null) result.success(null) else result.error(problem.code, problem.message, null)
                 }
