@@ -38,8 +38,11 @@ void main() {
     final first = await files.load(cover(1), download);
     await settle(files);
     expect(await files.load(cover(1), download), first);
-    expect(await open().load(cover(1), download), first);
+    final again = open();
+    expect(await again.load(cover(1), download), first);
     expect(downloaded, [cover(1)]);
+    await settle(files);
+    await settle(again);
   });
 
   test('tells servers apart', () async {
@@ -49,6 +52,7 @@ void main() {
     await settle(files);
     await files.load(other, download);
     expect(downloaded, [cover(1), other]);
+    await settle(files);
   });
 
   test('downloads a broken one again', () async {
@@ -57,6 +61,7 @@ void main() {
     await files.forget(cover(1));
     await files.load(cover(1), download);
     expect(downloaded, hasLength(2));
+    await settle(files);
   });
 
   test('the longest not shown go first when there are too many', () async {
@@ -80,6 +85,7 @@ void main() {
     await files.load(cover(2), download);
     await files.load(cover(3), download);
     expect(downloaded, [cover(2), cover(3)]);
+    await settle(files);
   });
 
   test('saves nothing that comes after all were deleted', () async {

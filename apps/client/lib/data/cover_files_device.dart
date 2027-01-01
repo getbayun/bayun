@@ -42,7 +42,7 @@ class FolderCoverFiles implements CoverFiles {
     try {
       final saved = await file.readAsBytes();
       // The ones that weren't shown for the longest time go first.
-      file.setLastModified(clock.now()).ignore();
+      unawaited(_inTurn(() => file.setLastModified(clock.now())));
       return saved;
     } on FileSystemException {
       final cover = await download(address);
