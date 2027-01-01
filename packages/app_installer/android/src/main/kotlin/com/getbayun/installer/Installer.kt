@@ -15,6 +15,7 @@ import androidx.core.content.IntentCompat
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /** Why the new version isn't installed. [code] is a name from `InstallProblem` in Dart. */
@@ -26,8 +27,18 @@ class Problem(
 /** Gives a new version of this app to Android. */
 class Installer(
     private val context: Context,
+    private val screen: Screen,
 ) {
     private val installer = context.packageManager.packageInstaller
+
+    /** Stops waiting for the answer of Android. */
+    @Volatile
+    private var stop: (() -> Unit)? = null
+
+    /** Gives up the version that Android has now, so that the person can try again. Needs the main thread. */
+    fun cancel() {
+        stop?.invoke()
+    }
 
     /**
      * Installs [apk] when it has the right [size] and [sha256], and deletes the file.
@@ -68,24 +79,32 @@ class Installer(
         canSkipQuestion: Boolean,
         onEnd: (Problem?, Boolean) -> Unit,
     ) {
+        // Android and the person can end it at the same time.
+        val hasEnded = AtomicBoolean()
+        val endOnce = { problem: Problem?, wasAsked: Boolean ->
+            if (!hasEnded.getAndSet(true)) {
+                stop = null
+                onEnd(problem, wasAsked)
+            }
+        }
         var session: PackageInstaller.Session? = null
         try {
             val id = installer.createSession(params(size, canSkipQuestion))
             session = installer.openSession(id)
             if (copy(apk, session, size) != sha256.lowercase()) {
                 session.abandon()
-                onEnd(Problem("damaged", "The checksum or the size is different"), false)
+                endOnce(Problem("damaged", "The checksum or the size is different"), false)
                 return
             }
-            session.commit(answerTo(id, onEnd).intentSender)
+            session.commit(answerTo(id, endOnce).intentSender)
         } catch (error: IOException) {
             session?.abandon()
             // Android says it only in the text of the error.
             val isFull = error.message.orEmpty().contains("space", ignoreCase = true)
-            onEnd(Problem(if (isFull) "noSpace" else "unknown", error.message), false)
+            endOnce(Problem(if (isFull) "noSpace" else "unknown", error.message), false)
         } catch (error: SecurityException) {
             session?.abandon()
-            onEnd(Problem("blocked", error.message), false)
+            endOnce(Problem("blocked", error.message), false)
         } finally {
             session?.close()
         }
@@ -162,16 +181,29 @@ class Installer(
             IntentFilter(action),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        stop = {
+            context.unregisterReceiver(receiver)
+            screen.forget()
+            try {
+                installer.abandonSession(id)
+            } catch (_: SecurityException) {
+                // Android has just ended it.
+            }
+            onEnd(Problem("cancelled", null), true)
+        }
         // Android adds its answer to the intent, so it has to be mutable.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val intent = Intent(action).setPackage(context.packageName)
         return PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
     }
 
-    /** Opens the question of Android. */
+    /**
+     * Opens the question of Android. From the background Android ignores that without an error, so it waits until
+     * the person comes back. It opens on top of the app, so that it is still there after a look at another app.
+     */
     private fun ask(answer: Intent) {
         val question = IntentCompat.getParcelableExtra(answer, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-        context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        screen.whenShown { it.startActivity(question) }
     }
 
     private fun problem(

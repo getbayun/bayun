@@ -132,6 +132,12 @@ class UpdatesController extends AsyncNotifier<Updates?> {
     }
   }
 
+  /// A way out when Android doesn't answer.
+  Future<void> cancelInstall() async {
+    if (state.value?.step != UpdateStep.installing) return;
+    await _repository.cancelInstall();
+  }
+
   Future<void> setDaily({required bool isDaily}) async {
     await _repository.setDaily(isDaily: isDaily);
     final now = state.requireValue!;
