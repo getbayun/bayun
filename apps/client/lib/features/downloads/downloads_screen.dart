@@ -200,7 +200,7 @@ class _Queued extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final Download(:id, :state, :problem, :pagesReady) = download;
     final pageCount = download.rendition.pages.length;
-    final name = _fullName(l10n, download);
+    final name = workName(l10n, download.work);
     final theme = Theme.of(context);
     final problemText = switch (problem) {
       null => null,
@@ -333,12 +333,12 @@ class _Series extends StatelessWidget {
                 children: [
                   if (one.thumbnails == DownloadState.failed)
                     IconButton(
-                      tooltip: l10n.retryThumbnails(_fullName(l10n, one)),
+                      tooltip: l10n.retryThumbnails(workName(l10n, one.work)),
                       onPressed: () => repository.resume(one.id),
                       icon: const Icon(Icons.refresh),
                     ),
                   IconButton(
-                    tooltip: l10n.deleteDownload(_fullName(l10n, one)),
+                    tooltip: l10n.deleteDownload(workName(l10n, one.work)),
                     onPressed: () => unawaited(_delete(context, one)),
                     icon: const Icon(Icons.delete_outline),
                   ),
@@ -356,7 +356,7 @@ class _Series extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.deleteDownloadTitle),
-        content: Text(l10n.deleteDownloadText(_fullName(l10n, download))),
+        content: Text(l10n.deleteDownloadText(workName(l10n, download.work))),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -394,10 +394,6 @@ String? _name(AppLocalizations l10n, Download download) {
   final place = download.work.series.firstOrNull;
   return numberName(l10n, place?.number, place?.numberUnit);
 }
-
-/// Such as "Senvar, Volume 4".
-String _fullName(AppLocalizations l10n, Download download) =>
-    [_seriesOf(download), ?_name(l10n, download)].join(', ');
 
 /// How many thumbnails are here. `null` when all of them are.
 String? _thumbnails(AppLocalizations l10n, List<Download> downloads) {
