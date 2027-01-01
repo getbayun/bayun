@@ -130,9 +130,14 @@ class QueueWorker {
       server = now!.server.toString();
       if (_isCancelled) await _cancel(server);
       await _leaveOthers(await queue.waitingFolders(server));
+      final wasIdle = _running.isEmpty;
       final parts = await _next(server, (await settings()).atOnce);
       if (_end != null) break;
-      if (parts.isEmpty && _running.isEmpty) break;
+      if (parts.isEmpty && _running.isEmpty) {
+        if (wasIdle) break;
+        // The last ones ended meanwhile, and now there can be more to do.
+        continue;
+      }
       if (await queue.current(server) case final current?) await _tell(current);
       for (final part in parts) {
         _start(part, server, now.token!);
