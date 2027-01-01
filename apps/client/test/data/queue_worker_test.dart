@@ -49,7 +49,7 @@ void main() {
     free = 1000 * 1000 * 1000;
     worker = QueueWorker(
       queue: queue,
-      client: MockClient.streaming((sent, _) async {
+      newClient: () => MockClient.streaming((sent, _) async {
         final request = http.Request(sent.method, sent.url)
           ..headers.addAll(sent.headers);
         requests.add(request);
@@ -147,7 +147,7 @@ void main() {
     await add('1');
     await QueueWorker(
       queue: queue,
-      client: worker.client,
+      newClient: worker.newClient,
       unfinished: worker.unfinished,
       connection: worker.connection,
       settings: () async => const DownloadSettings(atOnce: 1),
@@ -162,6 +162,21 @@ void main() {
       (DownloadProblem.unreachable, 1),
       (DownloadProblem.unreachable, 2),
     ]);
+  });
+
+  test('asks again at once after a change of the network', () async {
+    var asked = 0;
+    answer = (_) {
+      // The first two hang, as on a network that is gone.
+      if (++asked == 2) scheduleMicrotask(worker.changeNetwork);
+      return asked > 2
+          ? Future.syncValue(http.Response('image', 200))
+          : Completer<http.Response>().future;
+    };
+    await add('1');
+    expect(await worker.run(), QueueEnd.finished);
+    expect(requests, hasLength(8));
+    expect((await all()).single.state, DownloadState.ready);
   });
 
   test('goes on without a page that the server can not read', () async {

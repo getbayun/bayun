@@ -11,6 +11,7 @@ import 'package:bayun/data/queue_worker.dart';
 import 'package:bayun/data/screen_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:purr/purr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,14 +48,13 @@ class QueueNotice {
 Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
     runTransfer((transfer) async {
       final preferences = SharedPreferencesAsync();
-      final client = http.Client();
       final temporary = await getTemporaryDirectory();
       final queue = await openQueue();
       final unfinished = Directory('${temporary.path}/downloads');
       CurrentDownload? last;
       final worker = QueueWorker(
         queue: queue,
-        client: client,
+        newClient: _newClient,
         unfinished: unfinished,
         connection: const ConnectionStore().read,
         settings: () => readDownloadSettings(const ScreenSettingsStore()),
@@ -67,6 +67,9 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
           );
           await transfer.show(_notice(now, describe(now)));
         },
+      );
+      final changes = transfer.networkChanges.listen(
+        (_) => worker.changeNetwork(),
       );
       unawaited(transfer.stopped.then((_) => worker.stop()));
       final presses = transfer.actions.listen(
@@ -96,12 +99,18 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
       } finally {
         await preferences.remove(transferRanAt);
         await presses.cancel();
-        client.close();
+        await changes.cancel();
+        worker.close();
       }
     });
 
 /// What the notifications that someone taps should open.
 Stream<Uri> tappedNotices() => Purr.taps;
+
+/// Without a limit, a server that can't be reached takes up to two minutes to
+/// say so.
+http.Client _newClient() =>
+    IOClient(HttpClient()..connectionTimeout = const Duration(seconds: 15));
 
 const _pause = 'pause';
 const _cancel = 'cancel';

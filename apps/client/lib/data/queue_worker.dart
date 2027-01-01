@@ -33,7 +33,7 @@ enum QueueEnd {
 class QueueWorker {
   new({
     required this.queue,
-    required this.client,
+    required this.newClient,
     required this.unfinished,
     required this.connection,
     required this.settings,
@@ -44,7 +44,9 @@ class QueueWorker {
   });
 
   final DownloadQueue queue;
-  final http.Client client;
+
+  /// Makes another one after every change of the network.
+  final http.Client Function() newClient;
 
   /// The place of files that aren't whole, on the same storage as the others.
   final Directory unfinished;
@@ -86,6 +88,9 @@ class QueueWorker {
   /// The folders of the thumbnails among them, by ID.
   final _thumbnails = <String, String>{};
 
+  late http.Client _client = newClient();
+  var _networkChange = Completer<void>();
+
   /// Ends the files of a comic, by its folder.
   final _aborts = <String, Completer<void>>{};
   var _wake = Completer<void>();
@@ -96,6 +101,9 @@ class QueueWorker {
   /// Leaves what isn't whole. [run] ends soon.
   void stop() => _finish(QueueEnd.stopped);
 
+  /// After [run].
+  void close() => _client.close();
+
   /// Pauses everything that waits. [run] ends soon.
   void pauseAll() => _finish(QueueEnd.paused);
 
@@ -104,6 +112,17 @@ class QueueWorker {
   void cancelCurrent() {
     _isCancelled = true;
     _wakeUp();
+  }
+
+  /// Asks again for everything that is on its way. Connections of the network
+  /// before can be dead without an error.
+  void changeNetwork() {
+    final change = _networkChange;
+    _networkChange = Completer();
+    final before = _client;
+    _client = newClient();
+    change.complete();
+    before.close();
   }
 
   void _finish(QueueEnd end) {
@@ -232,10 +251,16 @@ class QueueWorker {
     Completer<void> abort,
   ) async {
     for (var tried = 1; !abort.isCompleted; tried++) {
+      final change = _networkChange;
       final failure = freeBytes() < _spaceToLeave
           ? const _Failure(DownloadProblem.noSpace, isFinal: true)
-          : await _try(part, token, abort.future);
+          : await _try(part, token, Future.any([abort.future, change.future]));
       if (failure == null || abort.isCompleted) return;
+      if (change.isCompleted && !failure.isFinal) {
+        // It isn't the server's fault, so all the tries are there again.
+        tried = 0;
+        continue;
+      }
       if (failure.isFinal || tried == _tries) {
         return await queue.failed(
           server,
@@ -247,6 +272,7 @@ class QueueWorker {
       await Future.any([
         Future<void>.delayed(pauseBefore(failure.problem, tried)),
         abort.future,
+        change.future,
       ]);
     }
   }
@@ -272,7 +298,7 @@ class QueueWorker {
               'X-Profile-Id': part.profile,
               ...ComicRepository.formats,
             });
-      final response = await client.send(request).timeout(patience);
+      final response = await _client.send(request).timeout(patience);
       final bytes = response.stream.timeout(patience);
       if (response.statusCode != HttpStatus.ok) {
         final answer = await http.ByteStream(bytes).bytesToString();

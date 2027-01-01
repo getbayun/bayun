@@ -34,7 +34,7 @@ dependencies:
   purr:
     git:
       url: https://github.com/getbayun/purr
-      ref: 7b30ad796162c82e0ec524412345c5f819653d2cb633012b6b086ba3fcd8f5e9
+      ref: 3cda41b51e192cc3ca3a75a57cc4fbcb1fd7153e55eef3c336a9f140ef0b8f07
   qr: ^4.0.1
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
