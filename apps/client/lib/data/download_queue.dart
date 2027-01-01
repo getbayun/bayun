@@ -31,6 +31,30 @@ class DownloadPart {
   String get id => '$folder.$name';
 }
 
+/// The comic that [DownloadQueue.next] takes files from first.
+@immutable
+class CurrentDownload {
+  const new({
+    required this.id,
+    required this.folder,
+    required this.work,
+    required this.isReady,
+    required this.done,
+    required this.count,
+  });
+
+  final int id;
+  final String folder;
+  final FullWork work;
+
+  /// Whether someone can read it already, and only thumbnails are missing.
+  final bool isReady;
+
+  /// How many of its [count] pages or thumbnails are here.
+  final int done;
+  final int count;
+}
+
 class _Copy implements DownloadedCopy {
   const new(this._folder, this.work, this.rendition);
 
@@ -323,6 +347,23 @@ class DownloadQueue {
   /// For every profile.
   Future<void> pauseServer(String server) =>
       _stop((row) => row.server.equals(server));
+
+  /// `null` when nothing waits.
+  Future<CurrentDownload?> current(String server) async {
+    final pages = (await _waiting(server)).firstOrNull;
+    final row = pages ?? (await _waitingForThumbnails(server)).firstOrNull;
+    if (row == null) return null;
+    final start = pages == null ? 'small-' : 'page-';
+    final here = await _names(row.folder);
+    return CurrentDownload(
+      id: row.id,
+      folder: row.folder,
+      work: _work(row),
+      isReady: pages == null,
+      done: here.where((name) => name.startsWith(start)).length,
+      count: _rendition(row).pages.length,
+    );
+  }
 
   /// How many pages still have to come, in all that waits.
   Future<int> pagesLeft(String server) async {

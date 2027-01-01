@@ -157,6 +157,14 @@ abstract interface class DownloadRepository {
   Future<void> clear(String server);
 }
 
+/// Downloads the queue in the background, where `purr` can do that (ADR-0101).
+/// `run` is a function at the top level, and `channelName` is the name of its
+/// notifications in the settings of the system.
+typedef QueueTransfer = ({void Function() run, String Function() channelName});
+
+/// `main` sets it, because the texts aren't known here.
+final queueTransferProvider = Provider<QueueTransfer?>((ref) => null);
+
 /// `null` in a browser, which has no downloads.
 final downloadRepositoryProvider = Provider<DownloadRepository?>(openDownloads);
 

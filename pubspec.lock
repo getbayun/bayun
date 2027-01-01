@@ -709,6 +709,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  purr:
+    dependency: transitive
+    description:
+      path: "."
+      ref: a7a69e2b50637131118330a69682f42f57b4b6d1bc639d6323cae82464e1aba8
+      resolved-ref: a7a69e2b50637131118330a69682f42f57b4b6d1bc639d6323cae82464e1aba8
+      url: "https://github.com/getbayun/purr"
+    source: git
+    version: "0.1.0-dev"
   qr:
     dependency: transitive
     description:

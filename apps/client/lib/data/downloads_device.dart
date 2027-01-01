@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jni/jni.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:purr/purr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 DownloadRepository? openDownloads(Ref ref) {
@@ -42,7 +43,7 @@ const _hasAsked = 'downloads_asked_for_notifications';
 /// In the private folder of the app.
 const _folder = 'downloads';
 
-Future<DownloadQueue> _openQueue() async {
+Future<DownloadQueue> openQueue() async {
   final support = await getApplicationSupportDirectory();
   return DownloadQueue(appDatabase, Directory('${support.path}/$_folder'));
 }
@@ -55,7 +56,7 @@ class DeviceDownloads implements DownloadRepository {
 
   final Ref _ref;
   final _changes = StreamController<void>.broadcast();
-  final Future<DownloadQueue> _queue = _openQueue();
+  final Future<DownloadQueue> _queue = openQueue();
   Future<void>? _prepared;
 
   /// Ends when every start so far is done.
@@ -64,7 +65,19 @@ class DeviceDownloads implements DownloadRepository {
   @override
   Stream<void> get changes => _changes.stream;
 
-  void close() => unawaited(_changes.close());
+  StreamSubscription<TransferState>? _transfers;
+
+  /// The queue goes through it when this isn't `null` (ADR-0101).
+  late final Future<QueueTransfer?> _transfer = () async {
+    final transfer = _ref.read(queueTransferProvider);
+    final canRun = transfer != null && (await Purr.support()).isSupported;
+    return canRun ? transfer : null;
+  }();
+
+  void close() {
+    unawaited(_transfers?.cancel());
+    unawaited(_changes.close());
+  }
 
   Connection get _connection => _ref.read(connectionProvider)!;
   String get _server => _connection.server.toString();
@@ -93,7 +106,7 @@ class DeviceDownloads implements DownloadRepository {
   }
 
   @override
-  int? freeBytes() => Platform.isAndroid ? _freeBytes() : null;
+  int? freeBytes() => Platform.isAndroid ? deviceFreeBytes() : null;
 
   @override
   Future<void> add(String work) => _change((queue) async {
@@ -174,6 +187,9 @@ class DeviceDownloads implements DownloadRepository {
     if (connection == null) return;
     final queue = await _queue;
     if (!await queue.hasWaiting(connection.server.toString())) return;
+    if (await _transfer case final transfer?) {
+      return await _startTransfer(transfer);
+    }
     // A look that has begun downloads everything that waits.
     final now = DateTime.now();
     for (final group in [_group, _looks]) {
@@ -185,6 +201,35 @@ class DeviceDownloads implements DownloadRepository {
     await FileDownloader().enqueue(
       LogicalTask(protocol: _group, group: _group, priority: 0),
     );
+  }
+
+  Future<void> _startTransfer(QueueTransfer transfer) async {
+    if ((await Purr.state())?.isActive ?? false) return;
+    // What a person wants now goes before the work in the background.
+    await _cancelLooks();
+    final settings = await readDownloadSettings(const ScreenSettingsStore());
+    await Purr.start(
+      transfer.run,
+      id: _group,
+      notice: const TransferNotice(title: 'Bayun'),
+      android: AndroidOptions(channelName: transfer.channelName()),
+      isWifiOnly: settings.isWifiOnly,
+    );
+  }
+
+  void _follow(TransferState state) {
+    _tell();
+    // Something could have come to the queue just when it ended.
+    if (state.status == TransferStatus.finished) unawaited(start());
+  }
+
+  /// Those that run. The planned ones stay.
+  Future<void> _cancelLooks() async {
+    final now = DateTime.now();
+    await FileDownloader().cancelTasksWithIds([
+      for (final task in await FileDownloader().allTasks(group: _looks))
+        if (!_isPlanned(task, now)) task.taskId,
+    ]);
   }
 
   @override
@@ -274,8 +319,14 @@ class DeviceDownloads implements DownloadRepository {
     await start();
   }
 
-  /// Without a pause. That comes only from the button in the notification.
+  /// Completes when nothing is being downloaded.
   Future<void> _cancelQueue() async {
+    if (await _transfer != null) await Purr.stop(_group);
+    await _cancelTasks();
+  }
+
+  /// Without a pause. That comes only from the button in the notification.
+  Future<void> _cancelTasks() async {
     final tasks = await FileDownloader().allTasks(group: _group);
     final preferences = SharedPreferencesAsync();
     await preferences.setStringList(_cancelled, [
@@ -326,19 +377,18 @@ class DeviceDownloads implements DownloadRepository {
     // After a forced stop the package still counts the task as running, but
     // nothing wakes it. A new one goes on from the files that are here, and at
     // most a few pages come again.
-    await _cancelQueue();
+    await _cancelTasks();
     // A look that was stopped that way would hold the queue for good.
-    final now = DateTime.now();
-    await FileDownloader().cancelTasksWithIds([
-      for (final task in await FileDownloader().allTasks(group: _looks))
-        if (!_isPlanned(task, now)) task.taskId,
-    ]);
+    await _cancelLooks();
     await (await _queue).retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
       doTrackTasks: false,
       doRescheduleKilledTasks: false,
     );
+    if (await _transfer != null) {
+      _transfers = Purr.states.listen(_follow);
+    }
   }
 }
 
@@ -353,6 +403,9 @@ const _looksAhead = 28;
 
 /// When [_QueueHandler] last handed out files. Another one leaves them to it.
 const _queueRanAt = 'downloads_ran_at';
+
+/// When a transfer last asked for a file (ADR-0101).
+const transferRanAt = 'downloads_transfer_ran_at';
 
 /// The queue tasks that the app itself cancelled last, to start new ones.
 const _cancelled = 'downloads_cancelled';
@@ -374,7 +427,7 @@ class _QueueHandler extends LogicalTaskHandler {
     if (!update.status.isFinalState) return const LogicalTaskResponse();
     final problem = problemOf(update);
     if (problem != null) {
-      await (await _openQueue()).failed(
+      await (await openQueue()).failed(
         update.task.metaData,
         update.task.taskId,
         problem,
@@ -391,7 +444,7 @@ class _QueueHandler extends LogicalTaskHandler {
     final server = (await const ConnectionStore().read())?.server.toString();
     if (server != null &&
         !(cancelled?.contains(context.task.taskId) ?? false)) {
-      await (await _openQueue()).pauseServer(server);
+      await (await openQueue()).pauseServer(server);
     }
     return await super.onCancel(context);
   }
@@ -404,7 +457,7 @@ class _QueueHandler extends LogicalTaskHandler {
     final preferences = SharedPreferencesAsync();
     await preferences.setInt(_queueRanAt, _now());
     final settings = await readDownloadSettings(const ScreenSettingsStore());
-    final queue = await _openQueue();
+    final queue = await openQueue();
     final server = (await const ConnectionStore().read())?.server.toString();
     final parts = server == null
         ? const <DownloadPart>[]
@@ -501,8 +554,23 @@ class _LookHandler extends _QueueHandler {
         status: TaskStatus.canceled,
       );
 
-  Future<bool> _queueRuns() async {
-    final ranAt = await SharedPreferencesAsync().getInt(_queueRanAt) ?? 0;
+  /// A transfer that someone has started takes over what is left.
+  @override
+  Future<LogicalTaskResponse> onSubTaskStatusUpdate(
+    LogicalTaskContext context,
+    TaskStatusUpdate update,
+  ) async => await _ranLately(transferRanAt)
+      ? const LogicalTaskResponse(
+          cancelAllSubTasks: true,
+          status: TaskStatus.complete,
+        )
+      : await super.onSubTaskStatusUpdate(context, update);
+
+  Future<bool> _queueRuns() async =>
+      await _ranLately(_queueRanAt) || await _ranLately(transferRanAt);
+
+  Future<bool> _ranLately(String key) async {
+    final ranAt = await SharedPreferencesAsync().getInt(key) ?? 0;
     final ago = DateTime.now().millisecondsSinceEpoch - ranAt;
     // Without a file for this long it was stopped.
     return ago < const Duration(minutes: 10).inMilliseconds;
@@ -518,7 +586,7 @@ class _LookHandler extends _QueueHandler {
       overrides: [savedConnectionProvider.overrideWithValue(connection)],
     );
     try {
-      final queue = await _openQueue();
+      final queue = await openQueue();
       final comics = container.read(comicRepositoryProvider);
       await NewChapters(store, container.read(libraryRepositoryProvider)).look(
         connection!,
@@ -582,7 +650,7 @@ Future<Task?> addToken(Task task) async {
 }
 
 /// Free space on the storage with the private folder of the app.
-int _freeBytes() => using((arena) {
+int deviceFreeBytes() => using((arena) {
   final type = JClass.forName('android/os/StatFs')..releasedBy(arena);
   final path = '/data'.toJString()..releasedBy(arena);
   final storage = type.constructorId('(Ljava/lang/String;)V')(type, [path])
