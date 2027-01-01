@@ -28,12 +28,28 @@ const _tries = <Duration>[
 
 /// Asks the system to run [sendInBackground] also when the app is closed.
 /// Every call replaces what was planned before.
-Future<void> planSending({required bool isOn}) async {
+Future<void> planSending({required bool isOn}) {
+  final before = _planning;
+  return _planning = () async {
+    await before.catchError((_) {});
+    await _plan(isOn: isOn);
+  }();
+}
+
+/// Ends when nothing is being planned. Two at once would both stay.
+Future<void> _planning = Future.value();
+
+Future<void> _plan({required bool isOn}) async {
   final downloader = FileDownloader();
-  await downloader.cancelTasksWithIds([
+  // They go last, because the app can end at any moment.
+  final old = [
     for (final task in await downloader.allTasks(group: _group)) task.taskId,
-  ]);
-  if (!isOn) return;
+  ];
+  if (isOn) await _enqueue(downloader);
+  await downloader.cancelTasksWithIds(old);
+}
+
+Future<void> _enqueue(FileDownloader downloader) async {
   final now = DateTime.now();
   for (final after in _tries) {
     await downloader.enqueue(
