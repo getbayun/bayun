@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:api_client/models.dart';
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/cover_files.dart';
 import 'package:bayun/data/database/database.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/page_settings.dart';
@@ -44,6 +45,7 @@ void main() {
             connection ?? connectedToTavi,
           ),
           downloadRepositoryProvider.overrideWithValue(null),
+          coverFilesProvider.overrideWithValue(null),
           waitingStoreProvider.overrideWithValue(store),
           planSendingProvider.overrideWithValue(
             ({required isOn}) async => plans.add(isOn),

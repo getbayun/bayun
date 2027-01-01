@@ -2,6 +2,7 @@
 
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/cover_files.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/server.dart';
 import 'package:bayun/data/waiting_store.dart';
@@ -24,6 +25,7 @@ void main() {
       httpClientProvider.overrideWithValue(server.client),
       connectionStoreProvider.overrideWithValue(store),
       downloadRepositoryProvider.overrideWithValue(null),
+      coverFilesProvider.overrideWithValue(null),
       waitingStoreProvider.overrideWithValue(MemoryWaitingStore()),
       ownServerProvider.overrideWithValue(ownServer),
     ],
