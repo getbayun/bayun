@@ -403,6 +403,19 @@ void main() {
     expect(addressOf(tester), '/series/1');
   });
 
+  testWidgets('every key counts, also before the next frame', (tester) async {
+    await start(tester, size: const Size(800, 900));
+    final first = page(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(page(tester), first + 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await settle(tester);
+    expect(page(tester), first + 2);
+  });
+
   testWidgets('Space presses the button of the menu that has the focus', (
     tester,
   ) async {
