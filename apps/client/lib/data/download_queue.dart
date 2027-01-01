@@ -335,12 +335,14 @@ class DownloadQueue {
       (await _waiting(server)).isNotEmpty ||
       (await _waitingForThumbnails(server)).isNotEmpty;
 
+  /// Whether a person has paused something.
   Future<bool> hasPaused(String server) async {
     final row =
         await (_database.select(_downloads)
               ..where(
                 (row) =>
                     row.server.equals(server) &
+                    row.problem.isNull() &
                     (row.state.equals(DownloadState.paused.name) |
                         row.thumbnails.equals(DownloadState.paused.name)),
               )

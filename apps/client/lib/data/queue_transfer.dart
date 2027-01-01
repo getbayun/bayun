@@ -75,6 +75,9 @@ Future<void> runQueue(QueueNotice Function(CurrentDownload now) describe) =>
       );
       try {
         final end = await worker.run();
+        if ((end, last) case (QueueEnd.paused, final last?)) {
+          await preferences.setInt(transferPaused, last.id);
+        }
         // Another one can already run after a stop.
         if (end != QueueEnd.stopped) {
           await queue.sweep();

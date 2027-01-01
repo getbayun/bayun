@@ -188,10 +188,7 @@ class DeviceDownloads implements DownloadRepository {
     final queue = await _queue;
     final server = connection.server.toString();
     if (!await queue.hasWaiting(server)) {
-      // Nobody can go on with a pause after the last of its comics is gone.
-      if (await _transfer != null && !await queue.hasPaused(server)) {
-        await _endPause();
-      }
+      if (await _transfer != null) await _endPause(queue);
       return;
     }
     if (await _transfer case final transfer?) {
@@ -229,10 +226,13 @@ class DeviceDownloads implements DownloadRepository {
     );
   }
 
-  /// Takes the notification of a paused transfer away.
-  Future<void> _endPause() async {
+  /// Takes the notification of a paused transfer away when its comic is gone.
+  Future<void> _endPause(DownloadQueue queue) async {
     final state = await Purr.state();
-    if (state?.status == TransferStatus.paused) await Purr.stop(_group);
+    if (state?.status != TransferStatus.paused) return;
+    final id = await SharedPreferencesAsync().getInt(transferPaused);
+    if (id != null && await queue.paused(id) != null) return;
+    await Purr.stop(_group);
   }
 
   void _follow(TransferState state) {
@@ -401,7 +401,11 @@ class DeviceDownloads implements DownloadRepository {
     await _cancelTasks();
     // A look that was stopped that way would hold the queue for good.
     await _cancelLooks();
-    await (await _queue).retryThumbnails();
+    final queue = await _queue;
+    final server = _ref.read(connectionProvider)?.server.toString();
+    // They would start the queue again that a person has paused.
+    final isPaused = server != null && await queue.hasPaused(server);
+    if (!isPaused) await queue.retryThumbnails();
     // The queue is in our database, so the package doesn't have to keep one.
     await FileDownloader().start(
       doTrackTasks: false,
@@ -427,6 +431,9 @@ const _queueRanAt = 'downloads_ran_at';
 
 /// When a transfer last asked for a file (ADR-0101).
 const transferRanAt = 'downloads_transfer_ran_at';
+
+/// The comic in the notification of a paused transfer.
+const transferPaused = 'downloads_transfer_paused';
 
 /// The queue tasks that the app itself cancelled last, to start new ones.
 const _cancelled = 'downloads_cancelled';

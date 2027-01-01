@@ -713,8 +713,8 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: "6c77005e081b1e383f9205d3ec09aa641154fa8b8f80b8853c98bdcfcc53c303"
-      resolved-ref: "6c77005e081b1e383f9205d3ec09aa641154fa8b8f80b8853c98bdcfcc53c303"
+      ref: "07d8fc911bbd467e14f113b5394e2acf135e6baef03299496758e67555d4e97b"
+      resolved-ref: "07d8fc911bbd467e14f113b5394e2acf135e6baef03299496758e67555d4e97b"
       url: "https://github.com/getbayun/purr"
     source: git
     version: "0.1.0-dev"
