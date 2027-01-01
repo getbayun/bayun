@@ -211,7 +211,12 @@ class DeviceDownloads implements DownloadRepository {
   }
 
   Future<void> _startTransfer(QueueTransfer transfer) async {
-    if ((await Purr.state())?.isActive ?? false) return;
+    final state = await Purr.state();
+    // One that Android holds back after it has stopped it can start at once.
+    final isHeldBack =
+        state?.status == TransferStatus.waiting &&
+        state?.reason == StopReason.system;
+    if ((state?.isActive ?? false) && !isHeldBack) return;
     // What a person wants now goes before the work in the background.
     await _cancelLooks();
     final settings = await readDownloadSettings(const ScreenSettingsStore());

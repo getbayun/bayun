@@ -69,7 +69,7 @@ void main() {
       settings: () async => const DownloadSettings(atOnce: 2),
       freeBytes: () => free,
       onRound: (now) async => rounds.add(now),
-      pause: Duration.zero,
+      pauseBefore: (_, _) => Duration.zero,
     );
   });
 
@@ -138,6 +138,29 @@ void main() {
     expect(one.state, DownloadState.failed);
     expect(one.problem, DownloadProblem.unreachable);
     expect(two.state, DownloadState.failed);
+  });
+
+  test('says what went wrong before another try', () async {
+    final waits = <(DownloadProblem, int)>[];
+    answer = (_) async => throw http.ClientException('refused');
+    await add('1');
+    await QueueWorker(
+      queue: queue,
+      client: worker.client,
+      unfinished: worker.unfinished,
+      connection: worker.connection,
+      settings: () async => const DownloadSettings(atOnce: 1),
+      freeBytes: worker.freeBytes,
+      onRound: worker.onRound,
+      pauseBefore: (problem, tried) {
+        waits.add((problem, tried));
+        return Duration.zero;
+      },
+    ).run();
+    expect(waits, [
+      (DownloadProblem.unreachable, 1),
+      (DownloadProblem.unreachable, 2),
+    ]);
   });
 
   test('goes on without a page that the server can not read', () async {

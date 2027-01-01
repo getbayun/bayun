@@ -38,7 +38,7 @@ class QueueWorker {
     required this.settings,
     required this.freeBytes,
     required this.onRound,
-    this.pause = const Duration(seconds: 2),
+    this.pauseBefore = _pauseBefore,
   });
 
   final DownloadQueue queue;
@@ -56,14 +56,22 @@ class QueueWorker {
   /// Hears what is being downloaded, before every file.
   final Future<void> Function(CurrentDownload download) onRound;
 
-  /// The time before the second try. The third one waits twice as long.
-  final Duration pause;
+  /// How long to wait after the try number `tried`.
+  final Duration Function(DownloadProblem problem, int tried) pauseBefore;
+
+  /// A server that starts again needs about a minute.
+  static Duration _pauseBefore(DownloadProblem problem, int tried) =>
+      problem == DownloadProblem.unreachable
+      ? Duration(seconds: tried == 1 ? 15 : 60)
+      : Duration(seconds: 2 * tried);
 
   static const _tries = 3;
   static const int _spaceToLeave = 500 * 1000 * 1000;
 
-  /// How long the server can be silent. It can need a while for a thumbnail.
+  /// How long the server can be silent. It makes thumbnails one at a time, and
+  /// asking again would only give it more work.
   static const _patience = Duration(seconds: 60);
+  static const _patienceForThumbnails = Duration(minutes: 5);
 
   final _running = <String, Future<void>>{};
 
@@ -172,7 +180,10 @@ class QueueWorker {
           answer: failure.answer,
         );
       }
-      await Future.any([Future<void>.delayed(pause * tried), abort.future]);
+      await Future.any([
+        Future<void>.delayed(pauseBefore(failure.problem, tried)),
+        abort.future,
+      ]);
     }
   }
 
@@ -183,6 +194,7 @@ class QueueWorker {
     Future<void> abort,
   ) async {
     final over = Completer<void>();
+    final patience = part.isThumbnail ? _patienceForThumbnails : _patience;
     final file = File('${unfinished.path}/${part.id}');
     try {
       final request =
@@ -196,8 +208,8 @@ class QueueWorker {
               'X-Profile-Id': part.profile,
               ...ComicRepository.formats,
             });
-      final response = await client.send(request).timeout(_patience);
-      final bytes = response.stream.timeout(_patience);
+      final response = await client.send(request).timeout(patience);
+      final bytes = response.stream.timeout(patience);
       if (response.statusCode != HttpStatus.ok) {
         final answer = await http.ByteStream(bytes).bytesToString();
         return _failureOf(response.statusCode, answer);
