@@ -430,7 +430,16 @@ class _QueueHandler extends LogicalTaskHandler {
       tasksToEnqueue: [
         for (final part in parts)
           LogicalSubTaskRequest(
-            _task(server, part, settings, priority: _priority),
+            _task(
+              server,
+              part,
+              settings,
+              // With priority 0 Android wants a notification from every file
+              // within 10 seconds, or it says that the app doesn't respond.
+              // After many quick pages the package is late with them, and a
+              // thumbnail can take longer than that.
+              priority: part.name.startsWith('small-') ? 5 : _priority,
+            ),
           ),
       ],
     );
