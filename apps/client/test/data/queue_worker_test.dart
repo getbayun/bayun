@@ -254,6 +254,23 @@ void main() {
     expect((await all()).single.state, DownloadState.ready);
   });
 
+  test('pages do not wait for thumbnails', () async {
+    var isSlow = true;
+    answer = (request) => isSlow && request.url.path.endsWith('/thumbnail')
+        ? Completer<http.Response>().future
+        : Future.syncValue(http.Response('image', 200));
+    await add('1');
+    final end = worker.run();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((await all()).single.state, DownloadState.ready);
+    await add('2');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((await all()).last.state, DownloadState.ready);
+    isSlow = false;
+    worker.stop();
+    expect(await end, QueueEnd.stopped);
+  });
+
   test('stops without a change in the queue', () async {
     answer = (_) => Completer<http.Response>().future;
     await add('1');

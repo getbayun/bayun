@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:bayun/data/comics.dart';
 import 'package:bayun/data/connection.dart';
@@ -72,10 +73,18 @@ class QueueWorker {
   static const _tries = 3;
   static const int _spaceToLeave = 500 * 1000 * 1000;
 
-  /// How long the server can be silent. It can need a while for a thumbnail.
+  /// The server makes one at a time (ADR-0093), and the other waits for it.
+  static const _thumbnailsAtOnce = 2;
+
+  /// How long the server can be silent. A thumbnail of a large page can take it
+  /// a minute, and asking again would start from the beginning.
   static const _patience = Duration(seconds: 60);
+  static const _patienceForThumbnails = Duration(minutes: 5);
 
   final _running = <String, Future<void>>{};
+
+  /// The folders of the thumbnails among them, by ID.
+  final _thumbnails = <String, String>{};
 
   /// Ends the files of a comic, by its folder.
   final _aborts = <String, Completer<void>>{};
@@ -121,11 +130,7 @@ class QueueWorker {
       server = now!.server.toString();
       if (_isCancelled) await _cancel(server);
       await _leaveOthers(await queue.waitingFolders(server));
-      final parts = await queue.next(
-        server,
-        active: _running.keys.toSet(),
-        count: (await settings()).atOnce - _running.length,
-      );
+      final parts = await _next(server, (await settings()).atOnce);
       if (_end != null) break;
       if (parts.isEmpty && _running.isEmpty) break;
       if (await queue.current(server) case final current?) await _tell(current);
@@ -148,6 +153,28 @@ class QueueWorker {
     if (paused == null) return QueueEnd.finished;
     await _tell(paused);
     return QueueEnd.paused;
+  }
+
+  /// Pages don't wait for thumbnails.
+  Future<List<DownloadPart>> _next(String server, int atOnce) async {
+    final free = atOnce - (_running.length - _thumbnails.length);
+    final parts = await queue.next(
+      server,
+      active: _running.keys.toSet(),
+      count: free,
+    );
+    final pages = [
+      for (final part in parts)
+        if (!part.isThumbnail) part,
+    ];
+    if (pages.isNotEmpty) {
+      for (final folder in _thumbnails.values.toSet()) {
+        await _leave(folder);
+      }
+      return pages;
+    }
+    final few = min(_thumbnailsAtOnce, free) - _thumbnails.length;
+    return parts.take(max(0, few)).toList();
   }
 
   Future<void> _tell(CurrentDownload now) async {
@@ -190,9 +217,11 @@ class QueueWorker {
   void _start(DownloadPart part, String server, String token) {
     final abort = _aborts[part.folder] ??= Completer();
     if (_end != null && !abort.isCompleted) abort.complete();
+    if (part.isThumbnail) _thumbnails[part.id] = part.folder;
     _running[part.id] = _download(part, server, token, abort).whenComplete(() {
       // Without the future that it returns. That one would wait for itself.
       unawaited(_running.remove(part.id));
+      _thumbnails.remove(part.id);
     });
   }
 
@@ -229,6 +258,7 @@ class QueueWorker {
     Future<void> abort,
   ) async {
     final over = Completer<void>();
+    final patience = part.isThumbnail ? _patienceForThumbnails : _patience;
     final file = File('${unfinished.path}/${part.id}');
     try {
       final request =
@@ -242,8 +272,8 @@ class QueueWorker {
               'X-Profile-Id': part.profile,
               ...ComicRepository.formats,
             });
-      final response = await client.send(request).timeout(_patience);
-      final bytes = response.stream.timeout(_patience);
+      final response = await client.send(request).timeout(patience);
+      final bytes = response.stream.timeout(patience);
       if (response.statusCode != HttpStatus.ok) {
         final answer = await http.ByteStream(bytes).bytesToString();
         return _failureOf(response.statusCode, answer);
