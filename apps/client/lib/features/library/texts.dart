@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:math';
+
 import 'package:api_client/models.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
 import 'package:bayun/shared/number_name.dart';
+import 'package:bayun/shared/unsent_note.dart';
 import 'package:design/design.dart';
 
 /// Such as "4 of 11 read", or "11 volumes" when nothing is.
@@ -24,22 +27,28 @@ String workName(AppLocalizations l10n, Work work) =>
     numberName(l10n, work.number, work.numberUnit) ?? work.title;
 
 /// Such as "Page 12 of 180", "Read", or "180 pages" before the first one.
-String workText(AppLocalizations l10n, Work work) => switch (work.progress) {
-  null => l10n.pageCount(work.pageCount),
-  WorkProgress(isRead: true) => l10n.read,
-  WorkProgress(:final position, :final pageCount) => l10n.pageOf(
-    position.index + 1,
-    pageCount,
-  ),
-};
+/// [unsent] is a later page that the server doesn't know.
+String workText(AppLocalizations l10n, Work work, {int? unsent}) =>
+    unsent != null
+    ? placeText(l10n, unsent, work.pageCount)
+    : switch (work.progress) {
+        null => l10n.pageCount(work.pageCount),
+        WorkProgress(isRead: true) => l10n.read,
+        WorkProgress(:final position, :final pageCount) => l10n.pageOf(
+          position.index + 1,
+          pageCount,
+        ),
+      };
 
 /// The length of the bookmark.
-double workProgress(Work work) => switch (work.progress) {
-  null => 0,
-  WorkProgress(isRead: true) => 1,
-  // The first page counts as started.
-  WorkProgress(:final fraction) => fraction.toDouble().clamp(0.01, 1),
-};
+double workProgress(Work work, {int? unsent}) => unsent != null
+    ? ((unsent + 1) / max(work.pageCount, 1)).clamp(0.01, 1)
+    : switch (work.progress) {
+        null => 0,
+        WorkProgress(isRead: true) => 1,
+        // The first page counts as started.
+        WorkProgress(:final fraction) => fraction.toDouble().clamp(0.01, 1),
+      };
 
 /// Such as "M, 124 series".
 StripPlace letterPlace(AppLocalizations l10n, SeriesLetter place) => StripPlace(

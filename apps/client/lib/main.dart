@@ -3,8 +3,11 @@
 import 'dart:async';
 
 import 'package:bayun/app/app.dart';
+import 'package:bayun/app/queue_transfer.dart'
+    if (dart.library.js_interop) 'package:bayun/app/queue_transfer_web.dart';
 import 'package:bayun/data/account.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/web_version.dart';
 import 'package:bayun/features/settings/updates_controller.dart';
 import 'package:flutter/foundation.dart';
@@ -22,7 +25,10 @@ Future<void> main() async {
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final connection = await const ConnectionStore().read();
   final container = ProviderContainer(
-    overrides: [savedConnectionProvider.overrideWithValue(connection)],
+    overrides: [
+      savedConnectionProvider.overrideWithValue(connection),
+      queueTransferProvider.overrideWithValue(queueTransfer),
+    ],
   );
   if (kIsWeb && connection != null) {
     unawaited(container.read(accountRepositoryProvider).renewCookie());

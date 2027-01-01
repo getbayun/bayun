@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:api_client/models.dart';
 import 'package:bayun/data/covers.dart';
 import 'package:bayun/data/new_chapters.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/features/library/library_controllers.dart';
 import 'package:bayun/features/library/long_list_view.dart';
 import 'package:bayun/features/library/parts.dart';
@@ -16,6 +17,7 @@ import 'package:bayun/shared/new_web_version.dart';
 import 'package:bayun/shared/screen_heading.dart';
 import 'package:bayun/shared/section_heading.dart';
 import 'package:bayun/shared/top_row.dart';
+import 'package:bayun/shared/unsent_note.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -202,6 +204,7 @@ class _Next extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
+    final unsent = ref.watch(unsentProvider).works;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -219,12 +222,15 @@ class _Next extends ConsumerWidget {
                   title: series?.title ?? work.title,
                   detail: [
                     if (series != null) workName(l10n, work),
-                    if (work.progress == null)
+                    if (work.progress == null && unsent[work.id] == null)
                       l10n.nextToRead
                     else
-                      workText(l10n, work),
+                      workText(l10n, work, unsent: unsent[work.id]),
                   ].join('\n'),
-                  progress: workProgress(work),
+                  detailIcon: unsent.containsKey(work.id)
+                      ? Icon(unsentIcon, semanticLabel: l10n.notSentYet)
+                      : null,
+                  progress: workProgress(work, unsent: unsent[work.id]),
                   onTap: () => context.go(Routes.read(work.id)),
                 ),
             ],

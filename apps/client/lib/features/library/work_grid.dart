@@ -3,9 +3,11 @@
 import 'package:api_client/models.dart';
 import 'package:bayun/data/covers.dart';
 import 'package:bayun/data/downloads.dart';
+import 'package:bayun/data/progress.dart';
 import 'package:bayun/features/library/download_button.dart';
 import 'package:bayun/features/library/texts.dart';
 import 'package:bayun/l10n/generated/app_localizations.dart';
+import 'package:bayun/shared/unsent_note.dart';
 import 'package:design/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -41,6 +43,7 @@ class SliverWorkGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final covers = ref.watch(coversProvider);
+    final unsent = ref.watch(unsentProvider).works;
     final hasDownloads = ref.watch(downloadRepositoryProvider) != null;
     return SliverPadding(
       padding: coverGridPadding(end),
@@ -53,8 +56,11 @@ class SliverWorkGrid extends ConsumerWidget {
           return CoverTile(
             image: covers.of(work.cover),
             title: workName(l10n, work),
-            detail: workText(l10n, work),
-            progress: workProgress(work),
+            detail: workText(l10n, work, unsent: unsent[work.id]),
+            detailIcon: unsent.containsKey(work.id)
+                ? Icon(unsentIcon, semanticLabel: l10n.notSentYet)
+                : null,
+            progress: workProgress(work, unsent: unsent[work.id]),
             onTap: () => context.go(addressOf(work)),
             action: hasDownloads ? DownloadButton(work) : null,
           );

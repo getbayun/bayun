@@ -2,6 +2,7 @@
 
 import 'package:bayun/app/app.dart';
 import 'package:bayun/data/connection.dart';
+import 'package:bayun/data/cover_files.dart';
 import 'package:bayun/data/downloads.dart';
 import 'package:bayun/data/flavor.dart';
 import 'package:bayun/data/progress.dart';
@@ -70,6 +71,7 @@ Future<void> startApp(
         ),
         waitingStoreProvider.overrideWithValue(waiting ?? MemoryWaitingStore()),
         downloadRepositoryProvider.overrideWithValue(downloads),
+        coverFilesProvider.overrideWithValue(null),
         planSendingProvider.overrideWithValue(({required isOn}) async {}),
         httpClientProvider.overrideWithValue((server ?? FakeServer()).client),
         isDevProvider.overrideWithValue(isDev),

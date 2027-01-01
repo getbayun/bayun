@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
+import 'package:bayun/data/downloads.dart';
 import 'package:bayun/features/settings/licenses_screen.dart';
 import 'package:bayun/routes.dart';
 import 'package:design/design.dart';
@@ -117,6 +120,26 @@ void main() {
       expect(arrow.center.dy, at(menu).center.dy);
       expect(at(heading(title)).left, arrow.left);
     }
+  });
+
+  testWidgets('a tapped notification opens its place', (tester) async {
+    final taps = StreamController<Uri>();
+    addTearDown(taps.close);
+    await startApp(
+      tester,
+      connection: connectedToTavi,
+      overrides: [
+        queueTransferProvider.overrideWithValue((
+          run: () {},
+          channelName: () => '',
+          taps: () => taps.stream,
+        )),
+      ],
+    );
+    expect(heading('Library'), findsOneWidget);
+    taps.add(Uri(path: Routes.settings));
+    await tester.pumpAndSettle();
+    expect(heading('Settings'), findsOneWidget);
   });
 
   testWidgets('sets the title of the window', (tester) async {

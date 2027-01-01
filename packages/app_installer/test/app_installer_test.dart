@@ -44,6 +44,12 @@ void main() {
     });
   });
 
+  test('gives up', () async {
+    answer((_) => null);
+    await installer.cancel();
+    expect(calls.single.method, 'cancel');
+  });
+
   for (final (code, problem) in [
     ('blocked', InstallProblem.blocked),
     ('otherKey', InstallProblem.otherKey),

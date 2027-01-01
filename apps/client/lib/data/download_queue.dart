@@ -27,8 +27,34 @@ class DownloadPart {
   final Uri address;
   final String profile;
 
+  bool get isThumbnail => name.startsWith('small-');
+
   /// Names the task that downloads it.
   String get id => '$folder.$name';
+}
+
+/// The comic that [DownloadQueue.next] takes files from first.
+@immutable
+class CurrentDownload {
+  const new({
+    required this.id,
+    required this.folder,
+    required this.work,
+    required this.isReady,
+    required this.done,
+    required this.count,
+  });
+
+  final int id;
+  final String folder;
+  final FullWork work;
+
+  /// Whether someone can read it already, and only thumbnails are missing.
+  final bool isReady;
+
+  /// How many of its [count] pages or thumbnails are here.
+  final int done;
+  final int count;
 }
 
 class _Copy implements DownloadedCopy {
@@ -309,6 +335,22 @@ class DownloadQueue {
       (await _waiting(server)).isNotEmpty ||
       (await _waitingForThumbnails(server)).isNotEmpty;
 
+  /// Whether a person has paused something.
+  Future<bool> hasPaused(String server) async {
+    final row =
+        await (_database.select(_downloads)
+              ..where(
+                (row) =>
+                    row.server.equals(server) &
+                    row.problem.isNull() &
+                    (row.state.equals(DownloadState.paused.name) |
+                        row.thumbnails.equals(DownloadState.paused.name)),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Tries the thumbnails again that didn't come the last time.
   Future<void> retryThumbnails() => _change(
     (row) => const Constant(true),
@@ -323,6 +365,77 @@ class DownloadQueue {
   /// For every profile.
   Future<void> pauseServer(String server) =>
       _stop((row) => row.server.equals(server));
+
+  /// `null` when nothing waits.
+  Future<CurrentDownload?> current(String server) async {
+    final pages = (await _waiting(server)).firstOrNull;
+    final row = pages ?? (await _waitingForThumbnails(server)).firstOrNull;
+    return row == null ? null : await _progress(row, isReady: pages == null);
+  }
+
+  /// The comic with [id] when a person has paused it, and `null` otherwise.
+  Future<CurrentDownload?> paused(int id) async {
+    final row = await (_database.select(
+      _downloads,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (row == null || row.problem != null) return null;
+    final isReady = row.state == DownloadState.ready.name;
+    final state = isReady ? row.thumbnails : row.state;
+    return state == DownloadState.paused.name
+        ? await _progress(row, isReady: isReady)
+        : null;
+  }
+
+  Future<CurrentDownload> _progress(
+    DownloadRow row, {
+    required bool isReady,
+  }) async {
+    final start = isReady ? 'small-' : 'page-';
+    final here = await _names(row.folder);
+    return CurrentDownload(
+      id: row.id,
+      folder: row.folder,
+      work: _work(row),
+      isReady: isReady,
+      done: here.where((name) => name.startsWith(start)).length,
+      count: _rendition(row).pages.length,
+    );
+  }
+
+  /// The folders of all that waits.
+  Future<Set<String>> waitingFolders(String server) async => {
+    for (final row in await _waiting(server)) row.folder,
+    for (final row in await _waitingForThumbnails(server)) row.folder,
+  };
+
+  /// A pause can come just when the last file does. Nothing is missing then, so
+  /// nothing is left to pause.
+  Future<void> completePaused(String server) async {
+    const paused = DownloadState.paused;
+    final ready = Value(DownloadState.ready.name);
+    final rows = await (_database.select(
+      _downloads,
+    )..where((row) => row.server.equals(server))).get();
+    for (final row in rows) {
+      final here = await _names(row.folder);
+      bool hasAll(Iterable<(String, String)> files) =>
+          files.every((file) => here.contains(file.$1));
+      final rendition = _rendition(row);
+      final hasPages = row.state == paused.name && hasAll(_pages(rendition));
+      final hasThumbnails =
+          row.thumbnails == paused.name && hasAll(_thumbnails(rendition));
+      if (!hasPages && !hasThumbnails) continue;
+      await _set(
+        (other) => other.id.equals(row.id),
+        DownloadsCompanion(
+          state: hasPages ? ready : const Value.absent(),
+          problem: hasPages ? const Value(null) : const Value.absent(),
+          thumbnails: hasThumbnails ? ready : const Value.absent(),
+          bytes: Value(await _size(row.folder)),
+        ),
+      );
+    }
+  }
 
   /// How many pages still have to come, in all that waits.
   Future<int> pagesLeft(String server) async {

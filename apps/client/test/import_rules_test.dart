@@ -38,6 +38,7 @@ bool isAllowedPackage(String from, String package) =>
       'app_installer',
       'background_downloader',
       'drift',
+      'purr',
     }.contains(package.split('/').first);
 
 void main() {

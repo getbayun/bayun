@@ -176,6 +176,13 @@ class _NewVersion extends ConsumerWidget {
           if (step == UpdateStep.installing) ...[
             const SizedBox(height: 8),
             Semantics(liveRegion: true, child: Text(l10n.installingUpdate)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => unawaited(controller.cancelInstall()),
+                child: Text(l10n.cancel),
+              ),
+            ),
           ],
         ],
       ],

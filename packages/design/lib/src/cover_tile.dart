@@ -16,6 +16,7 @@ class CoverTile extends StatelessWidget {
     required this.image,
     required this.title,
     required this.detail,
+    this.detailIcon,
     this.progress = 0,
     this.onTap,
     this.action,
@@ -30,6 +31,9 @@ class CoverTile extends StatelessWidget {
 
   /// What matters about it, such as "4 of 11 read". In two lines at most.
   final String detail;
+
+  /// Stands before the last line of [detail], as high as its letters.
+  final Icon? detailIcon;
 
   /// From 0, which has no bookmark, to 1.
   final double progress;
@@ -111,6 +115,28 @@ class CoverTile extends StatelessWidget {
     },
   );
 
+  InlineSpan _detail(ThemeData theme) {
+    final icon = detailIcon;
+    if (icon == null) return TextSpan(text: detail);
+    final last = detail.lastIndexOf('\n') + 1;
+    return TextSpan(
+      children: [
+        TextSpan(text: detail.substring(0, last)),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: IconTheme.merge(
+            data: IconThemeData(
+              size: 14,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            child: icon,
+          ),
+        ),
+        TextSpan(text: ' ${detail.substring(last)}'),
+      ],
+    );
+  }
+
   Widget _content(BuildContext context, double coverHeight) {
     final theme = Theme.of(context);
     return MergeSemantics(
@@ -144,8 +170,8 @@ class CoverTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall,
                 ),
-                Text(
-                  detail,
+                Text.rich(
+                  _detail(theme),
                   maxLines: _lines,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall!.copyWith(
