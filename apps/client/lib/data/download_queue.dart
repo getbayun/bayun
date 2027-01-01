@@ -108,6 +108,28 @@ class DownloadQueue {
   static String thumbnailName(int page) => 'small-$page';
   static const coverName = 'cover';
 
+  /// Is there while the whole queue is paused (ADR-0097). A file, because the
+  /// work in the background has to see it at once. Next to the folder, because
+  /// [sweep] empties that.
+  File get _pause => File('${_folder.path}.paused');
+
+  bool get isPaused => _pause.existsSync();
+
+  /// Nothing is downloaded until [resumeAll], also what comes later.
+  Future<void> pauseAll() async => await _pause.create(recursive: true);
+
+  /// Also goes on with what a problem has stopped, for every profile.
+  Future<void> resumeAll(String server) async {
+    await _resume((row) => row.server.equals(server), from: [_paused]);
+    await _endPause();
+  }
+
+  Future<void> _endPause() async {
+    if (isPaused) await _pause.delete();
+  }
+
+  static const DownloadState _paused = DownloadState.paused;
+
   Directory folderOf(String name) => Directory('${_folder.path}/$name');
 
   Future<void> add({
@@ -165,8 +187,13 @@ class DownloadQueue {
 
   Future<Download> _download(DownloadRow row) async {
     final rendition = _rendition(row);
-    final state = DownloadState.values.byName(row.state);
-    final thumbnails = DownloadState.values.byName(row.thumbnails);
+    DownloadState stateOf(String name) =>
+        switch (DownloadState.values.byName(name)) {
+          DownloadState.waiting when isPaused => _paused,
+          final state => state,
+        };
+    final state = stateOf(row.state);
+    final thumbnails = stateOf(row.thumbnails);
     final all = rendition.pages.length;
     final areAllHere =
         state == DownloadState.ready && thumbnails == DownloadState.ready;
@@ -302,7 +329,7 @@ class DownloadQueue {
     final query = _database.select(_downloads)
       ..where(
         (row) =>
-            _isOwn(row, server, profile, null) &
+            _isOwn(row, server, profile) &
             row.state.equals(DownloadState.ready.name) &
             row.workJson.jsonExtract<String>(r'$.id').equals(work),
       )
@@ -319,8 +346,7 @@ class DownloadQueue {
     String profile,
     FullRendition rendition,
   ) => _set(
-    (row) =>
-        _isOwn(row, server, profile, null) & row.rendition.equals(rendition.id),
+    (row) => _isOwn(row, server, profile) & row.rendition.equals(rendition.id),
     DownloadsCompanion(renditionJson: Value(jsonEncode(rendition.toJson()))),
   );
 
@@ -335,20 +361,23 @@ class DownloadQueue {
       (await _waiting(server)).isNotEmpty ||
       (await _waitingForThumbnails(server)).isNotEmpty;
 
-  /// Whether a person has paused something.
-  Future<bool> hasPaused(String server) async {
-    final row =
-        await (_database.select(_downloads)
-              ..where(
-                (row) =>
-                    row.server.equals(server) &
-                    row.problem.isNull() &
-                    (row.state.equals(DownloadState.paused.name) |
-                        row.thumbnails.equals(DownloadState.paused.name)),
-              )
-              ..limit(1))
-            .getSingleOrNull();
-    return row != null;
+  /// An earlier version paused every volume on its own. Thumbnails alone say
+  /// nothing, because a lack of space leaves them the same way.
+  Future<void> adoptOldPauses() async {
+    Expression<bool> isOld($DownloadsTable row) =>
+        row.state.equals(_paused.name) & row.problem.isNull();
+    final query = _database.select(_downloads)
+      ..where(isOld)
+      ..limit(1);
+    if (await query.getSingleOrNull() == null) return;
+    await pauseAll();
+    await _set(
+      isOld,
+      DownloadsCompanion(
+        state: Value(DownloadState.waiting.name),
+        thumbnails: Value(DownloadState.waiting.name),
+      ),
+    );
   }
 
   /// Tries the thumbnails again that didn't come the last time.
@@ -359,13 +388,6 @@ class DownloadQueue {
     values: DownloadsCompanion(thumbnails: Value(DownloadState.waiting.name)),
   );
 
-  Future<void> pause(String server, String profile, {int? id}) =>
-      _stop((row) => _isOwn(row, server, profile, id));
-
-  /// For every profile.
-  Future<void> pauseServer(String server) =>
-      _stop((row) => row.server.equals(server));
-
   /// `null` when nothing waits.
   Future<CurrentDownload?> current(String server) async {
     final pages = (await _waiting(server)).firstOrNull;
@@ -373,15 +395,15 @@ class DownloadQueue {
     return row == null ? null : await _progress(row, isReady: pages == null);
   }
 
-  /// The comic with [id] when a person has paused it, and `null` otherwise.
+  /// The comic with [id] when the pause holds it, and `null` otherwise.
   Future<CurrentDownload?> paused(int id) async {
     final row = await (_database.select(
       _downloads,
     )..where((row) => row.id.equals(id))).getSingleOrNull();
-    if (row == null || row.problem != null) return null;
+    if (row == null || !isPaused) return null;
     final isReady = row.state == DownloadState.ready.name;
     final state = isReady ? row.thumbnails : row.state;
-    return state == DownloadState.paused.name
+    return state == DownloadState.waiting.name
         ? await _progress(row, isReady: isReady)
         : null;
   }
@@ -411,7 +433,8 @@ class DownloadQueue {
   /// A pause can come just when the last file does. Nothing is missing then, so
   /// nothing is left to pause.
   Future<void> completePaused(String server) async {
-    const paused = DownloadState.paused;
+    if (!isPaused) return;
+    final waiting = DownloadState.waiting.name;
     final ready = Value(DownloadState.ready.name);
     final rows = await (_database.select(
       _downloads,
@@ -421,15 +444,14 @@ class DownloadQueue {
       bool hasAll(Iterable<(String, String)> files) =>
           files.every((file) => here.contains(file.$1));
       final rendition = _rendition(row);
-      final hasPages = row.state == paused.name && hasAll(_pages(rendition));
+      final hasPages = row.state == waiting && hasAll(_pages(rendition));
       final hasThumbnails =
-          row.thumbnails == paused.name && hasAll(_thumbnails(rendition));
+          row.thumbnails == waiting && hasAll(_thumbnails(rendition));
       if (!hasPages && !hasThumbnails) continue;
       await _set(
         (other) => other.id.equals(row.id),
         DownloadsCompanion(
           state: hasPages ? ready : const Value.absent(),
-          problem: hasPages ? const Value(null) : const Value.absent(),
           thumbnails: hasThumbnails ? ready : const Value.absent(),
           bytes: Value(await _size(row.folder)),
         ),
@@ -451,7 +473,7 @@ class DownloadQueue {
 
   Future<void> _stop(
     Expression<bool> Function($DownloadsTable row) which, {
-    DownloadProblem? problem,
+    required DownloadProblem problem,
   }) async {
     await _change(
       which,
@@ -459,7 +481,7 @@ class DownloadQueue {
       from: [DownloadState.waiting],
       values: DownloadsCompanion(
         state: Value(DownloadState.paused.name),
-        problem: Value(problem?.name),
+        problem: Value(problem.name),
       ),
     );
     await _change(
@@ -470,21 +492,29 @@ class DownloadQueue {
     );
   }
 
-  Future<void> resume(String server, String profile, {int? id}) async {
+  /// Tries one again that a problem has stopped. In a paused queue it waits.
+  Future<void> retry(int id) => _resume(
+    (row) => row.id.equals(id),
+    from: [_paused, DownloadState.failed],
+  );
+
+  Future<void> _resume(
+    Expression<bool> Function($DownloadsTable row) which, {
+    required List<DownloadState> from,
+  }) async {
     await _change(
-      (row) => _isOwn(row, server, profile, id),
+      which,
       (row) => row.state,
-      // Together with the others only those that a pause stopped.
-      from: [DownloadState.paused, if (id != null) DownloadState.failed],
+      from: from,
       values: DownloadsCompanion(
         state: Value(DownloadState.waiting.name),
         problem: const Value(null),
       ),
     );
     await _change(
-      (row) => _isOwn(row, server, profile, id),
+      which,
       (row) => row.thumbnails,
-      from: [DownloadState.paused, DownloadState.failed],
+      from: [_paused, DownloadState.failed],
       values: DownloadsCompanion(thumbnails: Value(DownloadState.waiting.name)),
     );
   }
@@ -507,6 +537,7 @@ class DownloadQueue {
     await (_database.delete(
       _downloads,
     )..where((row) => row.server.equals(server))).go();
+    await _endPause();
     await sweep();
   }
 
@@ -527,26 +558,29 @@ class DownloadQueue {
     }
   }
 
-  Future<List<DownloadRow>> _waiting(String server) =>
-      (_database.select(_downloads)
-            ..where(
-              (row) =>
-                  row.server.equals(server) &
-                  row.state.equals(DownloadState.waiting.name),
-            )
-            ..orderBy([(row) => OrderingTerm.asc(row.position)]))
-          .get();
+  Future<List<DownloadRow>> _waiting(String server) async => isPaused
+      ? const []
+      : await (_database.select(_downloads)
+              ..where(
+                (row) =>
+                    row.server.equals(server) &
+                    row.state.equals(DownloadState.waiting.name),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+            .get();
 
-  Future<List<DownloadRow>> _waitingForThumbnails(String server) =>
-      (_database.select(_downloads)
-            ..where(
-              (row) =>
-                  row.server.equals(server) &
-                  row.state.equals(DownloadState.ready.name) &
-                  row.thumbnails.equals(DownloadState.waiting.name),
-            )
-            ..orderBy([(row) => OrderingTerm.asc(row.position)]))
-          .get();
+  Future<List<DownloadRow>> _waitingForThumbnails(String server) async =>
+      isPaused
+      ? const []
+      : await (_database.select(_downloads)
+              ..where(
+                (row) =>
+                    row.server.equals(server) &
+                    row.state.equals(DownloadState.ready.name) &
+                    row.thumbnails.equals(DownloadState.waiting.name),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+            .get();
 
   /// Changes those of [which] whose [state] is one of [from].
   Future<void> _change(
@@ -595,11 +629,7 @@ class DownloadQueue {
     $DownloadsTable row,
     String server,
     String profile,
-    int? id,
-  ) =>
-      row.server.equals(server) &
-      row.profile.equals(profile) &
-      (id == null ? const Constant(true) : row.id.equals(id));
+  ) => row.server.equals(server) & row.profile.equals(profile);
 
   static FullWork _work(DownloadRow row) =>
       FullWork.fromJson(jsonDecode(row.workJson) as Map<String, Object?>);

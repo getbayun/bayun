@@ -222,7 +222,7 @@ void main() {
         '{"type":"https://getbayun.com/problems/unauthorized"}',
         401,
       );
-      await queue.resume(server, tavi);
+      await queue.resumeAll(server);
       await worker.run();
       expect((await all()).single.problem, DownloadProblem.signedOut);
     },
@@ -236,20 +236,22 @@ void main() {
     await pumpEventQueue();
     worker.pauseAll();
     expect(await end, QueueEnd.paused);
-    expect(await queue.hasPaused(server), true);
+    expect(queue.isPaused, true);
     for (final one in await all()) {
       expect(one.state, DownloadState.paused);
     }
   });
 
-  test('a pause after the last file leaves nothing paused', () async {
+  test('a pause after the last file leaves nothing to resume', () async {
     await add('1');
     answer = (request) async {
       if (requests.length == 6) scheduleMicrotask(worker.pauseAll);
       return http.Response('image', 200);
     };
     expect(await worker.run(), QueueEnd.finished);
-    expect(await queue.hasPaused(server), false);
+    expect((await all()).single.thumbnails, DownloadState.ready);
+    // Only a person ends it, also for what comes later.
+    expect(queue.isPaused, true);
   });
 
   test('hears of a pause in the app', () async {
@@ -259,7 +261,7 @@ void main() {
     await add('1');
     final end = worker.run();
     await until(() async => (await all()).single.pagesReady == 1);
-    await queue.pause(server, tavi);
+    await queue.pauseAll();
     expect(await end, QueueEnd.paused);
     expect(rounds.last.done, 1);
     expect((await all()).single.state, DownloadState.paused);
@@ -321,7 +323,7 @@ void main() {
     worker.stop();
     expect(await end, QueueEnd.stopped);
     expect((await all()).single.state, DownloadState.waiting);
-    expect(await queue.hasPaused(server), false);
+    expect(queue.isPaused, false);
   });
 
   test('cancels one comic and goes on with the next', () async {

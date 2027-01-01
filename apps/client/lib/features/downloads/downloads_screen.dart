@@ -257,23 +257,12 @@ class _Queued extends StatelessWidget {
             Wrap(
               alignment: WrapAlignment.end,
               children: [
-                switch (state) {
-                  DownloadState.waiting => IconButton(
-                    tooltip: l10n.pauseDownload(name),
-                    onPressed: () => repository.pause(id),
-                    icon: const Icon(Icons.pause),
-                  ),
-                  DownloadState.failed => IconButton(
+                if (problem != null)
+                  IconButton(
                     tooltip: l10n.retryDownload(name),
-                    onPressed: () => repository.resume(id),
+                    onPressed: () => repository.retry(id),
                     icon: const Icon(Icons.refresh),
                   ),
-                  _ => IconButton(
-                    tooltip: l10n.resumeDownload(name),
-                    onPressed: () => repository.resume(id),
-                    icon: const Icon(Icons.play_arrow),
-                  ),
-                },
                 if (canBeFirst)
                   IconButton(
                     tooltip: l10n.downloadFirst(name),
@@ -351,7 +340,7 @@ class _Series extends ConsumerWidget {
                   if (one.thumbnails == DownloadState.failed)
                     IconButton(
                       tooltip: l10n.retryThumbnails(workName(l10n, one.work)),
-                      onPressed: () => repository.resume(one.id),
+                      onPressed: () => repository.retry(one.id),
                       icon: const Icon(Icons.refresh),
                     ),
                   IconButton(

@@ -96,7 +96,7 @@ class QueueWorker {
   /// Leaves what isn't whole. [run] ends soon.
   void stop() => _finish(QueueEnd.stopped);
 
-  /// Pauses everything that waits. [run] ends soon.
+  /// Pauses the whole queue. [run] ends soon.
   void pauseAll() => _finish(QueueEnd.paused);
 
   /// Takes the comic that is being downloaded out of the queue. One that can be
@@ -151,7 +151,7 @@ class QueueWorker {
     await Future.wait(_running.values.toList());
     final end = _end ?? QueueEnd.finished;
     if (end != QueueEnd.finished && end != QueueEnd.paused) return end;
-    if (end == QueueEnd.paused) await queue.pauseServer(server!);
+    if (end == QueueEnd.paused) await queue.pauseAll();
     if (server != null) await queue.completePaused(server);
     final last = _last;
     final paused = last == null ? null : await queue.paused(last.id);

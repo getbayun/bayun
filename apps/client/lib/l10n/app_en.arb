@@ -960,23 +960,9 @@
   "@resumeDownloads": {
     "description": "Goes on with all paused downloads."
   },
-  "pauseDownload": "Pause: {title}",
-  "@pauseDownload": {
-    "description": "Button for a screen reader. Pauses one download.",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "resumeDownload": "Resume: {title}",
-  "@resumeDownload": {
-    "description": "Button for a screen reader. Goes on with one paused download.",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
+  "downloadsArePaused": "Downloads are paused.",
+  "@downloadsArePaused": {
+    "description": "A short message after someone adds a volume to a paused queue, next to the button Resume."
   },
   "retryDownload": "Try again: {title}",
   "@retryDownload": {
