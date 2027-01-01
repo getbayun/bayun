@@ -33,7 +33,7 @@ enum QueueEnd {
 class QueueWorker {
   new({
     required this.queue,
-    required this.client,
+    required this.newClient,
     required this.unfinished,
     required this.connection,
     required this.settings,
@@ -41,10 +41,13 @@ class QueueWorker {
     required this.onRound,
     this.pauseBefore = _pauseBefore,
     this.lookEvery = const Duration(seconds: 1),
+    this.timeToAnswer = const Duration(seconds: 3),
   });
 
   final DownloadQueue queue;
-  final http.Client client;
+
+  /// Makes another one after every change of the network.
+  final http.Client Function() newClient;
 
   /// The place of files that aren't whole, on the same storage as the others.
   final Directory unfinished;
@@ -70,6 +73,9 @@ class QueueWorker {
   /// How often to look at what the app has changed in the queue.
   final Duration lookEvery;
 
+  /// How long a file on its way can be silent after a change of the network.
+  final Duration timeToAnswer;
+
   static const _tries = 3;
   static const int _spaceToLeave = 500 * 1000 * 1000;
 
@@ -86,6 +92,10 @@ class QueueWorker {
   /// The folders of the thumbnails among them, by ID.
   final _thumbnails = <String, String>{};
 
+  late http.Client _client = newClient();
+  var _networkChange = Completer<void>();
+  final _requests = <_Request>{};
+
   /// Ends the files of a comic, by its folder.
   final _aborts = <String, Completer<void>>{};
   var _wake = Completer<void>();
@@ -96,6 +106,9 @@ class QueueWorker {
   /// Leaves what isn't whole. [run] ends soon.
   void stop() => _finish(QueueEnd.stopped);
 
+  /// After [run].
+  void close() => _client.close();
+
   /// Pauses the whole queue. [run] ends soon.
   void pauseAll() => _finish(QueueEnd.paused);
 
@@ -104,6 +117,27 @@ class QueueWorker {
   void cancelCurrent() {
     _isCancelled = true;
     _wakeUp();
+  }
+
+  /// Asks again for the files that don't come any more. Connections of the
+  /// network before can be dead without an error, but they can also go on, for
+  /// example through a VPN.
+  void changeNetwork() {
+    final change = _networkChange;
+    _networkChange = Completer();
+    final before = _client;
+    _client = newClient();
+    change.complete();
+    final heard = {for (final one in _requests) one: one.heard};
+    Timer(timeToAnswer, () {
+      for (final MapEntry(key: one, value: heard) in heard.entries) {
+        if (one.heard == heard) one.end();
+      }
+    });
+    unawaited(
+      Future.wait([for (final one in heard.keys) one.ended])
+          .then((_) => before.close()),
+    );
   }
 
   void _finish(QueueEnd end) {
@@ -237,10 +271,16 @@ class QueueWorker {
     Completer<void> abort,
   ) async {
     for (var tried = 1; !abort.isCompleted; tried++) {
+      final change = _networkChange;
       final failure = freeBytes() < _spaceToLeave
           ? const _Failure(DownloadProblem.noSpace, isFinal: true)
           : await _try(part, token, abort.future);
       if (failure == null || abort.isCompleted) return;
+      if (change.isCompleted && !failure.isFinal) {
+        // It isn't the server's fault, so all the tries are there again.
+        tried = 0;
+        continue;
+      }
       if (failure.isFinal || tried == _tries) {
         return await queue.failed(
           server,
@@ -252,6 +292,7 @@ class QueueWorker {
       await Future.any([
         Future<void>.delayed(pauseBefore(failure.problem, tried)),
         abort.future,
+        change.future,
       ]);
     }
   }
@@ -262,7 +303,8 @@ class QueueWorker {
     String token,
     Future<void> abort,
   ) async {
-    final over = Completer<void>();
+    final sent = _Request();
+    _requests.add(sent);
     final patience = part.isThumbnail ? _patienceForThumbnails : _patience;
     final file = File('${unfinished.path}/${part.id}');
     try {
@@ -270,14 +312,14 @@ class QueueWorker {
           http.AbortableRequest(
               'GET',
               part.address,
-              abortTrigger: Future.any([abort, over.future]),
+              abortTrigger: Future.any([abort, sent.ended]),
             )
             ..headers.addAll({
               'Authorization': 'Bearer $token',
               'X-Profile-Id': part.profile,
               ...ComicRepository.formats,
             });
-      final response = await client.send(request).timeout(patience);
+      final response = await _client.send(request).timeout(patience);
       final bytes = response.stream.timeout(patience);
       if (response.statusCode != HttpStatus.ok) {
         final answer = await http.ByteStream(bytes).bytesToString();
@@ -287,6 +329,7 @@ class QueueWorker {
       final writing = await file.open(mode: FileMode.writeOnly);
       try {
         await for (final some in bytes) {
+          sent.heard++;
           await writing.writeFrom(some);
         }
       } finally {
@@ -306,12 +349,27 @@ class QueueWorker {
       // No connection, a broken one, or no answer for too long.
       return const _Failure(DownloadProblem.unreachable);
     } finally {
-      over.complete();
+      _requests.remove(sent);
+      sent.end();
     }
   }
 
   /// `ENOSPC` of Linux.
   static const _diskFull = 28;
+}
+
+/// A file on its way.
+class _Request {
+  /// How many pieces have come.
+  int heard = 0;
+
+  final _ended = Completer<void>();
+
+  Future<void> get ended => _ended.future;
+
+  void end() {
+    if (!_ended.isCompleted) _ended.complete();
+  }
 }
 
 /// Why a file didn't come.

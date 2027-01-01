@@ -66,7 +66,7 @@ void main() {
     free = 1000 * 1000 * 1000;
     worker = QueueWorker(
       queue: queue,
-      client: MockClient.streaming((sent, _) async {
+      newClient: () => MockClient.streaming((sent, _) async {
         final request = http.Request(sent.method, sent.url)
           ..headers.addAll(sent.headers);
         requests.add(request);
@@ -88,6 +88,7 @@ void main() {
       onRound: (now) async => rounds.add(now),
       pauseBefore: (_, _) => Duration.zero,
       lookEvery: const Duration(milliseconds: 5),
+      timeToAnswer: const Duration(milliseconds: 5),
     );
   });
 
@@ -171,7 +172,7 @@ void main() {
     await add('1');
     await QueueWorker(
       queue: queue,
-      client: worker.client,
+      newClient: worker.newClient,
       unfinished: worker.unfinished,
       connection: worker.connection,
       settings: () async => const DownloadSettings(atOnce: 1),
@@ -187,6 +188,55 @@ void main() {
       (DownloadProblem.unreachable, 2),
     ]);
   });
+
+  test('asks again at once after a change of the network', () async {
+    var asked = 0;
+    answer = (_) {
+      // The first two hang, as on a network that is gone.
+      if (++asked == 2) scheduleMicrotask(worker.changeNetwork);
+      return asked > 2
+          ? Future.syncValue(http.Response('image', 200))
+          : Completer<http.Response>().future;
+    };
+    await add('1');
+    expect(await worker.run(), QueueEnd.finished);
+    expect(requests, hasLength(8));
+    expect((await all()).single.state, DownloadState.ready);
+  });
+
+  test(
+    'a file that still comes goes on after a change of the network',
+    () async {
+      final files = <String>[];
+      final patient = QueueWorker(
+        queue: queue,
+        newClient: () => MockClient.streaming((sent, _) async {
+          files.add(sent.url.path);
+          return http.StreamedResponse(
+            Stream.periodic(
+              const Duration(milliseconds: 10),
+              (_) => [1],
+            ).take(40),
+            200,
+          );
+        }),
+        unfinished: worker.unfinished,
+        connection: worker.connection,
+        settings: worker.settings,
+        freeBytes: worker.freeBytes,
+        onRound: worker.onRound,
+        lookEvery: worker.lookEvery,
+        timeToAnswer: const Duration(milliseconds: 200),
+      );
+      await add('1');
+      final end = patient.run();
+      await until(() async => files.length == 2);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      patient.changeNetwork();
+      expect(await end, QueueEnd.finished);
+      expect(files.toSet(), hasLength(files.length));
+    },
+  );
 
   test('goes on without a page that the server can not read', () async {
     answer = (request) async => request.url.path.endsWith('/pages/1')
@@ -298,7 +348,7 @@ void main() {
   test('goes on when files come while it looks for the next ones', () async {
     final slow = QueueWorker(
       queue: _SlowQueue(database, Directory('${folder.path}/downloads')),
-      client: worker.client,
+      newClient: worker.newClient,
       unfinished: worker.unfinished,
       connection: worker.connection,
       settings: worker.settings,
