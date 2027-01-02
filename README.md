@@ -7,7 +7,7 @@
 
 Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, with one app for mobile and web.
 
-> **Status: early development.** The server scans libraries of comics, has accounts and profiles, and sends pages and covers. You can read them in Mihon with [our extension](https://github.com/getbayun/mihon), but our own app isn't ready yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
+> **Status: early development.** You can read comics from your own server in our app, on Android and in a browser, or in Mihon with [our extension](https://github.com/getbayun/mihon). You have to build the server yourself, and some things, such as adding a library, don't have a screen yet. The [roadmap](https://github.com/orgs/getbayun/projects/1) shows what comes next.
 
 ## What we are building
 
@@ -19,9 +19,18 @@ Bayun is a self-hosted library server for comics, manga, ebooks and audiobooks, 
 
 Comics in CBZ come first. PDF, EPUB and audiobooks follow in later stages.
 
+## The app
+
+- **Android:** take [Bayun Dev](https://github.com/getbayun/bayun-dev), the app with early versions. The stable app in [our releases](https://github.com/getbayun/bayun/releases) is older and can't open comics yet.
+- **Browser:** the server sends the web app itself, see [Docker](#docker).
+
+The app reads page by page or as a long strip, in both directions, and keeps your place for each profile. On Android it also downloads comics, so you can read them without the server. Your place goes to the server once it can be reached again.
+
+There is no app for iOS, because we have no Apple devices to test it on.
+
 ## Running the server
 
-There are no releases yet, only the source code. With [rustup](https://rustup.rs) installed and an existing folder for the database:
+There is no ready package of the server yet, only the source code. With [rustup](https://rustup.rs) installed and an existing folder for the database:
 
 ```sh
 BAYUN_DATA_DIR=./data cargo run --release    # PowerShell: $env:BAYUN_DATA_DIR = "./data"; cargo run --release
@@ -37,7 +46,7 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 
 `admin reset-password tavi` sets a new password. It doesn't disconnect devices.
 
-`admin pair tavi https://bayun.example.org` prints a link that connects Mihon to the server at this address. It works once, within 10 minutes. When the account has more than one profile, add the name of the one that will read at the end.
+`admin pair tavi https://bayun.example.org` prints a link that connects the app or Mihon to the server at this address. It works once, within 10 minutes. When the account has more than one profile, add the name of the one that will read at the end.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -48,6 +57,27 @@ BAYUN_DATA_DIR=./data cargo run --release -- admin create tavi    # PowerShell: 
 | `BAYUN_LISTEN` | IP address and port | `127.0.0.1:7296` |
 | `BAYUN_TRUSTED_PROXIES` | IP addresses of proxies in front of the server, with commas between them | none |
 | `BAYUN_LOG` | `error`, `warn`, `info`, `debug` or `trace` | `info` |
+
+### Adding a library
+
+The app has no screen for it yet, so use the API. This needs [curl](https://curl.se) 7.82 or later and [jq](https://jqlang.org), in Bash. It adds a folder with comics and lets the first profile of `tavi` read it:
+
+```sh
+server=http://127.0.0.1:7296
+read -rs password    # type the password of tavi and press Enter
+token=$(jq -n --arg password "$password" '{login: "tavi", $password, device_name: "curl"}' | curl -sf --json @- $server/api/v1/tokens | jq -r .token)
+call() { curl -sf --header "Authorization: Bearer $token" "$@"; }
+
+access=$(call --json '{"name": "Comics", "root_path": "/path/to/comics", "default_kind": "comic"}' $server/api/v1/admin/libraries | jq '{library_ids: [.id]}')
+account=$(call $server/api/v1/account | jq -r .id)
+profile=$(call $server/api/v1/profiles | jq -r '.items[0].id')
+call -X PATCH --json "$access" $server/api/v1/admin/accounts/$account
+call -X PATCH --json "$access" $server/api/v1/profiles/$profile
+```
+
+The first scan starts at once. For a second library, put the IDs of both in `library_ids`, because the new list takes the place of the old one. [openapi.json](openapi.json) describes the whole API.
+
+### Memory on Linux
 
 On Linux without Docker, also set `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. Otherwise the server keeps hundreds of megabytes of memory after it makes thumbnails. The Docker image has it already.
 
@@ -61,7 +91,7 @@ docker run --detach --name bayun --publish 127.0.0.1:7296:7296 --env TZ=Europe/W
 docker exec --interactive --tty bayun bayun admin create tavi
 ```
 
-- `/library` is the path to give when you add the library. `:ro` mounts it read-only.
+- `/library` is the path to give when you [add the library](#adding-a-library). `:ro` mounts it read-only.
 - Without `127.0.0.1:`, every device in your network can reach the server.
 - The image has the web app: open the address of the server in a browser.
 - Give the server a host name of its own, such as `bayun.example.org`. A browser sends the cookie of the web app also to other services on the same host name, only on another port (ADR-0083).
@@ -108,7 +138,7 @@ The server speaks plain HTTP. Put a proxy with HTTPS in front of it before you o
 
 ## Tech
 
-Rust (Axum, SQLite) on the server and Flutter for the mobile and web app.
+Rust (Axum, SQLite) on the server and Flutter for the mobile and web app. Long downloads on Android go through [purr](https://github.com/getbayun/purr), our package for Flutter that any app can use.
 
 ## Documents
 
