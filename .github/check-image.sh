@@ -20,13 +20,14 @@ docker run --detach --name bayun --read-only --publish 127.0.0.1:7296:7296 \
   --env TZ=Europe/Warsaw --volume /data --volume /cache --volume "$work/library:/library:ro" "$image"
 curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors "$api/health"
 
-# The web app comes from the same address, compressed.
-curl --silent --show-error --fail --header 'Accept: text/html' "$api/settings" | grep --quiet flutter_bootstrap.js
-curl --silent --show-error --fail --header 'Accept-Encoding: gzip' --output /dev/null \
-  --write-out '%header{content-encoding}' "$api/main.dart.js" | grep --quiet gzip
+# The web app comes from the same address, compressed. Not through `grep --quiet`, which stops at
+# the first match, and then curl fails when it still has something to write.
+[[ $(curl --silent --show-error --fail --header 'Accept: text/html' "$api/settings") == *flutter_bootstrap.js* ]]
+[[ $(curl --silent --show-error --fail --header 'Accept-Encoding: gzip' --output /dev/null \
+  --write-out '%header{content-encoding}' "$api/main.dart.js") == gzip ]]
 
 # The fonts for other scripts come with their license.
-curl --silent --show-error --fail "$api/fonts/OFL.txt" | grep --quiet Noto
+[[ $(curl --silent --show-error --fail "$api/fonts/OFL.txt") == *Noto* ]]
 mapfile -t fonts < <(docker export bayun | tar --list | grep '^web/fonts/.*\.woff2$')
 [[ ${#fonts[@]} -gt 700 ]]
 curl --silent --show-error --fail --output /dev/null "$api/${fonts[0]#web/}"
