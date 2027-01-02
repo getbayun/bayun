@@ -416,6 +416,9 @@ LogicalTaskHandler queueHandler() => _QueueHandler();
 LogicalTaskHandler lookHandler() => _LookHandler();
 
 const _betweenLooks = Duration(hours: 6);
+
+/// Together with the tries to send progress, these have to fit in the limit in
+/// `BayunApplication.kt`. What is over it waits until the app is open.
 const _looksAhead = 28;
 
 /// When [_QueueHandler] last handed out files. Another one leaves them to it.

@@ -9,12 +9,17 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.Keep
+import androidx.work.Configuration
 import com.github.dart_lang.jni_flutter.JniFlutterPlugin
 import com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
 
-class BayunApplication : Application() {
+class BayunApplication : Application(), Configuration.Provider {
+    // By default only 20 tasks reach the system. The looks for new chapters fill them all, and progress never goes out.
+    // Android allows no more than 50 here.
+    override val workManagerConfiguration = Configuration.Builder().setMaxSchedulerLimit(50).build()
+
     override fun onCreate() {
         super.onCreate()
         ThisDevice.app = this
