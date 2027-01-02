@@ -61,6 +61,6 @@ flutter {
 }
 
 dependencies {
-    // The version that background_downloader has. Here only for its settings in BayunApplication.
+    // Here only for its settings in BayunApplication. It may be newer than what background_downloader asks for.
     implementation("androidx.work:work-runtime:2.12.0")
 }
