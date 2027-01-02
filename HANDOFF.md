@@ -1,6 +1,6 @@
 # HANDOFF: Bayun, a library server for comics, ebooks and audiobooks
 
-Date: 2026-12-27. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2. In stage 3, a command on the server creates a link that connects a device, and the Mihon extension is published in our own store. That completes stage 3.
+Date: 2027-01-02. Name: Bayun (ADR-0055). Domain: getbayun.com, GitHub: <https://github.com/getbayun> (ADR-0058). State: the data model, migrations and CI from stage 0 are in the code. The CBZ reader, the incremental scan and the series from ADR-0065 are ready, and so are the periodic scan and folder watching. That completes stage 1. In stage 2, the server starts, devices can sign in and be disconnected, and administrators manage accounts and libraries. The server scans the libraries and lists its jobs and the files that need attention, also from a Docker image that isn't published yet. Clients can browse and search series and works, get the pages and thumbnails of comics, and save progress and reading history. The server backs up its database, and administrators can correct editions and list identical files. That completes stage 2. In stage 3, a command on the server creates a link that connects a device, and the Mihon extension is published in our own store. That completes stage 3. In stage 4, the app connects to a server, shows the library, reads comics and, on Android, downloads them and reads them without the server. Its new versions come from GitHub, and early ones come out by themselves as a second app, Bayun Dev. The newest stable version, 0.1.1, can't open comics yet.
 
 ## 1. Goal
 
@@ -30,8 +30,11 @@ One self-hosted server that replaces a set of Komga + Kavita + Audiobookshelf, w
 |---|---|
 | `bayun` | server, Flutter app, `openapi.json`, `HANDOFF.md`, `PROVENANCE.md`, `IDEAS.md` |
 | `adr` | ADRs, template and index only |
-| `website` | getbayun.com, for now a placeholder page |
+| `website` | getbayun.com: the home page, the page that adds the Mihon extension, and the files that Mihon and the app read |
 | `mihon` | Mihon extension (Kotlin), from stage 3 |
+| `bayun-dev` | the workflow that releases Bayun Dev, without code of the app (ADR-0094) |
+| `purr` | package for Flutter: long downloads with one notification, for any app (ADR-0101) |
+| `.github` | profile page of the organization and the security policy |
 
 ```text
 bayun/
@@ -143,6 +146,19 @@ bayun/
 | 0087 | Fonts for other scripts in a browser | Accepted |
 | 0088 | Releases and updates of the app | Accepted |
 | 0089 | Moving through long lists | Accepted |
+| 0090 | The comic reader | Accepted |
+| 0091 | A new version of the web app | Accepted |
+| 0092 | Full screen in a browser | Accepted |
+| 0093 | Thumbnails of pages | Accepted |
+| 0094 | Bayun Dev, a second app with early versions | Accepted |
+| 0095 | The client says which image formats it can show | Accepted |
+| 0096 | Thumbnails of large JPEG pages | Accepted |
+| 0097 | Downloads in the app | Accepted |
+| 0098 | The app's database and progress without a network | Accepted |
+| 0099 | Thumbnails come after the pages of a download | Accepted |
+| 0100 | What starts an early version | Accepted |
+| 0101 | Downloads that a person starts go through purr | Accepted |
+| 0102 | The app keeps covers on the device | Accepted |
 
 ## 5. MVP scope
 
@@ -363,7 +379,9 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | DELETE | `/api/v1/tokens/{id}` | revoke |
 | GET | `/api/v1/account` | the account of the device and the libraries it can share |
 | GET, POST, PATCH, DELETE | `/api/v1/profiles/...` | account profiles and their library scope; PIN from stage 4 |
+| GET | `/api/v1/server` | the version of the server, for connected devices (ADR-0088) |
 | GET | `/api/v1/libraries` | libraries of the profile in `X-Profile-Id` |
+| GET, PUT | `/api/v1/libraries/{id}/page-settings`, `/api/v1/series/{id}/page-settings`, `/api/v1/works/{id}/page-settings` | how the profile reads comics there, such as the direction (ADR-0044) |
 | GET, POST, PATCH, DELETE | `/api/v1/admin/accounts/...` | accounts, roles and scope (admin); invitations from stage 4 |
 | GET, POST, PATCH, DELETE | `/api/v1/admin/libraries/...` | libraries and their folders (admin) |
 | POST | `/api/v1/admin/libraries/{id}/scans` | ask for a full scan; it joins one that already waits (admin) |
@@ -382,7 +400,8 @@ CREATE TABLE annotation (      -- bookmarks, highlights, notes
 | PATCH | `/api/v1/admin/editions/{id}` | correct the edition, line and coverage (admin); a scan leaves the sent fields alone |
 | GET | `/api/v1/admin/duplicates?library_id=&cursor=` | groups of identical files, the largest first (admin) |
 | GET | `/api/v1/renditions/{id}` | details, `kind`, `format`, `capabilities`, `right_to_left`, and `pages` with their dimensions (`null` until known) |
-| GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability) |
+| GET | `/api/v1/renditions/{id}/pages/{n}` | the original page image, `n` from 0, with an `ETag` (`pages` capability); as a JPEG when the client can't show the format (ADR-0095) |
+| GET | `/api/v1/renditions/{id}/pages/{n}/thumbnail` | a small JPEG of a page, made when asked (ADR-0093) |
 | GET | `/api/v1/renditions/{id}/files/{part}` | the original with HTTP Range (`file` capability), from stage 4 |
 | GET | `/api/v1/renditions/{id}/thumbnail?size=&version=` | a thumbnail, `small` or `large`; series, works and renditions give its address in `cover` |
 | GET, PUT | `/api/v1/renditions/{id}/progress` | position, `fraction`, whether it is read, how many times; `PUT` sends the position and its time; also in `progress` of a rendition |
@@ -509,4 +528,4 @@ Prototype data that the schema doesn't have yet: the limit and state of download
 
 ## 11. Next task
 
-Read comics in the app ([issue 64](https://github.com/getbayun/bayun/issues/64)). The app connects to a server with a password, a link or a QR code and remembers the device and the profile. It shows the library with progress, searches it and shows what to read next, but a volume or chapter can't be opened yet. CI tests it with a real server and NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
+Finish reading offline ([issue 65](https://github.com/getbayun/bayun/issues/65)). The app already downloads comics on Android, also in the background, reads them without the server and sends the progress later. What is left is checking and fixing long downloads on real devices. Next comes choosing and correcting editions ([issue 66](https://github.com/getbayun/bayun/issues/66)). CI tests the app with a real server and NVDA. The stages are in the [roadmap](https://github.com/orgs/getbayun/projects/1).
