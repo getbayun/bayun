@@ -4,9 +4,20 @@ Accessibility is a requirement in Bayun, not an extra. Our target for the app an
 
 ## Where we are now
 
-Bayun is in early development. There is a server with an API, but no app yet, so there is nothing to test with a screen reader and we don't claim to meet WCAG. When the app exists, this page will list what we tested it with and the barriers we know about.
+Bayun is in early development. There is an app for Android and for browsers, but we don't claim that it meets WCAG, because we haven't gone through all of it by hand yet.
 
-## What we plan for the app
+Automatic tests check the web app in CI, with a real server:
+
+- [NVDA](https://www.nvaccess.org) in Chromium signs in, moves between the main places and finds a comic, and the test checks what it says. It doesn't cover the reader yet.
+- A keyboard alone signs in, finds a comic, reads it and finds the place again.
+- [axe](https://github.com/dequelabs/axe-core) looks for mistakes against WCAG 2.2 AA on the screens.
+
+What we haven't done yet:
+
+- We haven't gone through the main paths of the Android app with TalkBack. We will do it before stage 4 closes ([issue 69](https://github.com/getbayun/bayun/issues/69)).
+- As far as we know, nobody who uses a screen reader every day has tried Bayun. If you do, we would like to hear from you.
+
+## What the app has to meet
 
 - Every control has a name, a role and a state for screen readers.
 - Everything works with a keyboard only, with visible focus.
@@ -15,11 +26,11 @@ Bayun is in early development. There is a server with an API, but no app yet, so
 - Every gesture has a button that does the same.
 - Motion respects the system setting.
 
-Before we close a stage that changes the app, we will go through its main paths with TalkBack, VoiceOver, NVDA and a keyboard only.
+Before we close a stage that changes the app, we will go through its main paths with TalkBack, NVDA and a keyboard only. There is no app for iOS and macOS yet. Before the first one, we will do the same with VoiceOver.
 
 ## Known limitation
 
-Bayun can't describe the pictures in comics. The app will give the volume, page and progress as text and keep all controls accessible.
+Bayun can't describe the pictures in comics. The app gives the volume, page and progress as text and keeps all controls accessible.
 
 ## Reporting a barrier
 
