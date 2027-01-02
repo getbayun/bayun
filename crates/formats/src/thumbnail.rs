@@ -354,8 +354,8 @@ fn unpack_shrunk_jpeg(
 }
 
 /// How many bytes a decoder keeps of a progressive JPEG, whatever the size of the result: 2
-/// for each number of each colour. Often there are fewer numbers of the colours than of the
-/// brightness.
+/// for each number of each colour, and 8 more for every 64 numbers to mark those that aren't
+/// zero. Often there are fewer numbers of the colours than of the brightness.
 fn kept_by_progressive_jpeg(file: &[u8], pixels: u64) -> u64 {
     let Some(frame) = progressive_frame(file) else {
         return 0;
@@ -373,8 +373,8 @@ fn kept_by_progressive_jpeg(file: &[u8], pixels: u64) -> u64 {
     let down = blocks.iter().map(|blocks| blocks.1).max().unwrap_or(1);
     let all: u64 = blocks.iter().map(|blocks| blocks.0 * blocks.1).sum();
     pixels
-        .saturating_mul(2 * all)
-        .div_ceil((across * down).max(1))
+        .saturating_mul(17 * all)
+        .div_ceil(8 * (across * down).max(1))
 }
 
 // shortcut: the rotation from EXIF and colour profiles are ignored, use them when covers
@@ -693,8 +693,8 @@ mod tests {
 
     #[test]
     fn a_jpeg_that_comes_in_passes_needs_more_memory() {
-        // 2 bytes for the brightness and half of that for both colours.
-        assert_eq!(kept_by_progressive_jpeg(PROGRESSIVE, 1000), 3000);
+        // 2 and 1/8 bytes for the brightness and half of that for both colours.
+        assert_eq!(kept_by_progressive_jpeg(PROGRESSIVE, 1000), 3188);
         let mut file = jpeg_file(100, 150);
         assert_eq!(kept_by_progressive_jpeg(&file, 1000), 0);
         assert_eq!(jpeg_extra(&file), 0);
